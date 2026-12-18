@@ -1,86 +1,49 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="da">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Hammershus 3D — Vælg Version</title>
-  <meta name="description" content="Spil 12 versioner af Hammershus 3D uden minimumshøjde — fra første prototype til Ultimate Sandbox, CS 1.6, CS2, Call of Duty, Wolfenstein 3D, Quake, Minecraft, Synthwave og Game Boy." />
-  <meta name="theme-color" content="#08111c" />
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230d2330'/%3E%3Cpath d='M16 44V26h6v5h5v-9h10v9h5v-5h6v18z' fill='%23d8c4a0'/%3E%3Cpath d='M10 19l44 10-16 6-4 10-6-9-18-17z' fill='%23ef4444'/%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="launcher.css?v=8" />
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Hammershus 3D — 12 udgaver</title>
+  <meta name="description" content="Flyv ind i Hammershus uden minimumshøjde. 12 spilbare udgaver med videoeksempler — fra første prototype til Ultimate Sandbox, Wolfenstein 3D, Quake, Counter-Strike 1.6, CS2, Call of Duty, Minecraft, Synthwave og Game Boy." />
+  <meta name="theme-color" content="#fcfcfb" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='10' fill='%231a1a19'/%3E%3Cpath d='M16 44V26h6v5h5v-9h10v9h5v-5h6v18z' fill='%23fcfcfb'/%3E%3Cpath d='M10 19l44 10-16 6-4 10-6-9-18-17z' fill='%23b83b24'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="launcher.css?v=9" />
 </head>
 <body>
-  <div class="bg-hero" aria-hidden="true"></div>
-
-  <div class="shell">
-    <header class="topbar">
-      <div class="brand">
-        <span class="brand-mark" aria-hidden="true">🏰</span>
-        <div>
-          <div class="brand-name">Hammershus <span>3D</span></div>
-          <div class="brand-sub" data-i18n="brandSub">Bornholm · Ingen minimumshøjde</div>
-        </div>
+  <main class="page">
+    <header class="masthead">
+      <div class="masthead-id">
+        <span class="mono-strong">HAMMERSHUS 3D</span>
+        <span class="mono-muted" data-i18n="metaLoc">BORNHOLM / INGEN MINIMUMSHØJDE</span>
       </div>
-
-      <div class="topbar-actions">
-        <button id="btn-random" class="btn-subtle" data-i18n="randomBtn">🎲 Tilfældig</button>
-        <button id="btn-lang" class="btn-subtle">English</button>
+      <div class="masthead-actions">
+        <button id="btn-lang" class="text-btn" type="button">English</button>
       </div>
     </header>
 
-    <section class="hero">
-      <div class="hero-copy">
-        <div class="hero-eyebrow">BORNHOLM · 12 SPILBARE VERSIONER</div>
-        <h1 data-i18n="heroTitle">Vælg din udgave af <span>Hammershus 3D</span></h1>
-        <p class="hero-lead" data-i18n="heroLead">
-          Startet som én hurtig prototype uden minimumshøjde — bygget videre i 4 trin og genskabt i 8 ikoniske spilstile. Klik på et kort for at flyve direkte ind i borgruinen.
-        </p>
-        <div class="hero-cta">
-          <a href="./v4/" class="btn-primary">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4" fill="currentColor"/></svg>
-            <span data-i18n="heroPlay">Spil Ultimativ Sandkasse</span>
-          </a>
-        </div>
+    <section class="intro" aria-labelledby="page-title">
+      <h1 id="page-title" data-i18n="heroTitle">Flyv direkte ind i Hammershus.</h1>
+      <p class="lead" data-i18n="heroLead">
+        Tolv spilbare 3D-udgaver bygget i browseren — fra det første udkast uden minimumshøjde til klassiske og moderne spilstile.
+      </p>
+      <div class="intro-actions">
+        <a class="primary-link" href="./v4/" data-i18n="heroPlay">Spil Ultimate Sandbox →</a>
       </div>
-
-      <a href="./v4/" class="hero-preview" aria-label="Play Ultimate Sandbox">
-        <img src="./thumbs/v4.jpg" alt="Hammershus 3D Ultimate Sandbox" />
-        <span class="hero-badge" data-i18n="recommended">★ ANBEFALET</span>
-      </a>
     </section>
 
-    <nav class="filter-bar" role="tablist" aria-label="Filter editions">
-      <button class="filter-pill active" data-filter="all" data-i18n="filterAll">Alle (12)</button>
-      <button class="filter-pill" data-filter="evolution" data-i18n="filterEvo">AI-Udvikling (4)</button>
-      <button class="filter-pill" data-filter="shooters" data-i18n="filterShooters">Skydespil (5)</button>
-      <button class="filter-pill" data-filter="creative" data-i18n="filterCreative">Retro &amp; Bonus (3)</button>
-    </nav>
+    <div class="toolbar">
+      <nav class="filters" aria-label="Filter editions">
+        <button class="filter-tab active" type="button" data-filter="all" aria-pressed="true" data-i18n="filterAll">Alle</button>
+        <button class="filter-tab" type="button" data-filter="evolution" aria-pressed="false" data-i18n="filterEvo">Udvikling</button>
+        <button class="filter-tab" type="button" data-filter="shooters" aria-pressed="false" data-i18n="filterShooters">Skydespil</button>
+        <button class="filter-tab" type="button" data-filter="creative" aria-pressed="false" data-i18n="filterCreative">Retro &amp; Bonus</button>
+      </nav>
+      <p id="edition-count" class="count mono-muted" aria-live="polite">12 udgaver</p>
+    </div>
 
-    <section class="section" data-section="evolution">
-      <div class="section-head">
-        <h2 data-i18n="secEvoTitle">AI-Udviklingen</h2>
-        <p data-i18n="secEvoSub">Fra første 1-shot prototype til fuld 3D-sandkasse.</p>
-      </div>
-      <div id="grid-evolution" class="card-grid"></div>
-    </section>
+    <section id="edition-grid" class="grid" aria-label="Spilbare udgaver"></section>
+  </main>
 
-    <section class="section" data-section="shooters">
-      <div class="section-head">
-        <h2 data-i18n="secShootTitle">Ikoniske Skydespil</h2>
-        <p data-i18n="secShootSub">Hammershus genskabt i grafik, HUD og tempo fra klassiske FPS-spil.</p>
-      </div>
-      <div id="grid-shooters" class="card-grid"></div>
-    </section>
-
-    <section class="section" data-section="creative">
-      <div class="section-head">
-        <h2 data-i18n="secCreativeTitle">Retro &amp; Bonus</h2>
-        <p data-i18n="secCreativeSub">Voxel-verden, 80'er neon-synthwave og 1989 Game Boy LCD.</p>
-      </div>
-      <div id="grid-creative" class="card-grid"></div>
-    </section>
-  </div>
-
-  <script type="module" src="launcher.js?v=8"></script>
+  <script type="module" src="launcher.js?v=9"></script>
 </body>
 </html>
