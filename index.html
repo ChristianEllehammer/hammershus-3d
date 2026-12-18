@@ -2,217 +2,110 @@
 <html lang="da">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>Hammershus 3D — V4 ULTIMATE</title>
-  <meta name="description" content="Flyv F-22 jagerfly, sportsfly eller tungt fragtfly over Østersøen mod Hammershus — uden minimumshøjde. Missiler, Mach 1, Eject & total destruktion." />
-  <meta name="theme-color" content="#091522" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Hammershus 3D — Vælg Version &amp; Spilstil</title>
+  <meta name="description" content="Spil 12 forskellige versioner af Hammershus 3D uden minimumshøjde — fra første prototype til Ultimate Sandbox, Counter-Strike 1.6, CS2, Call of Duty, Wolfenstein 3D, Quake, Minecraft, Synthwave og Game Boy." />
+  <meta name="theme-color" content="#08111c" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230d2330'/%3E%3Cpath d='M16 44V26h6v5h5v-9h10v9h5v-5h6v18z' fill='%23d8c4a0'/%3E%3Cpath d='M10 19l44 10-16 6-4 10-6-9-18-17z' fill='%23ef4444'/%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="style.css?v=6" />
-  <script type="importmap">
-    {
-      "imports": {
-        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
-        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
-      }
-    }
-  </script>
+  <link rel="stylesheet" href="launcher.css?v=7" />
 </head>
 <body>
-  <canvas id="scene"></canvas>
+  <div class="bg-hero" aria-hidden="true"></div>
+  <div class="bg-grid" aria-hidden="true"></div>
 
-  <!-- Version Switcher Bar (Compare V1 / V2 / V3 / V4 live!) -->
-  <nav class="version-bar" aria-label="Version switcher">
-    <a class="ver-link" href="./v1/">V1 · Proto</a>
-    <a class="ver-link" href="./v2/">V2 · 100x</a>
-    <a class="ver-link" href="./v3/">V3 · PBR</a>
-    <a class="ver-link active" href="./">V4 · ULTIMATE</a>
-  </nav>
-
-  <!-- Impact Flash & Speed Vignette -->
-  <div id="impact-flash" class="impact-flash" aria-hidden="true"></div>
-  <div id="speed-vignette" class="speed-vignette" aria-hidden="true"></div>
-
-  <!-- Live Stunt & Event Feed -->
-  <div id="stunt-feed" class="stunt-feed" aria-live="polite"></div>
-
-  <!-- Aviation Center Horizon Crosshair -->
-  <div id="flight-hud-center" class="flight-hud-center hidden" aria-hidden="true">
-    <div id="horizon-bars" class="horizon-bars">
-      <span class="hbar hbar-l"></span>
-      <span class="hbar hbar-r"></span>
-    </div>
-    <div class="boresight"></div>
-  </div>
-
-  <!-- Target Reticle over Hammershus -->
-  <div id="reticle" class="reticle hidden" aria-hidden="true">
-    <div class="reticle-diamond"></div>
-    <div class="reticle-label">
-      <span class="reticle-name">HAMMERSHUS</span>
-      <span id="reticle-dist">320 m</span>
-    </div>
-  </div>
-
-  <!-- Top HUD -->
-  <header id="hud" class="hud hidden">
-    <div class="hud-left">
-      <div class="badge-row">
-        <div class="pill-badge" id="badge-no-floor">
-          <span class="dot"></span>
-          <span data-i18n="noFloor">MIN HØJDE: INGEN</span>
-        </div>
-        <div class="pill-badge pill-dkk" id="badge-dkk">
-          💥 <span id="val-dkk">0 KR.</span>
-        </div>
-        <div class="pill-badge pill-record hidden" id="badge-record">
-          🏆 <span id="val-record">0%</span>
-        </div>
-      </div>
-
-      <div class="stats-row">
-        <div class="stat">
-          <span class="stat-label" data-i18n="altLabel">HØJDE</span>
-          <span class="stat-val" id="val-alt">110 m</span>
-        </div>
-        <div class="stat">
-          <span class="stat-label" data-i18n="spdLabel">FART</span>
-          <span class="stat-val" id="val-spd">380 km/t</span>
-        </div>
-        <div class="stat stat-ruin">
-          <span class="stat-label" data-i18n="ruinLabel">HAMMERSHUS</span>
-          <div class="ruin-bar-wrap">
-            <span class="stat-val" id="val-ruin">100%</span>
-            <div class="ruin-bar"><div id="ruin-bar-fill" class="ruin-bar-fill"></div></div>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <div class="hud-right">
-      <button id="btn-autodive" class="icon-btn" data-i18n-title="autoDiveTitle">
-        🎯 <span data-i18n="autoDive">Sigt</span>
-      </button>
-      <button id="btn-eject-hud" class="icon-btn" data-i18n-title="ejectTitle">
-        🪂 <span data-i18n="ejectBtn">Eject (E)</span>
-      </button>
-      <button id="btn-slomo-hud" class="icon-btn" data-i18n-title="slomoTitle">
-        ⏱ <span data-i18n="slomoBtn">Slow-Mo</span>
-      </button>
-      <button id="btn-plane-cycle" class="icon-btn" data-i18n-title="planeCycleTitle">
-        ✈️ <span id="hud-plane-name">F-22 Jet</span>
-      </button>
-      <button id="btn-cam" class="icon-btn" data-i18n-title="camTitle">
-        🎥 <span id="hud-cam-name">Bagfra</span>
-      </button>
-      <button id="btn-weather" class="icon-btn" data-i18n-title="weatherTitle">
-        <span id="hud-weather-icon">☀️</span>
-      </button>
-      <button id="btn-reset-hud" class="icon-btn" data-i18n-title="resetTitle">
-        ↺ <span data-i18n="resetShort">Forfra</span>
-      </button>
-      <button id="btn-mute" class="icon-btn" title="Lyd til/fra">🔊</button>
-      <button id="btn-lang" class="icon-btn">EN</button>
-    </div>
-  </header>
-
-  <!-- Desktop Controls Hint -->
-  <div id="controls-hint" class="controls-hint hidden">
-    <span data-i18n="hintKeys">WASD/Pile: Styr · Space: Efterbrænder (Mach 1) · F/Klik: Missiler · E: Eject · T: Slow-Mo · C: Cockpit · R: Forfra</span>
-  </div>
-
-  <!-- Mobile / Touch Controls -->
-  <div id="touch-ui" class="touch-ui hidden">
-    <div id="stick-zone" class="stick-zone">
-      <div class="stick-base">
-        <div id="stick-knob" class="stick-knob"></div>
-      </div>
-    </div>
-    <div class="touch-actions">
-      <button id="btn-fire-touch" class="action-circle fire-btn">🚀</button>
-      <button id="btn-boost-touch" class="action-circle boost-btn" data-i18n="boost">MACH</button>
-    </div>
-  </div>
-
-  <!-- Sleek Minimal Start Dock (75% Unobstructed Cinematic Live View!) -->
-  <section id="start-overlay" class="overlay">
-    <div class="card start-card">
-      <div class="card-top-bar">
-        <span class="eyebrow">BORNHOLM · HAMMERSHUS · V4 ULTIMATE</span>
-        <div class="weather-pills" role="group" aria-label="Weather">
-          <button class="w-pill active" data-weather="golden" title="Golden Hour">☀️</button>
-          <button class="w-pill" data-weather="sunset" title="Sunset">🌅</button>
-          <button class="w-pill" data-weather="storm" title="Storm">⛈️</button>
-        </div>
-      </div>
-
-      <div class="start-header-row">
+  <div class="shell">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">🏰</span>
         <div>
-          <h1>Hammershus <span>3D</span></h1>
-          <p class="subtitle" data-i18n="startSub">
-            Bryd lydmuren over Østersøen, affyr missiler mod borgruinen, flyv <strong>under</strong> Slotsbroen — eller tryk <strong>Eject</strong> og se dit ubemandede jetfly jævne Manteltårnet med jorden.
-          </p>
+          <div class="brand-name">Hammershus <span>3D</span></div>
+          <div class="brand-sub" data-i18n="brandSub">Bornholm · Ingen minimumshøjde · 12 spilbare versioner</div>
         </div>
       </div>
 
-      <div class="plane-picker" role="radiogroup" aria-label="Aircraft">
-        <button class="plane-card active" data-plane="jet">
-          <span class="plane-icon">✈️</span>
-          <strong data-i18n="planeJet">F-22 Stealth</strong>
-          <small data-i18n="planeJetDesc">Mach 1 · Missiler</small>
+      <div class="topbar-actions">
+        <button id="btn-random" class="btn btn-glass">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>
+          <span data-i18n="randomBtn">Tilfældig</span>
         </button>
-        <button class="plane-card" data-plane="prop">
-          <span class="plane-icon">🛩️</span>
-          <strong data-i18n="planeProp">Sportsfly</strong>
-          <small data-i18n="planePropDesc">Adræt · Bro-stunts</small>
-        </button>
-        <button class="plane-card" data-plane="heavy">
-          <span class="plane-icon">🛫</span>
-          <strong data-i18n="planeHeavy">Tungt Fly</strong>
-          <small data-i18n="planeHeavyDesc">Total udslettelse</small>
-        </button>
+        <button id="btn-lang" class="btn btn-glass">English</button>
+      </div>
+    </header>
+
+    <section class="hero">
+      <div class="hero-copy">
+        <div class="hero-eyebrow">BORNHOLM · 55°16′N 14°45′E · MODEL: GEMINI 4 NEON</div>
+        <h1 data-i18n="heroTitle">Vælg din version af <span>Hammershus 3D</span></h1>
+        <p class="hero-lead" data-i18n="heroLead">
+          Startet som én hurtig prototype uden minimumshøjde — bygget videre i 4 trin og genskabt i 8 ikoniske spilstile fra 1989 til i dag. Klik på et kort for at flyve direkte ind i borgruinen.
+        </p>
+
+        <div class="hero-cta-row">
+          <a href="./v4/" class="btn btn-primary btn-lg">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4" fill="currentColor" stroke="none"/></svg>
+            <span data-i18n="heroPlay">Spil Ultimativ Sandkasse</span>
+          </a>
+          <a href="./v1/" class="btn btn-secondary btn-lg">
+            <span data-i18n="heroStartV1">Start fra Version 1</span>
+          </a>
+        </div>
       </div>
 
-      <div class="start-actions">
-        <button id="btn-start" class="btn-primary" data-i18n="startBtn">▶ Start flyvetur</button>
-        <button id="btn-lang-start" class="btn-ghost">English</button>
-      </div>
+      <a href="./v4/" class="hero-preview" aria-label="Play Ultimate Sandbox">
+        <img src="./thumbs/v4.jpg" alt="Hammershus 3D Ultimate Sandbox" />
+        <div class="hero-preview-badge">★ RECOMMENDED · V4</div>
+        <div class="hero-play-fab" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><polygon points="7 4 20 12 7 20 7 4"/></svg>
+        </div>
+      </a>
+    </section>
+
+    <!-- Filter Bar -->
+    <div class="filter-bar" role="tablist" aria-label="Filter editions">
+      <button class="filter-pill active" data-filter="all" data-i18n="filterAll">Alle (12)</button>
+      <button class="filter-pill" data-filter="evolution" data-i18n="filterEvo">AI-Udvikling (4)</button>
+      <button class="filter-pill" data-filter="shooters" data-i18n="filterShooters">Skydespil-stile (5)</button>
+      <button class="filter-pill" data-filter="creative" data-i18n="filterCreative">Retro &amp; Kreativ (3)</button>
     </div>
-  </section>
 
-  <!-- Impact / Result Overlay -->
-  <section id="result-overlay" class="overlay result-overlay hidden">
-    <div class="card result-card">
-      <div class="result-badges-row">
-        <div class="result-badge" id="result-badge">💥 MANTELTÅRNET RAMT!</div>
-        <div class="result-badge result-ach hidden" id="result-ach">🏆 NY REKORD</div>
-      </div>
-      <h2 id="result-title">Hammershus er jævnet med jorden!</h2>
-      <p id="result-desc" class="subtitle"></p>
-
-      <div class="result-grid">
-        <div class="result-stat">
-          <span class="stat-label" data-i18n="impactSpeed">ANSLAGSFART</span>
-          <strong id="res-speed">720 km/t</strong>
-        </div>
-        <div class="result-stat">
-          <span class="stat-label" data-i18n="destruction">ØDELAGT</span>
-          <strong id="res-dmg">82%</strong>
-        </div>
-        <div class="result-stat">
-          <span class="stat-label" data-i18n="damageCost">SKADESPULJE</span>
-          <strong id="res-dkk">48,2 M KR.</strong>
+    <!-- Section 1: AI Evolution -->
+    <section class="section" data-section="evolution">
+      <div class="section-head">
+        <div>
+          <h2 data-i18n="secEvoTitle">AI-Udviklingen · Fra 1. prompt til færdigt spil</h2>
+          <p data-i18n="secEvoSub">Sammenlign præcis hvordan spillet voksede fra én enkelt prompt til fuld 3D-sandkasse.</p>
         </div>
       </div>
+      <div id="grid-evolution" class="card-grid"></div>
+    </section>
 
-      <p class="orbit-tip" data-i18n="orbitTip">Træk på skærmen for at dreje rundt om de rygende ruiner · Tryk R for ny tur</p>
-
-      <div class="result-actions">
-        <button id="btn-rebuild" class="btn-primary" data-i18n="rebuildBtn">Genopbyg &amp; flyv igen (R)</button>
-        <button id="btn-keep-rubble" class="btn-secondary" data-i18n="keepRubbleBtn">Ny sortie (behold ruiner)</button>
+    <!-- Section 2: Iconic Shooter Styles -->
+    <section class="section" data-section="shooters">
+      <div class="section-head">
+        <div>
+          <h2 data-i18n="secShootTitle">Ikoniske Skydespil-udgaver</h2>
+          <p data-i18n="secShootSub">Samme Bornholm-ødelæggelse genfortolket med grafik, HUD, tempo og stemning fra klassiske FPS-spil.</p>
+        </div>
       </div>
-    </div>
-  </section>
+      <div id="grid-shooters" class="card-grid"></div>
+    </section>
 
-  <script type="module" src="game.js?v=6"></script>
+    <!-- Section 3: Retro & Creative Bonus Styles -->
+    <section class="section" data-section="creative">
+      <div class="section-head">
+        <div>
+          <h2 data-i18n="secCreativeTitle">Retro &amp; Kreative Bonus-stile</h2>
+          <p data-i18n="secCreativeSub">Voxel-blokke, 80'er neon-synthwave og ægte 1989 Game Boy LCD-skærm.</p>
+        </div>
+      </div>
+      <div id="grid-creative" class="card-grid"></div>
+    </section>
+
+    <footer class="footer">
+      <span data-i18n="footerText">Hammershus 3D · Bygget i WebGL / Three.js + Web Audio · Virker på både computer og telefon</span>
+    </footer>
+  </div>
+
+  <script type="module" src="launcher.js?v=7"></script>
 </body>
 </html>

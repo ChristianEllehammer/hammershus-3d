@@ -222,6 +222,28 @@ export class SoundEngine {
     }
   }
 
+  setStyleMode(mode) {
+    this.styleMode = mode || 'modern';
+  }
+
+  // Crisp Call of Duty hitmarker "thwip" tick sound!
+  playHitmarker() {
+    this.init();
+    if (!this.started || !this.ctx || this.muted) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(1650, now);
+    osc.frequency.exponentialRampToValueAtTime(520, now + 0.055);
+    g.gain.setValueAtTime(0.42, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+    osc.connect(g);
+    g.connect(this.master);
+    osc.start(now);
+    osc.stop(now + 0.07);
+  }
+
   // Crisp turbine spool-up ignition burst on Launch Flight so audio is unmistakably alive!
   playLaunchRoar() {
     this.init();

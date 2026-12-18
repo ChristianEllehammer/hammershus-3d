@@ -9,6 +9,7 @@ import { createWorld, getTerrainHeight } from './world.js';
 import { createHammershus } from './castle.js';
 import { createAircraftManager } from './aircraft.js';
 import { createSmokeFireTexture } from './pbr.js';
+import { getActiveStyleId, applyStyleToWorld, initStyleHUD, GAME_STYLES } from './styles.js?v=7';
 
 // ============================================================================
 // Localization (DA / EN)
@@ -194,11 +195,15 @@ composer.addPass(bloomPass);
 const CinematicShader = {
   uniforms: {
     tDiffuse: { value: null },
+    uResolution: { value: new THREE.Vector2(window.innerWidth, window.innerHeight) },
     uTime: { value: 0 },
     uChromatic: { value: 0.0007 },
     uVignette: { value: 0.25 },
     uSaturation: { value: 1.15 },
     uContrast: { value: 1.07 },
+    uPixelSize: { value: 1.0 },
+    uStyleMode: { value: 0.0 },
+    uScanlines: { value: 0.0 },
   },
   vertexShader: `
     varying vec2 vUv;
@@ -209,11 +214,15 @@ const CinematicShader = {
   `,
   fragmentShader: `
     uniform sampler2D tDiffuse;
+    uniform vec2 uResolution;
     uniform float uTime;
     uniform float uChromatic;
     uniform float uVignette;
     uniform float uSaturation;
     uniform float uContrast;
+    uniform float uPixelSize;
+    uniform float uStyleMode;
+    uniform float uScanlines;
     varying vec2 vUv;
 
     float rand(vec2 co) {
@@ -221,25 +230,71 @@ const CinematicShader = {
     }
 
     void main() {
-      vec2 dir = vUv - 0.5;
+      vec2 uv = vUv;
+      // Authentic retro pixelation when uPixelSize > 1.0 (Wolf3D, Quake, CS 1.6, Minecraft, Game Boy!)
+      if (uPixelSize > 1.05) {
+        vec2 grid = max(vec2(64.0), uResolution / uPixelSize);
+        uv = (floor(uv * grid) + 0.5) / grid;
+      }
+
+      vec2 dir = uv - 0.5;
       float dist = length(dir);
       vec2 offset = dir * uChromatic * (0.6 + dist * 2.5);
 
-      float r = texture2D(tDiffuse, vUv + offset).r;
-      float g = texture2D(tDiffuse, vUv).g;
-      float b = texture2D(tDiffuse, vUv - offset).b;
+      float r = texture2D(tDiffuse, uv + offset).r;
+      float g = texture2D(tDiffuse, uv).g;
+      float b = texture2D(tDiffuse, uv - offset).b;
       vec3 col = vec3(r, g, b);
 
       float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
       col = mix(vec3(luma), col, uSaturation);
       col = (col - 0.5) * uContrast + 0.5;
-      col += vec3(0.02, 0.008, -0.012) * smoothstep(0.45, 1.0, luma);
-      col += vec3(-0.008, 0.004, 0.018) * (1.0 - smoothstep(0.0, 0.45, luma));
+
+      // Mode 0: Modern Cinematic / CS / Minecraft
+      if (uStyleMode < 0.5) {
+        col += vec3(0.02, 0.008, -0.012) * smoothstep(0.45, 1.0, luma);
+        col += vec3(-0.008, 0.004, 0.018) * (1.0 - smoothstep(0.0, 0.45, luma));
+      }
+      // Mode 1: Wolfenstein 3D 1992 VGA 256-color quantization
+      else if (uStyleMode < 1.5) {
+        col = floor(col * 10.0 + 0.5) / 10.0;
+      }
+      // Mode 2: Quake 1996 gritty brown/olive gothic palette
+      else if (uStyleMode < 2.5) {
+        col = floor(col * 14.0 + 0.5) / 14.0;
+        col *= vec3(1.08, 0.94, 0.76);
+      }
+      // Mode 3: Call of Duty gritty desaturated teal-amber tactical grading
+      else if (uStyleMode < 3.5) {
+        col = mix(col, vec3(luma * 1.04, luma * 1.0, luma * 0.9), 0.22);
+        col += vec3(0.03, 0.01, -0.02) * smoothstep(0.5, 1.0, luma);
+        col += vec3(-0.02, 0.01, 0.03) * (1.0 - smoothstep(0.0, 0.45, luma));
+      }
+      // Mode 4: Vice City / Synthwave 1986 magenta-cyan Outrun VHS
+      else if (uStyleMode < 4.5) {
+        col.r = pow(max(col.r, 0.0), 0.92) * 1.12;
+        col.b = pow(max(col.b, 0.0), 0.9) * 1.18;
+        col += vec3(0.08, -0.02, 0.09) * smoothstep(0.2, 0.85, luma);
+      }
+      // Mode 5: Game Boy 1989 DMG-01 4-shade olive-green LCD quantization!
+      else {
+        float q = floor(clamp(luma, 0.0, 0.999) * 4.0);
+        if (q < 0.5) col = vec3(0.059, 0.220, 0.059);       // #0f380f
+        else if (q < 1.5) col = vec3(0.188, 0.384, 0.188);  // #306230
+        else if (q < 2.5) col = vec3(0.545, 0.675, 0.059);  // #8bac0f
+        else col = vec3(0.608, 0.737, 0.059);               // #9bbc0f
+      }
+
+      // CRT / LCD Scanlines
+      if (uScanlines > 0.01) {
+        float sl = sin(vUv.y * uResolution.y * 1.45) * 0.5 + 0.5;
+        col *= 1.0 - uScanlines * (1.0 - sl);
+      }
 
       float vig = smoothstep(0.95, 0.24, dist * (1.0 + uVignette));
       col *= mix(1.0 - uVignette, 1.0, vig);
 
-      float grain = (rand(vUv + fract(uTime)) - 0.5) * 0.015;
+      float grain = (rand(vUv + fract(uTime)) - 0.5) * 0.014;
       col += grain;
 
       gl_FragColor = vec4(max(col, 0.0), 1.0);
@@ -255,6 +310,18 @@ const world = createWorld(scene, renderer);
 const castle = createHammershus(scene);
 const aircraft = createAircraftManager(scene);
 const sound = new SoundEngine();
+
+// Activate selected Game-Style Edition (?style=wolf3d / quake / cs16 / cs2 / cod / minecraft / synthwave / gameboy)
+const activeStyleId = getActiveStyleId();
+const activeStyle = applyStyleToWorld(activeStyleId, scene, world, bloomPass, cinematicPass);
+const styleHUD = initStyleHUD(activeStyleId);
+if (activeStyleId !== 'ultimate') {
+  const pill = document.getElementById('ver-active-pill');
+  if (pill) pill.textContent = activeStyle.badge;
+  const ey = document.querySelector('.eyebrow');
+  if (ey) ey.textContent = `BORNHOLM · HAMMERSHUS · ${activeStyle.badge}`;
+}
+if (sound.setStyleMode) sound.setStyleMode(activeStyle.audioMode);
 
 // Unlock Web Audio reliably on the very first user gesture across Chrome, Safari, iOS & Android
 ['pointerdown', 'touchstart', 'touchend', 'keydown', 'click'].forEach((evt) => {
@@ -934,8 +1001,12 @@ function triggerCrash(point, kind, zone) {
     STATE.shake = (kind === 'castle' ? 6.2 : 3.8) * Math.sqrt(spec.blastMult);
     STATE.flashAlpha = kind === 'castle' ? 0.78 : 0.42;
     STATE.timeScale = 0.14;
-    if (kind === 'castle') castle.blast(point, STATE.speed, spec.blastMult);
-    spawnExplosion(point, STATE.speed, spec.blastMult, false, false, false);
+    if (kind === 'castle') {
+      castle.blast(point, STATE.speed, spec.blastMult * activeStyle.blastMult);
+      styleHUD.onHit(1000, zone.toUpperCase());
+      if (styleHUD.onCrash) styleHUD.onCrash();
+    }
+    spawnExplosion(point, STATE.speed, spec.blastMult * activeStyle.blastMult, false, false, false);
     sound.playExplosion((STATE.speed / 65) * spec.blastMult, false);
 
     if (kind === 'castle') {
@@ -1064,9 +1135,11 @@ function updateMissiles(dt) {
       const block = castle.checkHit(hx, hy, hz, 2.2);
       if (block) {
         const pt = new THREE.Vector3(hx, hy, hz);
-        castle.blast(pt, 95, 0.85, 22);
+        castle.blast(pt, 95, 0.85 * activeStyle.blastMult, 22);
         spawnExplosion(pt, 95, 0.9, false, false, true);
         sound.playExplosion(0.62, true);
+        if (activeStyleId === 'cod' && sound.playHitmarker) sound.playHitmarker();
+        styleHUD.onHit(250, block.zone.toUpperCase());
         STATE.shake = Math.max(STATE.shake, 1.4);
         hit = true;
         break;
@@ -1148,8 +1221,9 @@ function updateFlying(dt, rawDt) {
   }
 
   const diveBonus = Math.max(0, -Math.sin(STATE.pitch)) * (aircraft.getType() === 'jet' ? 54 : 30);
-  const targetSpeed = (STATE.boosting ? spec.boostSpeed : spec.cruiseSpeed) + diveBonus;
+  const targetSpeed = ((STATE.boosting ? spec.boostSpeed : spec.cruiseSpeed) + diveBonus) * activeStyle.speedMult;
   STATE.speed += (targetSpeed - STATE.speed) * Math.min(1, dt * 3.2);
+  if (styleHUD.onUpdate) styleHUD.onUpdate(STATE.boosting);
 
   // Mach 1 Sonic Boom stunt check!
   if (aircraft.getType() === 'jet' && STATE.speed > 186 && !STATE.machTriggered) {
@@ -1480,6 +1554,7 @@ window.addEventListener('resize', () => {
   renderer.setSize(window.innerWidth, window.innerHeight);
   composer.setSize(window.innerWidth, window.innerHeight);
   bloomPass.resolution.set(window.innerWidth, window.innerHeight);
+  cinematicPass.uniforms.uResolution.value.set(window.innerWidth, window.innerHeight);
 });
 
 animate();
