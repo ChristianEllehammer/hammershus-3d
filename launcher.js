@@ -1,6 +1,6 @@
 import { filterScores, levelLabel } from './v5/leaderboard.js?v=14';
 
-const ASSET_VER = '17';
+const ASSET_VER = '18';
 
 const CAMPAIGN = [
   {
@@ -83,9 +83,20 @@ const EVOLUTION = [
 
 const CHANGELOG = [
   {
-    ver: 'v5.5',
-    tag: 'LATEST · GRAPHICS & 60 FPS',
+    ver: 'v5.6',
+    tag: 'LATEST · COMBAT JUICE & COCKPIT',
     latest: true,
+    title: 'Hollywood Pyro, 3D Fighter Cockpit, Countermeasure Flares & Boss Phase 2',
+    items: [
+      'Removed "Fortsæt på ruiner" for a cleaner, faster Result Screen with direct Play Again & Lidl Runway replay.',
+      'Rebuilt explosions into layered molten-orange fireballs + rolling dark smoke (eliminating additive whiteout), plus universal Hitmarkers, 3D floating score popups, and forward-cone lock-on tone.',
+      'Added F-22 Countermeasure Flares (Q / ✨) that burst magnesium decoys to deflect incoming AA Flak & Krøllebølle boulders mid-air, plus directional red incoming-threat arrows.',
+      'New 3D Fighter Cockpit view (C) with dual MFDs, holographic HUD glass, and a G-force swinging Lidl air freshener; Krøllebølle Phase 2 (<50% HP enrage + twin boulders + Boss Roar); live sweeping stage spotlights & bobbing ships at Folkemødet.',
+    ],
+  },
+  {
+    ver: 'v5.5',
+    tag: 'GRAPHICS & 60 FPS',
     title: 'Next-Gen Graphics Overhaul & Faster Frame Rate',
     items: [
       'Upgraded Baltic Sea shader: 6 rotated analytic wave octaves (4× fewer GPU ops, zero grid artifacts), GGX sparkling sun glitter, Schlick Fresnel reflections, and backlit wave crests.',

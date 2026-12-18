@@ -702,10 +702,21 @@ body {
 .plane-card strong { font-size: 12px; }
 .plane-card small { font-size: 10px; color: rgba(226, 232, 240, 0.72); }
 
-.start-actions,
-.result-actions {
+.start-actions {
   display: flex;
   gap: 10px;
+}
+
+.result-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.result-actions-row {
+  display: flex;
+  gap: 8px;
 }
 
 .btn-primary,
@@ -1374,6 +1385,137 @@ body.mode-preflight .touch-actions-grid { display: none !important; }
   border-color: #fbbf24;
   color: #fff;
   box-shadow: 0 0 0 1px rgba(251, 191, 36, 0.35);
+}
+
+/* v5.6 AAA Combat HUD: Hitmarker, 3D Floating Popups, Incoming Threat Arrows, Flares */
+.hitmarker {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  width: 34px;
+  height: 34px;
+  transform: translate(-50%, -50%) scale(0.75);
+  pointer-events: none;
+  z-index: 29;
+  opacity: 0;
+  transition: opacity 0.08s ease-out, transform 0.08s ease-out;
+}
+.hitmarker.show {
+  opacity: 1;
+  transform: translate(-50%, -50%) scale(1.08);
+}
+.hitmarker span {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 10px;
+  height: 2.5px;
+  border-radius: 2px;
+  background: #ffffff;
+  box-shadow: 0 0 8px rgba(255, 255, 255, 0.9);
+  transform-origin: left center;
+}
+.hitmarker span:nth-child(1) { transform: rotate(45deg) translateX(6px); }
+.hitmarker span:nth-child(2) { transform: rotate(135deg) translateX(6px); }
+.hitmarker span:nth-child(3) { transform: rotate(225deg) translateX(6px); }
+.hitmarker span:nth-child(4) { transform: rotate(315deg) translateX(6px); }
+.hitmarker.crit span {
+  background: #fde047;
+  width: 13px;
+  height: 3px;
+  box-shadow: 0 0 12px rgba(250, 204, 21, 0.95);
+}
+
+.fx-popups {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 24;
+  overflow: hidden;
+}
+.fx-pop {
+  position: fixed;
+  transform: translate(-50%, -50%);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  color: #ffffff;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.92), 0 0 12px rgba(249, 115, 22, 0.7);
+  white-space: nowrap;
+  animation: popFloat 0.95s cubic-bezier(0.16, 0.9, 0.3, 1) forwards;
+}
+.fx-pop.crit {
+  font-size: 16px;
+  color: #fde047;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.95), 0 0 16px rgba(245, 158, 11, 0.95);
+}
+.fx-pop.bonus {
+  font-size: 14.5px;
+  color: #38f8ff;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.95), 0 0 14px rgba(56, 248, 255, 0.85);
+}
+@keyframes popFloat {
+  0% { opacity: 0; transform: translate(-50%, -20%) scale(0.65); }
+  16% { opacity: 1; transform: translate(-50%, -55%) scale(1.12); }
+  30% { opacity: 1; transform: translate(-50%, -68%) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -145%) scale(0.92); }
+}
+
+.threat-ring {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  width: 168px;
+  height: 168px;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  z-index: 16;
+}
+.threat-arrow {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0;
+  height: 0;
+  border-left: 7px solid transparent;
+  border-right: 7px solid transparent;
+  border-bottom: 13px solid #ef4444;
+  filter: drop-shadow(0 0 8px rgba(239, 68, 68, 0.95));
+  margin-left: -7px;
+  margin-top: -86px;
+  transform-origin: 7px 86px;
+  animation: threatPulse 0.45s ease-in-out infinite alternate;
+}
+@keyframes threatPulse {
+  from { opacity: 0.55; }
+  to { opacity: 1; }
+}
+
+.dock-flare {
+  background: rgba(245, 158, 11, 0.18) !important;
+  border-color: rgba(253, 224, 71, 0.45) !important;
+}
+.dock-flare.cooling,
+.flare-circle.cooling {
+  opacity: 0.42 !important;
+}
+.flare-circle {
+  background: rgba(234, 179, 8, 0.25) !important;
+  border-color: rgba(254, 240, 138, 0.72) !important;
+}
+
+.reticle.locked .reticle-diamond {
+  border-color: #ef4444 !important;
+  box-shadow: 0 0 14px rgba(239, 68, 68, 0.85), inset 0 0 6px rgba(254, 202, 202, 0.55) !important;
+}
+
+.boss-bar.enraged {
+  border-color: #ef4444 !important;
+  box-shadow: 0 0 22px rgba(239, 68, 68, 0.65) !important;
+}
+.boss-bar.enraged .boss-bar-head {
+  color: #fca5a5 !important;
 }
 
 @media (max-width: 760px) {

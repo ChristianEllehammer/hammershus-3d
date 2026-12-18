@@ -280,6 +280,26 @@ export function createBornholmExtras(scene) {
     }
   }
 
+  function getIncomingThreats() {
+    return flakShells.map((s) => s.pos);
+  }
+
+  function deflectNear(origin, radius) {
+    let deflected = 0;
+    for (let i = flakShells.length - 1; i >= 0; i--) {
+      if (flakShells[i].pos.distanceTo(origin) < radius) {
+        const pm = new THREE.Mesh(puffGeo, new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.9 }));
+        pm.position.copy(flakShells[i].pos);
+        root.add(pm);
+        flakPuffs.push({ mesh: pm, age: 0, maxAge: 0.7 });
+        root.remove(flakShells[i].mesh);
+        flakShells.splice(i, 1);
+        deflected++;
+      }
+    }
+    return deflected;
+  }
+
   return {
     root,
     resetAll,
@@ -287,6 +307,8 @@ export function createBornholmExtras(scene) {
     isFlakActive: () => flakActive,
     checkBlastOnExtras,
     getExtraTargets,
+    getIncomingThreats,
+    deflectNear,
     update,
   };
 }

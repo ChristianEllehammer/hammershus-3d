@@ -7,7 +7,7 @@
   <meta name="description" content="Flyv F-22 jagerfly, sportsfly eller tungt fragtfly over Østersøen mod Hammershus — uden minimumshøjde." />
   <meta name="theme-color" content="#091522" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230d2330'/%3E%3Cpath d='M16 44V26h6v5h5v-9h10v9h5v-5h6v18z' fill='%23d8c4a0'/%3E%3Cpath d='M10 19l44 10-16 6-4 10-6-9-18-17z' fill='%23ef4444'/%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="style.css?v=17" />
+  <link rel="stylesheet" href="style.css?v=18" />
   <script type="importmap">
     {
       "imports": {
@@ -35,6 +35,15 @@
       <strong id="boss-hp-txt">100%</strong>
     </div>
     <div class="boss-bar-track"><div id="boss-hp-fill" class="boss-bar-fill"></div></div>
+  </div>
+
+  <!-- Live 3D-Projected Floating Score Popups & Incoming Threat Indicators -->
+  <div id="fx-popups" class="fx-popups" aria-hidden="true"></div>
+  <div id="threat-ring" class="threat-ring hidden" aria-hidden="true"></div>
+
+  <!-- Hitmarker Crosshair Flash -->
+  <div id="hitmarker" class="hitmarker" aria-hidden="true">
+    <span></span><span></span><span></span><span></span>
   </div>
 
   <!-- Live Stunt Feed -->
@@ -139,6 +148,7 @@
   <div id="action-dock" class="action-dock hidden">
     <button id="btn-fire-desk" class="dock-btn dock-primary">🚀 <span id="desk-ammo-lbl">Missil (6/6)</span> <kbd>F</kbd></button>
     <button id="btn-carpet-desk" class="dock-btn">💣 <span data-i18n="carpetLbl">Tæppe 5×</span> <kbd>G</kbd></button>
+    <button id="btn-flare-desk" class="dock-btn dock-flare">✨ <span data-i18n="flareLbl">Flares</span> <kbd>Q</kbd></button>
     <button id="btn-slomo-dock" class="dock-btn dock-slomo">⏱ <span>Slow-Mo</span> <kbd>T</kbd></button>
     <button id="btn-eject-hud" class="dock-btn dock-danger">🪂 <span data-i18n="ejectBtn">Eject</span> <kbd>E</kbd></button>
   </div>
@@ -153,6 +163,7 @@
     <div class="touch-actions-grid">
       <div class="touch-side-col">
         <button id="btn-eject-touch" class="action-circle mini-act eject-circle" aria-label="Eject">🪂</button>
+        <button id="btn-flare-touch" class="action-circle mini-act flare-circle" aria-label="Countermeasure Flares">✨</button>
         <button id="btn-carpet-touch" class="action-circle mini-act carpet-circle" aria-label="Carpet Bomb">💣</button>
       </div>
       <div class="touch-main-col">
@@ -284,13 +295,15 @@
       </div>
 
       <div class="result-actions">
-        <button id="btn-advance-result" class="btn-advance hidden" type="button">⛵ Advance to Level 2: Folkemødet →</button>
-        <button id="btn-rebuild" class="btn-primary" data-i18n="rebuildBtn">Genopbyg &amp; flyv igen (R)</button>
-        <button id="btn-keep-rubble" class="btn-secondary" data-i18n="keepRubbleBtn">Ny tur (behold ruiner)</button>
+        <button id="btn-advance-result" class="btn-advance hidden" type="button">⛵ Næste Level: Folkemødet →</button>
+        <div class="result-actions-row">
+          <button id="btn-rebuild" class="btn-primary" data-i18n="rebuildBtn">Spil igen (R)</button>
+          <button id="btn-runway-again" class="btn-secondary" data-i18n="runwayBtn">🚶 Landingsbane</button>
+        </div>
       </div>
     </div>
   </section>
 
-  <script type="module" src="game.js?v=17"></script>
+  <script type="module" src="game.js?v=18"></script>
 </body>
 </html>

@@ -470,6 +470,84 @@ export function createAircraftManager(scene) {
   }
 
   // =========================================================================
+  // 3D FIGHTER COCKPIT INTERIOR (Camera Mode 'C' -> Cockpit!)
+  // Sleek canopy bow, illuminated MFD dash, HUD glass & swinging Lidl air freshener!
+  // =========================================================================
+  const cockpitGroup = new THREE.Group();
+  const dashMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.45, metalness: 0.65 });
+  const hudGlassMat = new THREE.MeshBasicMaterial({
+    color: 0x22d3ee,
+    transparent: true,
+    opacity: 0.16,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const mfdGreen = new THREE.MeshBasicMaterial({ color: 0x10b981 });
+  const mfdAmber = new THREE.MeshBasicMaterial({ color: 0xf59e0b });
+
+  // Lower glare shield / cockpit dashboard (framed cleanly in 60° FOV)
+  const glareShield = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.2, 0.55), dashMat);
+  glareShield.position.set(0, -0.52, -1.22);
+  cockpitGroup.add(glareShield);
+
+  // Twin MFD glowing tactical screens angled up toward pilot
+  const mfdL = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 0.12), mfdGreen);
+  mfdL.position.set(-0.36, -0.43, -0.94);
+  mfdL.rotation.x = -0.32;
+  const mfdR = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 0.12), mfdAmber);
+  mfdR.position.set(0.36, -0.43, -0.94);
+  mfdR.rotation.x = -0.32;
+  cockpitGroup.add(mfdL, mfdR);
+
+  // Sleek Holographic HUD combiner glass + frame struts
+  const hudCombiner = new THREE.Mesh(new THREE.PlaneGeometry(0.36, 0.24), hudGlassMat);
+  hudCombiner.material.opacity = 0.08;
+  hudCombiner.position.set(0, -0.22, -1.12);
+  hudCombiner.rotation.x = -0.35;
+  cockpitGroup.add(hudCombiner);
+
+  // Curved Fighter Canopy Arch Bow framing the top & sides of the view
+  const canopyBow = new THREE.Mesh(new THREE.TorusGeometry(0.84, 0.028, 8, 24, Math.PI), dashMat);
+  canopyBow.position.set(0, -0.28, -1.04);
+  cockpitGroup.add(canopyBow);
+
+  // Side canopy sills
+  const sillL = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.07, 1.4), dashMat);
+  sillL.position.set(-0.82, -0.34, -0.6);
+  const sillR = sillL.clone();
+  sillR.position.x = 0.82;
+  cockpitGroup.add(sillL, sillR);
+
+  // Dangling Lidl-themed Bornholm Air Freshener hanging cleanly inside the top canopy bow!
+  const freshenerPivot = new THREE.Group();
+  freshenerPivot.position.set(0, 0.54, -1.04);
+  const cord = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.004, 0.004, 0.14, 4),
+    new THREE.MeshBasicMaterial({ color: 0xe2e8f0 })
+  );
+  cord.position.y = -0.07;
+  const lidlTag = new THREE.Mesh(
+    new THREE.BoxGeometry(0.11, 0.11, 0.012),
+    new THREE.MeshBasicMaterial({ color: 0x0050aa })
+  );
+  lidlTag.position.y = -0.17;
+  const lidlDot = new THREE.Mesh(
+    new THREE.CircleGeometry(0.038, 12),
+    new THREE.MeshBasicMaterial({ color: 0xfff000, side: THREE.DoubleSide })
+  );
+  lidlDot.position.set(0, -0.17, 0.008);
+  const lidlRed = new THREE.Mesh(
+    new THREE.BoxGeometry(0.045, 0.014, 0.015),
+    new THREE.MeshBasicMaterial({ color: 0xe60a14 })
+  );
+  lidlRed.position.set(0, -0.17, 0.009);
+  freshenerPivot.add(cord, lidlTag, lidlDot, lidlRed);
+  cockpitGroup.add(freshenerPivot);
+
+  cockpitGroup.visible = false;
+  scene.add(cockpitGroup);
+
+  // =========================================================================
   // Wingtip Vapor Ribbons
   // =========================================================================
   const TRAIL_LEN = 36;
@@ -523,8 +601,19 @@ export function createAircraftManager(scene) {
     });
   }
 
-  function updateVisuals(dt, boosting, speed, visible, isCockpit) {
+  function updateVisuals(dt, boosting, speed, visible, isCockpit, rollRad = 0) {
     root.visible = visible && !isCockpit;
+    cockpitGroup.visible = visible && isCockpit;
+    if (cockpitGroup.visible) {
+      const spec = AIRCRAFT_SPECS[currentId];
+      root.updateMatrixWorld(true);
+      const eyeWorld = spec.cockpitOffset.clone().applyMatrix4(root.matrixWorld);
+      cockpitGroup.position.copy(eyeWorld);
+      cockpitGroup.quaternion.copy(root.quaternion);
+      // Swing the Lidl air freshener naturally with aircraft roll + turbulence!
+      const targetSwing = THREE.MathUtils.clamp(-rollRad * 0.55 + (boosting ? Math.sin(performance.now() * 0.03) * 0.08 : 0), -0.75, 0.75);
+      freshenerPivot.rotation.z += (targetSwing - freshenerPivot.rotation.z) * Math.min(1, dt * 9);
+    }
 
     const props = propellers[currentId];
     if (props && props.length) {
@@ -580,12 +669,14 @@ export function createAircraftManager(scene) {
       }
       t.line.geometry.attributes.position.needsUpdate = true;
       t.line.visible = !isCockpit;
-      t.line.material.opacity = boosting ? 0.68 : 0.25;
+      const gFactor = Math.min(1, Math.abs(rollRad) * 1.15);
+      t.line.material.opacity = boosting ? 0.78 : Math.min(0.68, 0.22 + gFactor * 0.45);
     });
   }
 
   return {
     root,
+    cockpitGroup,
     parachuteGroup,
     getSpec: () => AIRCRAFT_SPECS[currentId],
     getType: () => currentId,

@@ -226,22 +226,138 @@ export class SoundEngine {
     this.styleMode = mode || 'modern';
   }
 
-  // Crisp Call of Duty hitmarker "thwip" tick sound!
-  playHitmarker() {
+  // Crisp Call of Duty hitmarker "thwip" tick sound (higher harmonic double-ping for 2x CRIT!)
+  playHitmarker(isCrit = false) {
+    this.init();
+    if (!this.started || !this.ctx || this.muted) return;
+    const now = this.ctx.currentTime;
+    const notes = isCrit ? [1980, 2640] : [1680];
+    notes.forEach((f, idx) => {
+      const t0 = now + idx * 0.048;
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(f, t0);
+      osc.frequency.exponentialRampToValueAtTime(f * 0.34, t0 + 0.055);
+      g.gain.setValueAtTime(isCrit ? 0.5 : 0.38, t0);
+      g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.065);
+      osc.connect(g);
+      g.connect(this.master);
+      osc.start(t0);
+      osc.stop(t0 + 0.07);
+    });
+  }
+
+  // Magnesium decoy flare burst pop-crackle SFX!
+  playFlarePop() {
+    this.init();
+    if (!this.started || !this.ctx || this.muted) return;
+    const now = this.ctx.currentTime;
+    for (let i = 0; i < 4; i++) {
+      const t0 = now + i * 0.055;
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.noiseBuffer;
+      const bp = this.ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(2400 + i * 320, t0);
+      bp.Q.value = 1.6;
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.001, t0);
+      g.gain.linearRampToValueAtTime(0.45, t0 + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.14);
+      src.connect(bp);
+      bp.connect(g);
+      g.connect(this.master);
+      src.start(t0, Math.random() * 0.8, 0.16);
+    }
+  }
+
+  // Subtle radar target-lock chirp
+  playLockTone() {
     this.init();
     if (!this.started || !this.ctx || this.muted) return;
     const now = this.ctx.currentTime;
     const osc = this.ctx.createOscillator();
     const g = this.ctx.createGain();
-    osc.type = 'triangle';
-    osc.frequency.setValueAtTime(1650, now);
-    osc.frequency.exponentialRampToValueAtTime(520, now + 0.055);
-    g.gain.setValueAtTime(0.42, now);
-    g.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(1180, now);
+    osc.frequency.setValueAtTime(1480, now + 0.045);
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.linearRampToValueAtTime(0.14, now + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
     osc.connect(g);
     g.connect(this.master);
     osc.start(now);
-    osc.stop(now + 0.07);
+    osc.stop(now + 0.12);
+  }
+
+  // Metallic ratchet wrench clank for Lidl Pre-Flight wheel chock unbolt!
+  playWrenchClank() {
+    this.init();
+    if (!this.started || !this.ctx || this.muted) return;
+    const now = this.ctx.currentTime;
+    [420, 630, 510].forEach((freq, i) => {
+      const t0 = now + i * 0.14;
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = 'square';
+      osc.frequency.setValueAtTime(freq, t0);
+      osc.frequency.exponentialRampToValueAtTime(freq * 0.55, t0 + 0.09);
+      g.gain.setValueAtTime(0.24, t0);
+      g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.1);
+      osc.connect(g);
+      g.connect(this.master);
+      osc.start(t0);
+      osc.stop(t0 + 0.11);
+    });
+  }
+
+  // Deep tectonic Krøllebølle Troll Boss Roar (Phase 2 Enrage!)
+  playBossRoar() {
+    this.init();
+    if (!this.started || !this.ctx || this.muted) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const osc2 = this.ctx.createOscillator();
+    const lp = this.ctx.createBiquadFilter();
+    const g = this.ctx.createGain();
+    osc.type = 'sawtooth';
+    osc2.type = 'sawtooth';
+    osc.frequency.setValueAtTime(92, now);
+    osc.frequency.exponentialRampToValueAtTime(48, now + 1.15);
+    osc2.frequency.setValueAtTime(97, now);
+    osc2.frequency.exponentialRampToValueAtTime(43, now + 1.15);
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(640, now);
+    lp.frequency.exponentialRampToValueAtTime(160, now + 1.15);
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.linearRampToValueAtTime(0.68, now + 0.12);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 1.25);
+    osc.connect(lp); osc2.connect(lp);
+    lp.connect(g); g.connect(this.master);
+    osc.start(now); osc2.start(now);
+    osc.stop(now + 1.3); osc2.stop(now + 1.3);
+  }
+
+  // Victory Fanfare chord on Level Clear / Boss Defeat!
+  playVictoryFanfare() {
+    this.init();
+    if (!this.started || !this.ctx || this.muted) return;
+    const now = this.ctx.currentTime;
+    [523.25, 659.25, 783.99, 1046.5].forEach((freq, idx) => {
+      const t0 = now + idx * 0.09;
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.value = freq;
+      g.gain.setValueAtTime(0.001, t0);
+      g.gain.linearRampToValueAtTime(0.32, t0 + 0.025);
+      g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.65);
+      osc.connect(g);
+      g.connect(this.master);
+      osc.start(t0);
+      osc.stop(t0 + 0.7);
+    });
   }
 
   // Crisp turbine spool-up ignition burst on Launch Flight so audio is unmistakably alive!

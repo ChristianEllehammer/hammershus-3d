@@ -4,15 +4,15 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { SoundEngine } from './audio.js?v=6';
-import { createWorld, getTerrainHeight } from './world.js';
+import { SoundEngine } from './audio.js?v=18';
+import { createWorld, getTerrainHeight } from './world.js?v=18';
 import { createHammershus } from './castle.js';
-import { createFolkemodet, getFolkemodetTerrainHeight } from './folkemodet.js';
-import { createKrollebolleBoss, getBossTerrainHeight } from './krollebolle.js';
-import { createBornholmExtras } from './extras.js';
-import { createRunwayPreFlight } from './runway.js';
+import { createFolkemodet, getFolkemodetTerrainHeight } from './folkemodet.js?v=18';
+import { createKrollebolleBoss, getBossTerrainHeight } from './krollebolle.js?v=18';
+import { createBornholmExtras } from './extras.js?v=18';
+import { createRunwayPreFlight } from './runway.js?v=18';
 import { saveScore, filterScores, getSavedPlayerName, levelLabel, computeGrade } from './leaderboard.js';
-import { createAircraftManager } from './aircraft.js';
+import { createAircraftManager } from './aircraft.js?v=18';
 import { createSmokeFireTexture } from './pbr.js';
 import { getActiveStyleId, applyStyleToWorld, initStyleHUD, GAME_STYLES } from './styles.js?v=7';
 
@@ -32,6 +32,7 @@ const I18N = {
     langLabel: 'Sprog',
     fireLbl: 'Homing',
     carpetLbl: 'Tæppe 5×',
+    flareLbl: 'Flares',
     ejectBtn: 'Eject',
     slomoBtn: 'Slow-Mo (T)',
     invertYLabel: 'Y-akse (I)',
@@ -56,7 +57,7 @@ const I18N = {
     damageCost: 'SKADE',
     orbitTip: 'Træk for at dreje kameraet · Tryk R for ny tur',
     rebuildBtn: 'Spil igen (R)',
-    keepRubbleBtn: 'Fortsæt på ruiner',
+    runwayBtn: '🚶 Landingsbane',
     zone_keep: '💥 MANTELTÅRNET',
     zone_wall: '💥 RINGMUREN',
     zone_tower: '💥 BASTIONSTÅRNET',
@@ -103,6 +104,7 @@ const I18N = {
     langLabel: 'Language',
     fireLbl: 'Homing',
     carpetLbl: 'Carpet 5×',
+    flareLbl: 'Flares',
     ejectBtn: 'Eject',
     slomoBtn: 'Slow-Mo (T)',
     invertYLabel: 'Y-Axis (I)',
@@ -127,7 +129,7 @@ const I18N = {
     damageCost: 'DAMAGE',
     orbitTip: 'Drag to orbit · Press R to fly again',
     rebuildBtn: 'Play Again (R)',
-    keepRubbleBtn: 'Keep Rubble',
+    runwayBtn: '🚶 Runway',
     zone_keep: '💥 MANTELTÅRNET',
     zone_wall: '💥 CURTAIN WALL',
     zone_tower: '💥 BASTION TOWER',
@@ -188,6 +190,40 @@ function showStuntToast(text) {
   el.textContent = text;
   feed.appendChild(el);
   setTimeout(() => el.remove(), 1700);
+}
+
+let hitmarkerTimer = null;
+function triggerHitmarker(isCrit = false) {
+  const hm = document.getElementById('hitmarker');
+  if (!hm) return;
+  hm.classList.remove('show', 'crit');
+  void hm.offsetWidth;
+  if (isCrit) hm.classList.add('crit');
+  hm.classList.add('show');
+  clearTimeout(hitmarkerTimer);
+  hitmarkerTimer = setTimeout(() => hm.classList.remove('show', 'crit'), isCrit ? 220 : 140);
+  sound.playHitmarker(isCrit);
+}
+
+const popupProj = new THREE.Vector3();
+function spawnScorePopup(worldPos, text, kind = '') {
+  const layer = document.getElementById('fx-popups');
+  if (!layer || !worldPos) return;
+  popupProj.copy(worldPos).project(camera);
+  if (popupProj.z > 1) return;
+  const vw = window.visualViewport?.width || window.innerWidth;
+  const vh = window.visualViewport?.height || window.innerHeight;
+  const x = (popupProj.x * 0.5 + 0.5) * vw;
+  const y = (-popupProj.y * 0.5 + 0.5) * vh;
+  if (x < 16 || x > vw - 16 || y < 56 || y > vh - 70) return;
+  while (layer.children.length >= 6) layer.firstElementChild.remove();
+  const el = document.createElement('div');
+  el.className = `fx-pop${kind ? ' ' + kind : ''}`;
+  el.textContent = text;
+  el.style.left = `${x.toFixed(0)}px`;
+  el.style.top = `${y.toFixed(0)}px`;
+  layer.appendChild(el);
+  setTimeout(() => el.remove(), 960);
 }
 
 // ============================================================================
@@ -428,6 +464,8 @@ function onPlayerDamage(hitPos, amount = 22, sourceLabel = 'ANTILUFTSKYTS') {
 function handleExtraEvent(ev) {
   bonusKills.add(ev.label);
   addArcadePoints(ev.pts, ev.label);
+  triggerHitmarker(true);
+  spawnScorePopup(ev.pos, `${ev.label} +${ev.pts.toLocaleString()}`, 'bonus');
   spawnExplosion(ev.pos, 110, 1.15, ev.kind === 'ferry', false, false);
   sound.playExplosion(1.0, true);
   STATE.shake = Math.max(STATE.shake, 2.4);
@@ -558,9 +596,68 @@ const missileFlameMat = new THREE.MeshStandardMaterial({
 let missileCooldown = 0;
 let missileSide = 0;
 let carpetCooldown = 0;
+let flareCooldown = 0;
 const bombs = [];
 const pendingKegs = [];
 let lockedTarget = { pos: new THREE.Vector3(-2, 86, -3), label: 'MANTELTÅRNET', isKeg: false };
+let lastLockedLabel = '';
+
+const flareGeo = new THREE.SphereGeometry(0.36, 6, 6);
+function deployFlares() {
+  if (STATE.mode !== 'flying' || STATE.ejected || flareCooldown > 0) return;
+  sound.init();
+  flareCooldown = 3.6;
+  document.getElementById('btn-flare-desk')?.classList.add('cooling');
+  document.getElementById('btn-flare-touch')?.classList.add('cooling');
+  sound.playFlarePop();
+
+  const cosP = Math.cos(STATE.pitch);
+  const fwd = new THREE.Vector3(-Math.sin(STATE.yaw) * cosP, Math.sin(STATE.pitch), -Math.cos(STATE.yaw) * cosP);
+  const right = new THREE.Vector3(Math.cos(STATE.yaw), 0, -Math.sin(STATE.yaw));
+
+  // Burst 8 blazing magnesium decoy flares out the tail!
+  for (let i = 0; i < 8; i++) {
+    const side = i % 2 === 0 ? -1 : 1;
+    const mat = new THREE.MeshBasicMaterial({
+      color: new THREE.Color(2.8, 2.2, 1.0),
+      transparent: true,
+      opacity: 1,
+    });
+    const fm = new THREE.Mesh(flareGeo, mat);
+    const sp = STATE.pos.clone().addScaledVector(fwd, -3.5 - i * 0.4).addScaledVector(right, side * 1.4);
+    fm.position.copy(sp);
+    scene.add(fm);
+    const vel = fwd.clone().multiplyScalar(STATE.speed * 0.25)
+      .addScaledVector(right, side * (16 + Math.random() * 14))
+      .add(new THREE.Vector3((Math.random() - 0.5) * 6, -6 - Math.random() * 8, (Math.random() - 0.5) * 6));
+    fxParticles.push({
+      mesh: fm,
+      vel,
+      gravity: -16,
+      drag: 0.965,
+      grow: 0,
+      age: 0,
+      maxAge: 1.85 + Math.random() * 0.45,
+      type: 'flare',
+      smokeTick: 0,
+    });
+  }
+
+  // Deflect & detonate incoming AA Flak shells & Krøllebølle boulders mid-air!
+  let deflected = extras.deflectNear(STATE.pos, 82);
+  if (currentLevel === 3 && krollebolleMap.deflectNear) {
+    deflected += krollebolleMap.deflectNear(STATE.pos, 82);
+  }
+  if (deflected > 0) {
+    const pts = deflected * 500;
+    addArcadePoints(pts, 'FLARE DEFLECT');
+    triggerHitmarker(false);
+    spawnScorePopup(STATE.pos.clone().addScaledVector(fwd, 18), `✨ FLARE DEFLECT +${pts}`, 'bonus');
+    showStuntToast(`✨ ${deflected}× TRUSSEL AFLEDT MED FLARES!`);
+  } else {
+    showStuntToast('✨ COUNTERMEASURE FLARES!');
+  }
+}
 
 function recordArcadeProgress(editionId, pct, dkk) {
   try {
@@ -597,6 +694,8 @@ function updatePendingKegs(dt) {
       STATE.shake = Math.max(STATE.shake, 3.6);
       STATE.flashAlpha = Math.max(STATE.flashAlpha, 0.45);
       addArcadePoints(4500, k.label);
+      triggerHitmarker(true);
+      spawnScorePopup(k.pos, `🔥 CHAIN +4,500`, 'crit');
       showStuntToast(`🔥 CHAIN BLAST · ${k.label}!`);
       styleHUD.onHit(500, k.label);
       recordArcadeProgress(currentLevel === 2 ? 'folkemodet' : 'v5', 100 - castle.getIntegrity(), castle.getTotalDamageDKK());
@@ -654,7 +753,17 @@ function updateBombs(dt) {
         spawnExplosion(b.pos, 118, 1.15, false, false, false);
         sound.playExplosion(0.95, true);
         STATE.shake = Math.max(STATE.shake, 2.2);
-        if (res.blocksBlasted > 0) addArcadePoints(res.blocksBlasted * 350, hitB?.zone?.toUpperCase() || 'CARPET HIT');
+        if (res.blocksBlasted > 0) {
+          const pts = res.blocksBlasted * 350;
+          addArcadePoints(pts, hitB?.zone?.toUpperCase() || 'CARPET HIT');
+          triggerHitmarker(!!res.isCrit);
+          spawnScorePopup(b.pos, res.isCrit ? `💥 2× CRIT +${pts.toLocaleString()}` : `+${pts.toLocaleString()}`, res.isCrit ? 'crit' : '');
+        }
+        if (res.bossEnraged) {
+          sound.playBossRoar();
+          document.getElementById('boss-bar')?.classList.add('enraged');
+          showStuntToast('🔥 KRØLLEBØLLE ER RASENDE! FASE 2!');
+        }
         if (res.bossDefeated) setTimeout(() => triggerCrash(b.pos.clone(), 'castle', 'krollebolle'), 800);
         recordArcadeProgress(currentLevel === 3 ? 'boss' : currentLevel === 2 ? 'folkemodet' : 'v5', 100 - castle.getIntegrity(), castle.getTotalDamageDKK());
       } else if (hitSea) {
@@ -778,53 +887,122 @@ function spawnExplosion(origin, impactSpeed, blastMult = 1.0, isWater = false, i
     shockwaves.push({ mesh: ring2, age: 0, maxAge: 0.65, maxScale: 58 * power });
   }
 
-  // Volumetric HDR plasma fireball + painted smoke sprites
-  const fireCount = Math.round((isMissile ? 28 : isSecondary ? 48 : 98) * power);
-  for (let i = 0; i < fireCount; i++) {
-    const isCore = i < fireCount * 0.32;
-    const isSmoke = i > fireCount * 0.58;
+  // Hollywood Pyro Fireball + Rolling Dark Soot Smoke (60 FPS budget, NO blinding whiteout wash!)
+  const MAX_FX_PARTICLES = 150;
+  while (fxParticles.length > MAX_FX_PARTICLES - 30) {
+    const old = fxParticles.shift();
+    if (old) { scene.remove(old.mesh); old.mesh.material.dispose(); }
+  }
+  const coreCount = Math.max(2, Math.round((isMissile ? 3 : isSecondary ? 4 : 5) * Math.min(1.25, power)));
+  const fireCount = Math.round((isMissile ? 8 : isSecondary ? 12 : 20) * Math.min(1.3, power));
+  const smokeCount = Math.round((isMissile ? 8 : isSecondary ? 12 : 22) * Math.min(1.3, power));
 
+  // 1. Brief incandescent core flash (tight count so bloom adds dramatic glow, NEVER whiteout!)
+  for (let i = 0; i < coreCount; i++) {
     const mat = new THREE.SpriteMaterial({
       map: smokeFireTex,
-      color: isCore
-        ? new THREE.Color(3.0, 2.3, 1.1)
-        : isSmoke
-          ? new THREE.Color(0.15, 0.14, 0.13)
-          : new THREE.Color(2.4, 0.72, 0.12),
+      color: new THREE.Color(1.85, 1.25, 0.55),
       transparent: true,
-      opacity: isSmoke ? 0.78 : 0.96,
-      blending: isSmoke ? THREE.NormalBlending : THREE.AdditiveBlending,
+      opacity: 0.82,
+      blending: THREE.AdditiveBlending,
       depthWrite: false,
     });
     const m = new THREE.Sprite(mat);
     m.position.copy(origin).add(
-      new THREE.Vector3((Math.random() - 0.5) * 9 * power, (Math.random() - 0.25) * 7 * power, (Math.random() - 0.5) * 9 * power)
+      new THREE.Vector3((Math.random() - 0.5) * 4 * power, (Math.random() - 0.2) * 3.5 * power, (Math.random() - 0.5) * 4 * power)
     );
-    const s = (isCore ? 11 + Math.random() * 10 : isSmoke ? 12 + Math.random() * 14 : 10 + Math.random() * 11) * Math.sqrt(power);
+    const s = (8 + Math.random() * 6) * Math.sqrt(power);
+    m.scale.set(s, s, 1);
+    scene.add(m);
+    fxParticles.push({
+      mesh: m,
+      vel: new THREE.Vector3((Math.random() - 0.5) * 14, 6 + Math.random() * 12, (Math.random() - 0.5) * 14),
+      gravity: 3.5,
+      drag: 0.93,
+      grow: 10.0,
+      age: 0,
+      maxAge: 0.36 + Math.random() * 0.22,
+      type: 'core',
+    });
+  }
+
+  // 2. Saturated molten-orange / crimson fireball clouds (NormalBlending -> crisp volume!)
+  for (let i = 0; i < fireCount; i++) {
+    const mat = new THREE.SpriteMaterial({
+      map: smokeFireTex,
+      color: i % 3 === 0 ? new THREE.Color(1.45, 0.62, 0.12) : new THREE.Color(1.22, 0.32, 0.06),
+      transparent: true,
+      opacity: 0.92,
+      blending: THREE.NormalBlending,
+      depthWrite: false,
+    });
+    const m = new THREE.Sprite(mat);
+    m.position.copy(origin).add(
+      new THREE.Vector3((Math.random() - 0.5) * 8 * power, (Math.random() - 0.2) * 6 * power, (Math.random() - 0.5) * 8 * power)
+    );
+    const s = (9 + Math.random() * 9) * Math.sqrt(power);
     m.scale.set(s, s, 1);
     scene.add(m);
 
     const theta = Math.random() * Math.PI * 2;
     const phi = Math.random() * Math.PI * 0.78;
-    const spd = (isSmoke ? 12 : 18) + Math.random() * 36 * power;
+    const spd = 14 + Math.random() * 28 * power;
     fxParticles.push({
       mesh: m,
       vel: new THREE.Vector3(
         Math.sin(phi) * Math.cos(theta) * spd,
-        Math.cos(phi) * spd + (isSmoke ? 13 : 9),
+        Math.cos(phi) * spd + 10,
         Math.sin(phi) * Math.sin(theta) * spd
       ),
-      gravity: isSmoke ? 6.2 : 3.2,
-      drag: 0.96,
-      grow: isSmoke ? 12.0 : 8.5,
+      gravity: 4.5,
+      drag: 0.955,
+      grow: 9.0,
       age: 0,
-      maxAge: isSmoke ? 4.4 + Math.random() * 2.5 : 1.1 + Math.random() * 1.0,
-      type: isSmoke ? 'smoke' : 'fire',
+      maxAge: 1.05 + Math.random() * 0.85,
+      type: 'fire',
     });
   }
 
-  // Glowing HDR sparks
-  const sparkCount = isMissile ? 24 : isSecondary ? 40 : 95;
+  // 3. Billowing dark charcoal smoke plumes framing the blast silhouette
+  for (let i = 0; i < smokeCount; i++) {
+    const shade = 0.08 + Math.random() * 0.09;
+    const mat = new THREE.SpriteMaterial({
+      map: smokeFireTex,
+      color: new THREE.Color(shade, shade * 0.95, shade * 0.92),
+      transparent: true,
+      opacity: 0.78,
+      blending: THREE.NormalBlending,
+      depthWrite: false,
+    });
+    const m = new THREE.Sprite(mat);
+    m.position.copy(origin).add(
+      new THREE.Vector3((Math.random() - 0.5) * 10 * power, (Math.random() - 0.1) * 7 * power, (Math.random() - 0.5) * 10 * power)
+    );
+    const s = (11 + Math.random() * 12) * Math.sqrt(power);
+    m.scale.set(s, s, 1);
+    scene.add(m);
+
+    const theta = Math.random() * Math.PI * 2;
+    const phi = Math.random() * Math.PI * 0.82;
+    const spd = 10 + Math.random() * 24 * power;
+    fxParticles.push({
+      mesh: m,
+      vel: new THREE.Vector3(
+        Math.sin(phi) * Math.cos(theta) * spd,
+        Math.cos(phi) * spd + 14,
+        Math.sin(phi) * Math.sin(theta) * spd
+      ),
+      gravity: 6.0,
+      drag: 0.962,
+      grow: 11.5,
+      age: 0,
+      maxAge: 3.8 + Math.random() * 2.2,
+      type: 'smoke',
+    });
+  }
+
+  // Glowing HDR sparks (tight 60 FPS budget!)
+  const sparkCount = isMissile ? 12 : isSecondary ? 18 : 36;
   for (let i = 0; i < sparkCount; i++) {
     const mat = new THREE.MeshBasicMaterial({
       color: i % 2 === 0 ? new THREE.Color(3.4, 2.5, 0.6) : new THREE.Color(2.9, 0.9, 0.1),
@@ -1032,6 +1210,7 @@ function startPreFlight() {
   document.getElementById('hud').classList.add('hidden');
   document.getElementById('reticle').classList.add('hidden');
   document.getElementById('enemy-markers')?.classList.add('hidden');
+  document.getElementById('threat-ring')?.classList.add('hidden');
   document.getElementById('flight-hud-center').classList.add('hidden');
   document.getElementById('action-dock').classList.add('hidden');
   document.getElementById('boss-bar')?.classList.add('hidden');
@@ -1065,9 +1244,16 @@ function resetFlight(rebuild = true, handoff = null) {
   damageFlashAlpha = 0;
   missileAmmo = MAX_MISSILES;
   missileReloadTimer = 0;
+  flareCooldown = 0;
+  document.getElementById('btn-flare-desk')?.classList.remove('cooling');
+  document.getElementById('btn-flare-touch')?.classList.remove('cooling');
   syncAmmoUI();
   document.getElementById('badge-flak')?.classList.add('hidden');
-  document.getElementById('boss-bar')?.classList.toggle('hidden', currentLevel !== 3);
+  const bBar = document.getElementById('boss-bar');
+  if (bBar) {
+    bBar.classList.toggle('hidden', currentLevel !== 3);
+    bBar.classList.remove('enraged');
+  }
   const aEl = document.getElementById('val-armor');
   if (aEl) aEl.textContent = `${jetArmor}%`;
   if (DIFF.flakThreshold === 0) triggerFlakIfReady();
@@ -1122,6 +1308,7 @@ function resetFlight(rebuild = true, handoff = null) {
   document.getElementById('hud').classList.remove('hidden');
   document.getElementById('reticle').classList.remove('hidden');
   document.getElementById('enemy-markers')?.classList.remove('hidden');
+  document.getElementById('threat-ring')?.classList.remove('hidden');
   document.getElementById('flight-hud-center').classList.remove('hidden');
   document.getElementById('btn-autodive')?.classList.remove('active');
   ['btn-slomo-hud', 'btn-slomo-top', 'btn-slomo-dock', 'btn-slomo-touch'].forEach((id) => {
@@ -1172,6 +1359,7 @@ window.addEventListener('keydown', (e) => {
   }
   if (e.code === 'KeyF' && STATE.mode === 'flying') fireMissile();
   if (e.code === 'KeyG' && STATE.mode === 'flying') dropCarpetBomb();
+  if (e.code === 'KeyQ' && !e.repeat && STATE.mode === 'flying') deployFlares();
   if (e.code === 'KeyE' && STATE.mode === 'flying') triggerEject();
   if (e.code === 'KeyT' && !e.repeat && STATE.mode === 'flying') toggleSlomo();
   if (e.code === 'KeyL' && !e.repeat) selectLevel(currentLevel === 1 ? 2 : 1, true);
@@ -1350,6 +1538,7 @@ document.getElementById('btn-pf-skip')?.addEventListener('click', () => {
 document.getElementById('btn-pf-board')?.addEventListener('click', () => {
   sound.init();
   if (runway.triggerBoard()) {
+    sound.playWrenchClank();
     document.getElementById('btn-pf-board')?.classList.add('hidden');
     const pr = document.getElementById('pf-prompt');
     if (pr) pr.innerHTML = '🔧 Løsner hjulklodser &amp; stiger ombord i flyet...';
@@ -1359,10 +1548,12 @@ document.getElementById('btn-rebuild').addEventListener('click', () => {
   sound.init();
   resetFlight(true);
 });
-document.getElementById('btn-keep-rubble').addEventListener('click', () => {
+document.getElementById('btn-runway-again')?.addEventListener('click', () => {
   sound.init();
-  resetFlight(false);
+  startPreFlight();
 });
+document.getElementById('btn-flare-desk')?.addEventListener('click', deployFlares);
+document.getElementById('btn-flare-touch')?.addEventListener('pointerdown', (e) => { e.preventDefault(); deployFlares(); });
 document.getElementById('btn-reset-hud').addEventListener('click', () => {
   sound.init();
   resetFlight(true);
@@ -1501,6 +1692,7 @@ function triggerCrash(point, kind, zone) {
 
   document.getElementById('reticle').classList.add('hidden');
   document.getElementById('enemy-markers')?.classList.add('hidden');
+  document.getElementById('threat-ring')?.classList.add('hidden');
   document.getElementById('flight-hud-center').classList.add('hidden');
   document.getElementById('speed-vignette').style.opacity = '0';
   document.getElementById('btn-autodive')?.classList.remove('active');
@@ -1686,6 +1878,7 @@ function showResultOverlay() {
   }
 
   document.getElementById('result-overlay').classList.remove('hidden');
+  if (clearBonus > 0) sound.playVictoryFanfare();
 }
 
 // ============================================================================
@@ -1771,11 +1964,23 @@ function updateMissiles(dt) {
         queueTriggeredKegs(res);
         spawnExplosion(pt, 105, 1.0, false, false, true);
         sound.playExplosion(0.7, true);
-        if (activeStyleId === 'cod' && sound.playHitmarker) sound.playHitmarker();
+        triggerHitmarker(!!res.isCrit);
         styleHUD.onHit(250, block.zone.toUpperCase());
         STATE.shake = Math.max(STATE.shake, 1.5);
-        if (res.isCrit) showStuntToast(`💥 KRITISK TRÆFFER 2×! -${res.bossDmg} HP`);
-        if (res.blocksBlasted > 0) addArcadePoints(res.blocksBlasted * 350, block.zone.toUpperCase());
+        if (res.isCrit) {
+          showStuntToast(`💥 KRITISK TRÆFFER 2×! -${res.bossDmg} HP`);
+          spawnScorePopup(pt, `💥 2× CRIT -${res.bossDmg} HP`, 'crit');
+        }
+        if (res.bossEnraged) {
+          sound.playBossRoar();
+          document.getElementById('boss-bar')?.classList.add('enraged');
+          showStuntToast('🔥 KRØLLEBØLLE ER RASENDE! FASE 2!');
+        }
+        if (res.blocksBlasted > 0) {
+          const pts = res.blocksBlasted * 350;
+          addArcadePoints(pts, block.zone.toUpperCase());
+          if (!res.isCrit) spawnScorePopup(pt, `+${pts.toLocaleString()}`);
+        }
         if (res.bossDefeated) setTimeout(() => triggerCrash(pt, 'castle', 'krollebolle'), 800);
         recordArcadeProgress(currentLevel === 3 ? 'boss' : currentLevel === 2 ? 'folkemodet' : 'v5', 100 - castle.getIntegrity(), castle.getTotalDamageDKK());
         hit = true;
@@ -1897,7 +2102,7 @@ function updateFlying(dt, rawDt) {
 
   const camMode = CAM_MODES[STATE.camModeIdx];
   const isCockpit = camMode === 'cockpit' && !STATE.ejected;
-  aircraft.updateVisuals(dt, STATE.boosting, STATE.speed, true, isCockpit);
+  aircraft.updateVisuals(dt, STATE.boosting, STATE.speed, true, isCockpit, STATE.roll);
 
   // Stunt check 1: Threading UNDER Slotsbroen Stone Viaduct!
   if (STATE.bridgeStuntCooldown > 0) STATE.bridgeStuntCooldown -= rawDt;
@@ -2010,7 +2215,15 @@ function updateFlying(dt, rawDt) {
     if (bTxt) bTxt.textContent = `${intact}%`;
   }
 
+  if (flareCooldown > 0) {
+    flareCooldown = Math.max(0, flareCooldown - rawDt);
+    if (flareCooldown === 0) {
+      document.getElementById('btn-flare-desk')?.classList.remove('cooling');
+      document.getElementById('btn-flare-touch')?.classList.remove('cooling');
+    }
+  }
   updateReticle();
+  updateThreatRing();
   if (currentLevel === 2 && folkemodetMap.checkBalloonPop) {
     const popped = folkemodetMap.checkBalloonPop(STATE.pos.x, STATE.pos.y, STATE.pos.z);
     if (popped) {
@@ -2035,13 +2248,33 @@ function updateReticle() {
   const stratTargets = castle.getStrategicTargets ? castle.getStrategicTargets() : [];
   const extraTargets = extras.getExtraTargets();
   const allTargets = [...stratTargets, ...extraTargets];
+  const camFwd = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+
   let best = { pos: TARGET_KEEP, label: currentLevel === 3 ? 'KRØLLEBØLLE' : currentLevel === 2 ? 'DOMEN' : 'MANTELTÅRNET', isKeg: false };
-  let bestDist = STATE.pos.distanceTo(TARGET_KEEP);
-  for (const k of allTargets) {
-    const d = STATE.pos.distanceTo(k.pos);
-    if (d < bestDist + 35) { bestDist = d; best = k; }
+  let bestScore = Infinity;
+  let isInFrontCone = false;
+
+  for (const k of [best, ...allTargets]) {
+    const toK = k.pos.clone().sub(STATE.pos);
+    const d = toK.length();
+    const dot = toK.normalize().dot(camFwd);
+    // Prioritize targets inside forward sight cone!
+    const score = d - (dot > 0.72 ? 160 : dot > 0.35 ? 60 : -220);
+    if (score < bestScore) {
+      bestScore = score;
+      best = k;
+      isInFrontCone = dot > 0.78 && d < 460;
+    }
   }
   lockedTarget = best;
+
+  ret.classList.toggle('locked', isInFrontCone);
+  if (isInFrontCone && best.label !== lastLockedLabel) {
+    lastLockedLabel = best.label;
+    sound.playLockTone();
+  } else if (!isInFrontCone) {
+    lastLockedLabel = '';
+  }
 
   const dist = Math.round(STATE.pos.distanceTo(best.pos));
   const shortLbl = best.label.replace(/\(2× CRIT\)/g, '2×').replace(/BORNHOLMS/g, '').trim();
@@ -2079,6 +2312,33 @@ function updateReticle() {
     }
     markersEl.innerHTML = html;
   }
+}
+
+const threatLocal = new THREE.Vector3();
+const threatCamInv = new THREE.Quaternion();
+function updateThreatRing() {
+  const ring = document.getElementById('threat-ring');
+  if (!ring) return;
+  const threats = [...extras.getIncomingThreats()];
+  if (currentLevel === 3 && krollebolleMap.getIncomingThreats) {
+    threats.push(...krollebolleMap.getIncomingThreats());
+  }
+  if (!threats.length) {
+    if (ring.innerHTML) ring.innerHTML = '';
+    return;
+  }
+  threatCamInv.copy(camera.quaternion).invert();
+  let html = '';
+  let shown = 0;
+  for (const tp of threats) {
+    const dist = tp.distanceTo(STATE.pos);
+    if (dist > 220) continue;
+    threatLocal.copy(tp).sub(STATE.pos).applyQuaternion(threatCamInv);
+    const angleDeg = THREE.MathUtils.radToDeg(Math.atan2(threatLocal.x, threatLocal.y));
+    html += `<div class="threat-arrow" style="transform:rotate(${angleDeg.toFixed(0)}deg)"></div>`;
+    if (++shown >= 4) break;
+  }
+  ring.innerHTML = html;
 }
 
 function updateFX(dt, rawDt) {
@@ -2154,9 +2414,31 @@ function updateFX(dt, rawDt) {
     p.vel.multiplyScalar(Math.pow(p.drag, dt * 60));
     p.mesh.position.addScaledVector(p.vel, dt);
     if (p.grow > 0) p.mesh.scale.addScalar(p.grow * dt);
-    p.mesh.material.opacity = Math.max(0, (1 - frac) * (p.type === 'smoke' ? 0.72 : 0.96));
-    if (p.type === 'fire' && frac > 0.45) {
-      p.mesh.material.color.lerp(new THREE.Color(0.4, 0.12, 0.04), dt * 3.5);
+    p.mesh.material.opacity = Math.max(0, (1 - frac) * (p.type === 'smoke' ? 0.72 : p.type === 'core' ? 0.85 : 0.94));
+    if (p.type === 'fire') {
+      if (frac > 0.28) p.mesh.material.color.lerp(new THREE.Color(0.28, 0.08, 0.03), dt * 3.8);
+      if (frac > 0.62) p.mesh.material.color.lerp(new THREE.Color(0.1, 0.1, 0.1), dt * 4.5);
+    } else if (p.type === 'flare') {
+      p.smokeTick = (p.smokeTick || 0) + dt;
+      if (p.smokeTick > 0.09 && fxParticles.length < 150) {
+        p.smokeTick = 0;
+        const fs = new THREE.Sprite(
+          new THREE.SpriteMaterial({ map: smokeFireTex, color: 0xf8fafc, transparent: true, opacity: 0.58, depthWrite: false })
+        );
+        fs.position.copy(p.mesh.position);
+        fs.scale.set(2.2, 2.2, 1);
+        scene.add(fs);
+        fxParticles.push({
+          mesh: fs,
+          vel: new THREE.Vector3((Math.random() - 0.5) * 2, 1.8, (Math.random() - 0.5) * 2),
+          gravity: 0.8,
+          drag: 0.96,
+          grow: 4.0,
+          age: 0,
+          maxAge: 0.85,
+          type: 'smoke',
+        });
+      }
     }
   }
 
@@ -2327,9 +2609,9 @@ function animate() {
   cinematicPass.uniforms.uTime.value = elapsed;
   const targetCA =
     STATE.shake > 0.1
-      ? 0.001 + STATE.shake * 0.0022
+      ? Math.min(0.0038, 0.0009 + STATE.shake * 0.0009)
       : STATE.mode === 'flying' && STATE.boosting
-        ? 0.0024
+        ? 0.0022
         : 0.0006;
   cinematicPass.uniforms.uChromatic.value += (targetCA - cinematicPass.uniforms.uChromatic.value) * Math.min(1, rawDt * 8);
   cinematicPass.uniforms.uVignette.value = STATE.mode === 'flying' && STATE.boosting ? 0.36 : 0.23;

@@ -161,6 +161,7 @@ export function createKrollebolleBoss(scene) {
   const MAX_HP = 1000;
   let hp = MAX_HP;
   let defeated = false;
+  let enraged = false;
   let hitFlash = 0;
   let throwTimer = 2.6;
   let armThrowAnim = 0;
@@ -187,6 +188,18 @@ export function createKrollebolleBoss(scene) {
     const addedDKK = rawDmg * 250000;
     totalDamageDKK += addedDKK;
 
+    let justEnraged = false;
+    if (!enraged && hp > 0 && hp <= MAX_HP * 0.5) {
+      enraged = true;
+      justEnraged = true;
+      eyeMat.color.setHex(0xff3b30);
+      eyeMat.emissive.setHex(0xdc2626);
+      eyeMat.emissiveIntensity = 5.2;
+      runeMat.color.setHex(0xef4444);
+      runeMat.emissive.setHex(0xdc2626);
+      runeMat.emissiveIntensity = 3.8;
+    }
+
     const triggeredKegs = [];
     if (hp <= 0 && !defeated) {
       defeated = true;
@@ -201,6 +214,7 @@ export function createKrollebolleBoss(scene) {
       isCrit,
       bossDmg: rawDmg,
       bossDefeated: defeated,
+      bossEnraged: justEnraged,
     };
   }
 
@@ -233,39 +247,47 @@ export function createKrollebolleBoss(scene) {
         bossGroup.rotation.y += diff * Math.min(1, dt * 1.9);
       }
 
-      // Idle troll stomp / breathing + swinging curly tail
-      bossGroup.position.y = baseY + Math.abs(Math.sin(elapsed * 2.4)) * 2.2;
-      headGroup.rotation.z = Math.sin(elapsed * 1.7) * 0.08;
-      tailGroup.rotation.y = Math.sin(elapsed * 4.2) * 0.42;
-      leftArm.rotation.x = Math.sin(elapsed * 2.4) * 0.35;
+      // Idle troll stomp / breathing + swinging curly tail (faster & angrier in Phase 2!)
+      const pace = enraged ? 3.8 : 2.4;
+      bossGroup.position.y = baseY + Math.abs(Math.sin(elapsed * pace)) * (enraged ? 3.4 : 2.2);
+      headGroup.rotation.z = Math.sin(elapsed * (enraged ? 3.2 : 1.7)) * (enraged ? 0.14 : 0.08);
+      tailGroup.rotation.y = Math.sin(elapsed * (enraged ? 6.4 : 4.2)) * 0.48;
+      leftArm.rotation.x = Math.sin(elapsed * pace) * (enraged ? 0.55 : 0.35);
 
-      // Hit flash feedback
+      // Hit flash feedback (or pulsing enraged glow)
       if (hitFlash > 0) {
         hitFlash = Math.max(0, hitFlash - dt * 3.8);
         skinMat.emissive.setRGB(hitFlash * 0.85, hitFlash * 0.22, hitFlash * 0.08);
+      } else if (enraged) {
+        const pulse = 0.08 + Math.sin(elapsed * 7) * 0.05;
+        skinMat.emissive.setRGB(pulse * 2.2, pulse * 0.3, 0);
       } else {
         skinMat.emissive.setRGB(0, 0, 0);
       }
 
-      // Hurl giant flaming granite boulders at the player jet!
-      if (playerPos && playerPos.distanceTo(bossGroup.position) < 340) {
+      // Hurl giant flaming granite boulders at the player jet! (Phase 2 throws faster & twin-spread!)
+      if (playerPos && playerPos.distanceTo(bossGroup.position) < 350) {
         throwTimer -= dt;
-        if (throwTimer < 0.75) {
-          armThrowAnim = Math.min(1, armThrowAnim + dt * 3.5);
+        if (throwTimer < 0.7) {
+          armThrowAnim = Math.min(1, armThrowAnim + dt * (enraged ? 4.8 : 3.5));
           rightArm.rotation.x = -armThrowAnim * 2.5;
         }
         if (throwTimer <= 0) {
-          throwTimer = 2.6 + Math.random() * 1.1;
+          throwTimer = enraged ? 1.7 + Math.random() * 0.65 : 2.6 + Math.random() * 1.1;
           armThrowAnim = 0;
           rightArm.rotation.x = 0.6;
           const handWorld = new THREE.Vector3();
           rightHand.getWorldPosition(handWorld);
-          const m = new THREE.Mesh(boulderGeo, boulderMat);
-          m.position.copy(handWorld);
-          root.add(m);
-          const aim = playerPos.clone().sub(handWorld).normalize().multiplyScalar(118);
-          aim.y += 14;
-          boulders.push({ mesh: m, pos: handWorld, vel: aim, age: 0 });
+          const count = enraged ? 2 : 1;
+          for (let k = 0; k < count; k++) {
+            const m = new THREE.Mesh(boulderGeo, boulderMat);
+            m.position.copy(handWorld);
+            root.add(m);
+            const spread = count > 1 ? new THREE.Vector3((k === 0 ? -1 : 1) * 14, 0, (k === 0 ? 1 : -1) * 10) : new THREE.Vector3();
+            const aim = playerPos.clone().add(spread).sub(handWorld).normalize().multiplyScalar(enraged ? 132 : 118);
+            aim.y += 14;
+            boulders.push({ mesh: m, pos: handWorld.clone(), vel: aim, age: 0 });
+          }
         }
       } else {
         rightArm.rotation.x *= Math.pow(0.1, dt);
@@ -299,14 +321,38 @@ export function createKrollebolleBoss(scene) {
   function rebuild() {
     hp = MAX_HP;
     defeated = false;
+    enraged = false;
     hitFlash = 0;
     collapseProgress = 0;
     throwTimer = 2.8;
     totalDamageDKK = 0;
+    eyeMat.color.setHex(0xfef08a);
+    eyeMat.emissive.setHex(0xf59e0b);
+    eyeMat.emissiveIntensity = 3.4;
+    runeMat.color.setHex(0xf59e0b);
+    runeMat.emissive.setHex(0xd97706);
+    runeMat.emissiveIntensity = 2.2;
+    skinMat.emissive.setRGB(0, 0, 0);
     bossGroup.position.set(0, baseY, 0);
     bossGroup.rotation.set(0, 0, 0);
     boulders.forEach((b) => root.remove(b.mesh));
     boulders.length = 0;
+  }
+
+  function getIncomingThreats() {
+    return boulders.map((b) => b.pos);
+  }
+
+  function deflectNear(origin, radius) {
+    let deflected = 0;
+    for (let i = boulders.length - 1; i >= 0; i--) {
+      if (boulders[i].pos.distanceTo(origin) < radius) {
+        root.remove(boulders[i].mesh);
+        boulders.splice(i, 1);
+        deflected++;
+      }
+    }
+    return deflected;
   }
 
   function getIntegrity() {
@@ -335,6 +381,9 @@ export function createKrollebolleBoss(scene) {
     getIntegrity,
     getTotalDamageDKK: () => totalDamageDKK,
     getStrategicTargets,
+    getIncomingThreats,
+    deflectNear,
+    isEnraged: () => enraged,
     isDefeated: () => defeated,
     deckY: baseY,
     defaultTarget: new THREE.Vector3(0, baseY + 34, 0),

@@ -191,6 +191,32 @@ export function createFolkemodet(scene) {
   addPart(unitBox, stX - 15, stY + 5.5, stZ + 2, 4.2, 9.5, 4.2, 0.25, mats.stageDark, 'stage', 450000);
   addPart(unitBox, stX + 15, stY + 5.5, stZ - 1, 4.2, 9.5, 4.2, 0.25, mats.stageDark, 'stage', 450000);
 
+  // Sweeping Folkemødet Sky Spotlights above Hovedscenen (zero-cost additive light cones!)
+  const stageBeams = [];
+  const beamGeo = new THREE.ConeGeometry(8.5, 92, 14, 1, true);
+  beamGeo.translate(0, 46, 0);
+  [
+    { dx: -11, dz: -5, col: 0x38bdf8, ph: 0 },
+    { dx: 11, dz: -5, col: 0xf97316, ph: 1.8 },
+    { dx: -11, dz: 5, col: 0xfacc15, ph: 3.1 },
+    { dx: 11, dz: 5, col: 0xa855f7, ph: 4.6 },
+  ].forEach((sb) => {
+    const bm = new THREE.Mesh(
+      beamGeo,
+      new THREE.MeshBasicMaterial({
+        color: sb.col,
+        transparent: true,
+        opacity: 0.13,
+        side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      })
+    );
+    bm.position.set(stX + sb.dx, stY + 15, stZ + sb.dz);
+    root.add(bm);
+    stageBeams.push({ mesh: bm, phase: sb.ph });
+  });
+
   // =========================================================================
   // 3. FESTIVAL DEBATE & ORGANIZATION TENTS (20 Iconic White & Colored Pavilions!)
   // =========================================================================
@@ -436,6 +462,21 @@ export function createFolkemodet(scene) {
     for (const bal of balloons) {
       if (!bal.alive) continue;
       bal.mesh.position.y = bal.homeY + Math.sin(elapsed * 1.8 + bal.phase) * 3.0;
+    }
+
+    // Animate sweeping Folkemødet Main Stage festival spotlights!
+    for (const sb of stageBeams) {
+      sb.mesh.rotation.x = Math.sin(elapsed * 0.9 + sb.phase) * 0.36;
+      sb.mesh.rotation.z = Math.cos(elapsed * 0.72 + sb.phase) * 0.36;
+    }
+
+    // Gentle Baltic wave bobbing on intact moored harbour ships!
+    for (const b of blocks) {
+      if (b.zone === 'ship' && !b.dynamic) {
+        const phase = b.homePos.x * 0.15 + b.homePos.z * 0.12;
+        b.mesh.position.y = b.homePos.y + Math.sin(elapsed * 1.9 + phase) * 0.28;
+        b.mesh.rotation.z = Math.sin(elapsed * 1.4 + phase) * 0.035;
+      }
     }
 
     for (const b of blocks) {
