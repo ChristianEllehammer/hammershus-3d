@@ -360,6 +360,27 @@ export class SoundEngine {
     });
   }
 
+  // Crisp Hangar Upgrade / Level-Up chime!
+  playUpgradeChime() {
+    this.init();
+    if (!this.started || !this.ctx || this.muted) return;
+    const now = this.ctx.currentTime;
+    [587.33, 880, 1174.66].forEach((freq, idx) => {
+      const t0 = now + idx * 0.055;
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = freq;
+      g.gain.setValueAtTime(0.001, t0);
+      g.gain.linearRampToValueAtTime(0.28, t0 + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.34);
+      osc.connect(g);
+      g.connect(this.master);
+      osc.start(t0);
+      osc.stop(t0 + 0.36);
+    });
+  }
+
   // Crisp turbine spool-up ignition burst on Launch Flight so audio is unmistakably alive!
   playLaunchRoar() {
     this.init();

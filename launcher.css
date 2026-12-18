@@ -314,6 +314,34 @@ a:focus-visible, button:focus-visible {
   border-color: #fde047;
 }
 
+/* Pilot Progression Strip on Homepage */
+.home-pilot-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 14px 18px;
+  margin-bottom: 18px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, rgba(20, 28, 44, 0.85), rgba(13, 19, 31, 0.92));
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+.hpb-left { display: flex; flex-direction: column; gap: 6px; min-width: 210px; flex: 1; }
+.hpb-top { display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 700; color: #f8fafc; }
+.hpb-xp-txt { font-family: var(--font-mono); font-size: 11.5px; color: #94a3b8; }
+.hpb-track { height: 6px; max-width: 320px; border-radius: 999px; background: rgba(255,255,255,0.1); overflow: hidden; }
+.hpb-fill { height: 100%; background: linear-gradient(90deg, #38bdf8, #818cf8, #f59e0b); border-radius: 999px; }
+.hpb-right { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.hpb-pill {
+  font-family: var(--font-mono); font-size: 12px; font-weight: 700;
+  padding: 6px 11px; border-radius: 999px;
+  background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12);
+  color: #e2e8f0;
+}
+.hpb-pill.coins { color: #fde047; border-color: rgba(251, 191, 36, 0.35); background: rgba(245, 158, 11, 0.12); }
+.hpb-pill.done { color: #86efac; border-color: rgba(34, 197, 94, 0.35); background: rgba(34, 197, 94, 0.12); }
+
 /* Changelog Timeline */
 .changelog-list {
   display: grid;

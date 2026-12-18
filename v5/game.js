@@ -4,7 +4,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { SoundEngine } from './audio.js?v=18';
+import { SoundEngine } from './audio.js?v=20';
 import { createWorld, getTerrainHeight } from './world.js?v=18';
 import { createHammershus } from './castle.js';
 import { createFolkemodet, getFolkemodetTerrainHeight } from './folkemodet.js?v=18';
@@ -12,6 +12,15 @@ import { createKrollebolleBoss, getBossTerrainHeight } from './krollebolle.js?v=
 import { createBornholmExtras } from './extras.js?v=18';
 import { createRunwayPreFlight } from './runway.js?v=18';
 import { saveScore, syncLeaderboard, filterScores, getSavedPlayerName, levelLabel, computeGrade, escapeHtml } from './leaderboard.js?v=19';
+import {
+  UPGRADE_DEFS,
+  loadPilotProfile,
+  getRankInfo,
+  getUpgradeMultipliers,
+  canAffordAnyUpgrade,
+  buyUpgrade,
+  awardMissionProgress,
+} from './progression.js?v=20';
 import { createAircraftManager } from './aircraft.js?v=18';
 import { createSmokeFireTexture } from './pbr.js';
 import { getActiveStyleId, applyStyleToWorld, initStyleHUD, GAME_STYLES } from './styles.js?v=7';
@@ -57,7 +66,8 @@ const I18N = {
     damageCost: 'SKADE',
     orbitTip: 'Træk for at dreje kameraet · Tryk R for ny tur',
     rebuildBtn: 'Spil igen (R)',
-    runwayBtn: '🚶 Landingsbane',
+    runwayBtn: '🚶 Bane',
+    hangarBtn: 'Hangar',
     zone_keep: '💥 MANTELTÅRNET',
     zone_wall: '💥 RINGMUREN',
     zone_tower: '💥 BASTIONSTÅRNET',
@@ -130,6 +140,7 @@ const I18N = {
     orbitTip: 'Drag to orbit · Press R to fly again',
     rebuildBtn: 'Play Again (R)',
     runwayBtn: '🚶 Runway',
+    hangarBtn: 'Hangar',
     zone_keep: '💥 MANTELTÅRNET',
     zone_wall: '💥 CURTAIN WALL',
     zone_tower: '💥 BASTION TOWER',
@@ -398,6 +409,7 @@ let arcadeScore = 0;
 let comboCount = 0;
 let maxCombo = 1;
 let comboTimer = 0;
+let runStunts = 0;
 let nextLevelUnlockedToast = false;
 let jetArmor = 100;
 let damageFlashAlpha = 0;
@@ -411,18 +423,110 @@ const DIFFICULTIES = {
 let difficultyKey = localStorage.getItem('hammershus_difficulty') || 'normal';
 if (!DIFFICULTIES[difficultyKey]) difficultyKey = 'normal';
 let DIFF = DIFFICULTIES[difficultyKey];
+let UPG = getUpgradeMultipliers();
 
-let MAX_MISSILES = DIFF.maxAmmo;
-let MISSILE_RELOAD_TIME = DIFF.reloadSec;
+let MAX_MISSILES = DIFF.maxAmmo + UPG.extraAmmo;
+let MISSILE_RELOAD_TIME = +(DIFF.reloadSec * UPG.reloadFactor).toFixed(1);
 let missileAmmo = MAX_MISSILES;
 let missileReloadTimer = 0;
+
+function refreshUpgradesFromProfile() {
+  const profile = loadPilotProfile();
+  UPG = getUpgradeMultipliers(profile);
+  MAX_MISSILES = DIFF.maxAmmo + UPG.extraAmmo;
+  MISSILE_RELOAD_TIME = +(DIFF.reloadSec * UPG.reloadFactor).toFixed(1);
+  if (STATE.mode !== 'flying') missileAmmo = MAX_MISSILES;
+  syncAmmoUI();
+  const cLbl = document.querySelector('#btn-carpet-desk [data-i18n="carpetLbl"]');
+  if (cLbl) cLbl.textContent = lang === 'da' ? `Tæppe ${UPG.carpetCount}×` : `Carpet ${UPG.carpetCount}×`;
+  renderPilotStrips(profile);
+}
+
+function renderPilotStrips(profile = loadPilotProfile()) {
+  const r = getRankInfo(profile.xp);
+  const rankText = `${r.icon} LVL ${r.level} · ${lang === 'da' ? r.da : r.en}`;
+  const coinText = `🪙 ${profile.credits.toLocaleString()}`;
+  const afford = canAffordAnyUpgrade(profile);
+
+  const sRank = document.getElementById('start-rank-lbl');
+  const sCoins = document.getElementById('start-coins-lbl');
+  const sXp = document.getElementById('start-xp-fill');
+  if (sRank) sRank.textContent = rankText;
+  if (sCoins) sCoins.textContent = coinText;
+  if (sXp) sXp.style.width = `${r.pct}%`;
+  document.getElementById('hangar-dot-start')?.classList.toggle('hidden', !afford);
+  document.getElementById('hangar-dot-res')?.classList.toggle('hidden', !afford);
+}
+
+function renderHangarModal() {
+  const profile = loadPilotProfile();
+  const r = getRankInfo(profile.xp);
+  const hRank = document.getElementById('hangar-rank-lbl');
+  const hXp = document.getElementById('hangar-xp-fill');
+  const hCoins = document.getElementById('hangar-coins-lbl');
+  const hTitle = document.getElementById('hangar-title');
+  const hDone = document.getElementById('btn-hangar-done');
+  if (hRank) hRank.textContent = `${r.icon} LVL ${r.level} · ${lang === 'da' ? r.da : r.en} (${r.xp.toLocaleString()} XP)`;
+  if (hXp) hXp.style.width = `${r.pct}%`;
+  if (hCoins) hCoins.textContent = `🪙 ${profile.credits.toLocaleString()}`;
+  if (hTitle) hTitle.textContent = lang === 'da' ? '🛠️ Fly-Opgraderinger' : '🛠️ Aircraft Upgrades';
+  if (hDone) hDone.textContent = lang === 'da' ? '✓ Tilbage' : '✓ Back';
+
+  const grid = document.getElementById('upgrade-grid');
+  if (!grid) return;
+  grid.innerHTML = UPGRADE_DEFS.map((def) => {
+    const lvl = profile.upgrades[def.id] || 0;
+    const isMax = lvl >= def.maxLevel;
+    const cost = isMax ? 0 : def.costs[lvl];
+    const canBuy = !isMax && profile.credits >= cost;
+    const copy = lang === 'da' ? def.da : def.en;
+    const pips = Array.from({ length: def.maxLevel }, (_, idx) => `<i class="${idx < lvl ? 'on' : ''}"></i>`).join('');
+    const btnText = isMax
+      ? (lang === 'da' ? '✓ MAKS TRIN' : '✓ MAXED')
+      : `${lang === 'da' ? 'Opgrader' : 'Upgrade'} · 🪙 ${cost.toLocaleString()}`;
+    return `
+      <div class="upg-card ${isMax ? 'maxed' : canBuy ? 'can-buy' : ''}">
+        <div class="upg-top">
+          <span class="upg-ico">${def.icon}</span>
+          <span class="upg-title">${copy.name}</span>
+          <span class="upg-lvl">${lvl}/${def.maxLevel}</span>
+        </div>
+        <div class="upg-desc">${copy.desc}</div>
+        <div class="upg-stat">${def.statLabel(lvl, lang)}</div>
+        <div class="upg-pips">${pips}</div>
+        <button class="upg-buy ${isMax ? 'max' : canBuy ? 'afford' : ''}" data-upg="${def.id}" type="button" ${canBuy ? '' : 'disabled'}>${btnText}</button>
+      </div>
+    `;
+  }).join('');
+
+  grid.querySelectorAll('.upg-buy.afford').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      sound.init();
+      const res = buyUpgrade(btn.dataset.upg);
+      if (res.ok) {
+        sound.playUpgradeChime();
+        refreshUpgradesFromProfile();
+        renderHangarModal();
+      }
+    });
+  });
+}
+
+function openHangar() {
+  sound.init();
+  renderHangarModal();
+  document.getElementById('hangar-overlay')?.classList.remove('hidden');
+}
+function closeHangar() {
+  document.getElementById('hangar-overlay')?.classList.add('hidden');
+}
 
 function selectDifficulty(key) {
   if (!DIFFICULTIES[key]) return;
   difficultyKey = key;
   DIFF = DIFFICULTIES[key];
-  MAX_MISSILES = DIFF.maxAmmo;
-  MISSILE_RELOAD_TIME = DIFF.reloadSec;
+  MAX_MISSILES = DIFF.maxAmmo + UPG.extraAmmo;
+  MISSILE_RELOAD_TIME = +(DIFF.reloadSec * UPG.reloadFactor).toFixed(1);
   missileAmmo = MAX_MISSILES;
   try { localStorage.setItem('hammershus_difficulty', key); } catch {}
   document.querySelectorAll('.diff-pill').forEach((b) => b.classList.toggle('active', b.dataset.diff === key));
@@ -484,10 +588,17 @@ function addArcadePoints(basePts, label) {
   comboCount = Math.min(5, comboCount + 1);
   maxCombo = Math.max(maxCombo, comboCount);
   comboTimer = 5.0;
-  // Clean skill-based multiplier: x1.0, x1.5, x2.0, x2.5, x3.0
+  // Clean skill-based multiplier: x1.0, x1.5, x2.0, x2.5, x3.0 + Upgrade Score Boost!
   const mult = 1 + (comboCount - 1) * 0.5;
-  const pts = Math.round(basePts * mult);
+  const pts = Math.round(basePts * mult * UPG.rewardMult);
   arcadeScore += pts;
+  const sEl = document.getElementById('hud-live-score');
+  if (sEl) sEl.textContent = arcadeScore.toLocaleString();
+  const cEl = document.getElementById('badge-combo');
+  if (cEl) {
+    cEl.classList.toggle('hidden', comboCount < 2);
+    cEl.textContent = `×${mult.toFixed(1)}`;
+  }
   if (label && comboCount >= 2) {
     showStuntToast(`+${pts.toLocaleString()} (×${mult.toFixed(1)}) · ${label}`);
   }
@@ -606,7 +717,7 @@ const flareGeo = new THREE.SphereGeometry(0.36, 6, 6);
 function deployFlares() {
   if (STATE.mode !== 'flying' || STATE.ejected || flareCooldown > 0) return;
   sound.init();
-  flareCooldown = 3.6;
+  flareCooldown = UPG.flareCooldown;
   document.getElementById('btn-flare-desk')?.classList.add('cooling');
   document.getElementById('btn-flare-touch')?.classList.add('cooling');
   sound.playFlarePop();
@@ -687,7 +798,7 @@ function updatePendingKegs(dt) {
     k.delay -= dt;
     if (k.delay <= 0) {
       pendingKegs.splice(i, 1);
-      const res = castle.blast(k.pos, 155, 1.95 * activeStyle.blastMult, 44);
+      const res = castle.blast(k.pos, 155, 1.95 * activeStyle.blastMult * UPG.blastMult, 44);
       queueTriggeredKegs(res);
       spawnExplosion(k.pos, 150, 1.65, false, false, false);
       sound.playExplosion(1.45, true);
@@ -710,11 +821,12 @@ const bombMat = new THREE.MeshStandardMaterial({ color: 0x262626, metalness: 0.7
 function dropCarpetBomb() {
   if (STATE.mode !== 'flying' || STATE.ejected || carpetCooldown > 0) return;
   sound.init();
-  carpetCooldown = 2.4;
-  showStuntToast('💣 CARPET BOMB SALVO (5×) AWAY!');
+  carpetCooldown = UPG.carpetCooldown;
+  const count = UPG.carpetCount;
+  showStuntToast(`💣 CARPET BOMB SALVO (${count}×) AWAY!`);
   const cosPitch = Math.cos(STATE.pitch);
   const fwd = new THREE.Vector3(-Math.sin(STATE.yaw) * cosPitch, Math.sin(STATE.pitch), -Math.cos(STATE.yaw) * cosPitch);
-  for (let n = 0; n < 5; n++) {
+  for (let n = 0; n < count; n++) {
     setTimeout(() => {
       if (STATE.mode !== 'flying') return;
       const m = new THREE.Mesh(bombGeo, bombMat);
@@ -747,7 +859,7 @@ function updateBombs(dt) {
     const hitG = b.pos.y <= activeTerrainHeight(b.pos.x, b.pos.z) + 1.0;
     if (hitB || hitSea || hitG || b.age > 6.5) {
       if (hitB || hitG) {
-        const res = castle.blast(b.pos, 125, 1.35 * activeStyle.blastMult, 32);
+        const res = castle.blast(b.pos, 125, 1.35 * activeStyle.blastMult * UPG.blastMult, 32);
         extras.checkBlastOnExtras(b.pos, 34, handleExtraEvent);
         queueTriggeredKegs(res);
         spawnExplosion(b.pos, 118, 1.15, false, false, false);
@@ -1237,14 +1349,18 @@ function resetFlight(rebuild = true, handoff = null) {
   if (rebuild) {
     castle.rebuild();
     extras.resetAll(currentLevel, activeTerrainHeight);
-    arcadeScore = 0; maxCombo = 1; bonusKills.clear();
+    arcadeScore = 0; maxCombo = 1; runStunts = 0; bonusKills.clear();
   }
+  refreshUpgradesFromProfile();
   clearFX(rebuild);
-  jetArmor = DIFF.startArmor;
+  jetArmor = Math.round(DIFF.startArmor * UPG.armorMult);
   damageFlashAlpha = 0;
   missileAmmo = MAX_MISSILES;
   missileReloadTimer = 0;
   flareCooldown = 0;
+  const lsEl = document.getElementById('hud-live-score'); if (lsEl) lsEl.textContent = arcadeScore.toLocaleString();
+  const ldEl = document.getElementById('hud-live-dmg'); if (ldEl) ldEl.textContent = `${100 - castle.getIntegrity()}%`;
+  const ldfEl = document.getElementById('hud-live-dmg-fill'); if (ldfEl) ldfEl.style.width = `${100 - castle.getIntegrity()}%`;
   document.getElementById('btn-flare-desk')?.classList.remove('cooling');
   document.getElementById('btn-flare-touch')?.classList.remove('cooling');
   syncAmmoUI();
@@ -1570,6 +1686,10 @@ document.getElementById('btn-runway-again')?.addEventListener('click', () => {
 });
 document.getElementById('btn-flare-desk')?.addEventListener('click', deployFlares);
 document.getElementById('btn-flare-touch')?.addEventListener('pointerdown', (e) => { e.preventDefault(); deployFlares(); });
+document.getElementById('btn-open-hangar-start')?.addEventListener('click', openHangar);
+document.getElementById('btn-open-hangar-res')?.addEventListener('click', openHangar);
+document.getElementById('btn-close-hangar')?.addEventListener('click', closeHangar);
+document.getElementById('btn-hangar-done')?.addEventListener('click', closeHangar);
 document.getElementById('btn-reset-hud').addEventListener('click', () => {
   sound.init();
   resetFlight(true);
@@ -1660,6 +1780,7 @@ document.getElementById('btn-lang-start').addEventListener('click', toggleLang);
 selectLevel(currentLevel, false);
 selectWeather('golden');
 applyI18n();
+refreshUpgradesFromProfile();
 updateRecordUI();
 syncLeaderboard().catch(() => {});
 
@@ -1737,7 +1858,7 @@ function triggerCrash(point, kind, zone) {
     STATE.flashAlpha = kind === 'castle' ? 0.78 : 0.42;
     STATE.timeScale = 0.14;
     if (kind === 'castle') {
-      const crashRes = castle.blast(point, STATE.speed, spec.blastMult * activeStyle.blastMult);
+      const crashRes = castle.blast(point, STATE.speed, spec.blastMult * activeStyle.blastMult * UPG.blastMult);
       extras.checkBlastOnExtras(point, 44, handleExtraEvent);
       queueTriggeredKegs(crashRes);
       addArcadePoints(2500 + (crashRes.blocksBlasted || 0) * 400, zone.toUpperCase());
@@ -1824,23 +1945,66 @@ function showResultOverlay() {
     desc.textContent = t('seaDesc');
   }
 
-  // Final structured score: Destruction (100/%) + Combat Score + Shield Survival Bonus + Clear Bonus
-  const destructionPts = destroyed * 100;
-  const shieldBonus = Math.round(Math.min(100, jetArmor) * 25);
+  // Final structured score: Destruction (100/%) + Combat Score + Stunts/Eject + Shield Survival + Clear Bonus
+  const destructionPts = Math.round(destroyed * 100 * UPG.rewardMult);
+  const shieldBonus = Math.round(Math.min(180, jetArmor) * 25);
+  const ejectBonus = STATE.ejected && STATE.crashKind === 'castle' ? 4000 : 0;
+  const levelCleared = (currentLevel === 3 && krollebolleMap.isDefeated()) || (currentLevel < 3 && destroyed >= 35);
   const clearBonus = (currentLevel === 3 && krollebolleMap.isDefeated()) ? 15000 : destroyed >= 35 ? 2000 : 0;
-  const finalScore = Math.round((destructionPts + arcadeScore + shieldBonus + clearBonus) * DIFF.scoreMult);
+  const finalScore = Math.round((destructionPts + arcadeScore + shieldBonus + ejectBonus + clearBonus) * DIFF.scoreMult);
   const grade = computeGrade(finalScore, destroyed, currentLevel);
+
+  // Award persistent Pilot XP, Coins & Rank-Ups!
+  const prog = awardMissionProgress({
+    finalScore,
+    destroyed,
+    level: currentLevel,
+    cleared: levelCleared,
+    stuntsCount: runStunts + (STATE.ejected && STATE.crashKind === 'castle' ? 1 : 0),
+    diffMult: DIFF.scoreMult,
+  });
+  renderPilotStrips(prog.profile);
 
   const elSpd = document.getElementById('res-speed'); if (elSpd) elSpd.textContent = `${STATE.lastImpactSpeed} ${t('speedUnit')}`;
   const elDmg = document.getElementById('res-dmg'); if (elDmg) elDmg.textContent = `${destroyed}%`;
   const elScr = document.getElementById('res-score'); if (elScr) elScr.textContent = finalScore.toLocaleString();
   const elDkk = document.getElementById('res-dkk'); if (elDkk) elDkk.textContent = formatDKK(castle.getTotalDamageDKK());
   const elGrade = document.getElementById('res-grade'); if (elGrade) elGrade.textContent = grade;
+
+  // Populate animated XP & Coins Reward Box
+  const rRank = document.getElementById('res-rank-lbl');
+  const rXpGain = document.getElementById('res-xp-gain');
+  const rCoinGain = document.getElementById('res-coin-gain');
+  const rXpFill = document.getElementById('res-xp-fill');
+  const rXpSub = document.getElementById('res-xp-sub');
+  const rLvlUp = document.getElementById('res-lvlup-pill');
+  if (rRank) rRank.textContent = `${prog.newRank.icon} LVL ${prog.newRank.level} · ${lang === 'da' ? prog.newRank.da : prog.newRank.en}`;
+  if (rXpGain) rXpGain.textContent = `+${prog.xpEarned.toLocaleString()} XP`;
+  if (rCoinGain) rCoinGain.textContent = `+${prog.coinsEarned.toLocaleString()} 🪙`;
+  if (rXpFill) {
+    rXpFill.style.width = `${prog.prevRank.pct}%`;
+    requestAnimationFrame(() => { rXpFill.style.width = `${prog.newRank.pct}%`; });
+  }
+  if (rXpSub) {
+    rXpSub.textContent = prog.newRank.next
+      ? `${prog.newRank.xp.toLocaleString()} / ${prog.newRank.next.xp.toLocaleString()} XP · 🪙 ${prog.profile.credits.toLocaleString()}`
+      : `MAX RANK · ${prog.newRank.xp.toLocaleString()} XP · 🪙 ${prog.profile.credits.toLocaleString()}`;
+  }
+  if (rLvlUp) {
+    rLvlUp.classList.toggle('hidden', prog.levelsGained <= 0);
+    if (prog.levelsGained > 0) {
+      rLvlUp.textContent = `🎉 LEVEL UP! +${prog.levelUpCoins} 🪙`;
+      setTimeout(() => sound.playUpgradeChime(), 360);
+    }
+  }
+
   const elBon = document.getElementById('res-bonuses');
   if (elBon) {
     const parts = [];
     if (clearBonus > 0) parts.push(`Clear +${clearBonus.toLocaleString()}`);
+    if (ejectBonus > 0) parts.push(`🪂 Eject +${ejectBonus.toLocaleString()}`);
     if (shieldBonus > 0) parts.push(`Skjold +${shieldBonus.toLocaleString()}`);
+    if (maxCombo >= 2) parts.push(`Maks Combo ×${(1 + (maxCombo - 1) * 0.5).toFixed(1)}`);
     if (bonusKills.size > 0) parts.push(...Array.from(bonusKills));
     elBon.classList.toggle('hidden', parts.length === 0);
     elBon.textContent = parts.join(' · ');
@@ -2008,7 +2172,7 @@ function updateMissiles(dt) {
       const block = castle.checkHit(hx, hy, hz, 2.5);
       if (block) {
         const pt = new THREE.Vector3(hx, hy, hz);
-        const res = castle.blast(pt, 108, 1.0 * activeStyle.blastMult, 25);
+        const res = castle.blast(pt, 108, 1.0 * activeStyle.blastMult * UPG.blastMult, 25);
         extras.checkBlastOnExtras(pt, 26, handleExtraEvent);
         queueTriggeredKegs(res);
         spawnExplosion(pt, 105, 1.0, false, false, true);
@@ -2098,8 +2262,8 @@ function updateFlying(dt, rawDt) {
 
     STATE.boosting = !!(keys.Space || keys.ShiftLeft || keys.ShiftRight || touchInput.boost || STATE.autoDive);
 
-    STATE.yaw -= steerX * spec.turnRate * dt;
-    STATE.pitch = THREE.MathUtils.clamp(STATE.pitch + steerY * spec.pitchRate * dt, -1.28, 1.1);
+    STATE.yaw -= steerX * spec.turnRate * UPG.turnMult * dt;
+    STATE.pitch = THREE.MathUtils.clamp(STATE.pitch + steerY * spec.pitchRate * UPG.turnMult * dt, -1.28, 1.1);
     const targetRoll = -steerX * (aircraft.getType() === 'jet' ? 1.15 : 0.8);
     STATE.roll += (targetRoll - STATE.roll) * Math.min(1, dt * 8.2);
   } else {
@@ -2118,16 +2282,18 @@ function updateFlying(dt, rawDt) {
   }
 
   const diveBonus = Math.max(0, -Math.sin(STATE.pitch)) * (aircraft.getType() === 'jet' ? 54 : 30);
-  const targetSpeed = ((STATE.boosting ? spec.boostSpeed : spec.cruiseSpeed) + diveBonus) * activeStyle.speedMult * DIFF.speedMult;
+  const targetSpeed = ((STATE.boosting ? spec.boostSpeed : spec.cruiseSpeed) + diveBonus) * activeStyle.speedMult * DIFF.speedMult * UPG.speedMult;
   STATE.speed += (targetSpeed - STATE.speed) * Math.min(1, dt * 3.2);
   if (styleHUD.onUpdate) styleHUD.onUpdate(STATE.boosting);
 
   // Mach 1 Sonic Boom stunt check!
   if (aircraft.getType() === 'jet' && STATE.speed > 186 && !STATE.machTriggered) {
     STATE.machTriggered = true;
+    runStunts++;
     STATE.shake = Math.max(STATE.shake, 1.5);
     sound.playSonicBoom();
-    showStuntToast(t('stuntMach'));
+    addArcadePoints(1500, 'MACH 1');
+    showStuntToast(`${t('stuntMach')} +1,500`);
   } else if (STATE.speed < 150) {
     STATE.machTriggered = false;
   }
@@ -2164,8 +2330,10 @@ function updateFlying(dt, rawDt) {
     STATE.pos.y > activeTerrainHeight(STATE.pos.x, STATE.pos.z) + 1.5
   ) {
     STATE.bridgeStuntCooldown = 6.0;
+    runStunts++;
     sound.playStuntChime();
-    showStuntToast(t('stuntBridge'));
+    addArcadePoints(3000, 'SLOTSBROEN');
+    showStuntToast(`${t('stuntBridge')} +3,000`);
   }
 
   // Stunt check 2: Baltic Wave Skimmer!
@@ -2173,8 +2341,10 @@ function updateFlying(dt, rawDt) {
     STATE.skimTimer += rawDt;
     if (STATE.skimTimer > 1.4 && !STATE.skimAwarded) {
       STATE.skimAwarded = true;
+      runStunts++;
       sound.playStuntChime();
-      showStuntToast(t('stuntSkim'));
+      addArcadePoints(1500, 'WAVE SKIM');
+      showStuntToast(`${t('stuntSkim')} +1,500`);
     }
     if (Math.random() < 0.65) spawnWaterSplash(new THREE.Vector3(STATE.pos.x, 0.4, STATE.pos.z), 2, 0.68);
   } else {
@@ -2257,6 +2427,11 @@ function updateFlying(dt, rawDt) {
   sound.updateFlight(speedNorm, STATE.boosting, true, aircraft.getType(), STATE.pos.y);
 
   const intact = castle.getIntegrity();
+  const destroyedPct = 100 - intact;
+  const ldEl = document.getElementById('hud-live-dmg');
+  const ldfEl = document.getElementById('hud-live-dmg-fill');
+  if (ldEl) ldEl.textContent = `${destroyedPct}%`;
+  if (ldfEl) ldfEl.style.width = `${destroyedPct}%`;
   if (currentLevel === 3) {
     const bFill = document.getElementById('boss-hp-fill');
     const bTxt = document.getElementById('boss-hp-txt');

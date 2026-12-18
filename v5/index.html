@@ -7,7 +7,7 @@
   <meta name="description" content="Flyv F-22 jagerfly, sportsfly eller tungt fragtfly over Østersøen mod Hammershus — uden minimumshøjde." />
   <meta name="theme-color" content="#091522" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230d2330'/%3E%3Cpath d='M16 44V26h6v5h5v-9h10v9h5v-5h6v18z' fill='%23d8c4a0'/%3E%3Cpath d='M10 19l44 10-16 6-4 10-6-9-18-17z' fill='%23ef4444'/%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="style.css?v=19" />
+  <link rel="stylesheet" href="style.css?v=20" />
   <script type="importmap">
     {
       "imports": {
@@ -93,6 +93,15 @@
   <!-- Zero-Overlap Top HUD -->
   <header id="hud" class="hud hidden">
     <div class="hud-left">
+      <div class="live-prog-pill" id="live-prog-pill">
+        <span class="lp-score">⭐ <strong id="hud-live-score">0</strong></span>
+        <span class="lp-sep"></span>
+        <span class="lp-dmg">
+          <span class="lp-dmg-txt" id="hud-live-dmg">0%</span>
+          <span class="lp-bar"><i id="hud-live-dmg-fill"></i></span>
+        </span>
+        <span class="lp-combo hidden" id="badge-combo">×1.5</span>
+      </div>
       <div class="sub-badges">
         <span class="mini-badge mini-flak hidden" id="badge-flak">⚠️ FLAK <span id="val-armor">100%</span></span>
         <button id="btn-next-level-hud" class="mini-badge mini-advance hidden" type="button">▶ NÆSTE LEVEL</button>
@@ -192,6 +201,22 @@
       </div>
 
       <h1 id="start-title">Hammershus <span>3D</span></h1>
+
+      <!-- Compact Pilot Rank, XP & Hangar Upgrades Strip -->
+      <div class="pilot-strip" id="start-pilot-strip">
+        <div class="pilot-strip-info">
+          <div class="pilot-strip-top">
+            <span class="pilot-rank-badge" id="start-rank-lbl">🧢 LVL 1 · Lidl Rekrut</span>
+            <span class="pilot-coins" id="start-coins-lbl">🪙 0</span>
+          </div>
+          <div class="pilot-xp-track"><div class="pilot-xp-fill" id="start-xp-fill"></div></div>
+        </div>
+        <button id="btn-open-hangar-start" class="btn-hangar" type="button">
+          🛠️ <span data-i18n="hangarBtn">Hangar</span>
+          <i class="hangar-dot hidden" id="hangar-dot-start"></i>
+        </button>
+      </div>
+
       <p class="subtitle" id="start-subtitle" data-i18n="startSub">
         Ingen minimumshøjde. Vælg bane, sværhedsgrad og fly — og let fra Bornholms landingsbane.
       </p>
@@ -275,6 +300,22 @@
       </div>
       <div id="res-bonuses" class="res-bonuses hidden"></div>
 
+      <!-- XP, Rank Progress & Coins Earned Card -->
+      <div class="xp-reward-box" id="xp-reward-box">
+        <div class="xp-reward-head">
+          <span class="xp-rank-name" id="res-rank-lbl">🧢 LVL 1 · Lidl Rekrut</span>
+          <div class="xp-gains">
+            <span class="xp-gain-pill" id="res-xp-gain">+0 XP</span>
+            <span class="coin-gain-pill" id="res-coin-gain">+0 🪙</span>
+          </div>
+        </div>
+        <div class="pilot-xp-track xp-track-lg"><div class="pilot-xp-fill" id="res-xp-fill"></div></div>
+        <div class="xp-reward-foot">
+          <span id="res-xp-sub">0 / 600 XP</span>
+          <span class="lvlup-pill hidden" id="res-lvlup-pill">🎉 LEVEL UP! +500 🪙</span>
+        </div>
+      </div>
+
       <!-- High Score Name Entry / Skip -->
       <div id="score-submit-box" class="score-submit-box">
         <div class="score-grade" id="res-grade">A</div>
@@ -298,12 +339,43 @@
         <button id="btn-advance-result" class="btn-advance hidden" type="button">⛵ Næste Level: Folkemødet →</button>
         <div class="result-actions-row">
           <button id="btn-rebuild" class="btn-primary" data-i18n="rebuildBtn">Spil igen (R)</button>
-          <button id="btn-runway-again" class="btn-secondary" data-i18n="runwayBtn">🚶 Landingsbane</button>
+          <button id="btn-open-hangar-res" class="btn-secondary btn-hangar-res" type="button">
+            🛠️ <span data-i18n="hangarBtn">Hangar</span>
+            <i class="hangar-dot hidden" id="hangar-dot-res"></i>
+          </button>
+          <button id="btn-runway-again" class="btn-secondary" data-i18n="runwayBtn">🚶 Bane</button>
         </div>
       </div>
     </div>
   </section>
 
-  <script type="module" src="game.js?v=19"></script>
+  <!-- Hangar & Aircraft Upgrades Modal -->
+  <section id="hangar-overlay" class="overlay hangar-overlay hidden" aria-label="Aircraft Upgrades Hangar">
+    <div class="card hangar-card">
+      <div class="hangar-head">
+        <div>
+          <span class="eyebrow">BORNHOLM HANGAR · UPGRADES</span>
+          <h2 id="hangar-title">🛠️ Fly-Opgraderinger</h2>
+        </div>
+        <button id="btn-close-hangar" class="hangar-close" type="button" aria-label="Close Hangar">✕</button>
+      </div>
+
+      <div class="hangar-wallet">
+        <div class="hw-rank">
+          <strong id="hangar-rank-lbl">🧢 LVL 1 · Lidl Rekrut</strong>
+          <div class="pilot-xp-track"><div class="pilot-xp-fill" id="hangar-xp-fill"></div></div>
+        </div>
+        <div class="hw-coins">
+          <span class="hw-coin-val" id="hangar-coins-lbl">🪙 0</span>
+        </div>
+      </div>
+
+      <div class="upgrade-grid" id="upgrade-grid"></div>
+
+      <button id="btn-hangar-done" class="btn-primary hangar-done-btn" type="button">✓ Tilbage</button>
+    </div>
+  </section>
+
+  <script type="module" src="game.js?v=20"></script>
 </body>
 </html>

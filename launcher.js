@@ -1,6 +1,7 @@
 import { filterScores, syncLeaderboard, levelLabel, escapeHtml } from './v5/leaderboard.js?v=19';
+import { loadPilotProfile, getRankInfo, UPGRADE_DEFS } from './v5/progression.js?v=20';
 
-const ASSET_VER = '19';
+const ASSET_VER = '20';
 
 const CAMPAIGN = [
   {
@@ -83,9 +84,20 @@ const EVOLUTION = [
 
 const CHANGELOG = [
   {
-    ver: 'v5.7',
-    tag: 'LATEST · GLOBAL HIGHSCORES',
+    ver: 'v5.8',
+    tag: 'LATEST · XP & UPGRADES',
     latest: true,
+    title: 'Pilot Experience (XP), 10 Bornholm Ranks & Hangar Upgrades',
+    items: [
+      'Earn XP and Bornholm Coins (🪙) on every flight from destruction, combat combos, stunts (Mach 1, Slotsbroen, Wave Skim, Eject), shield survival, and map clears.',
+      'Climb 10 Bornholm Pilot Ranks from Lidl Rekrut to Østersøens Konge with animated XP bars and +500 🪙 Level-Up bonuses.',
+      'New Hangar Upgrades modal (6 upgrades × 5 tiers): Missile Rack, Warhead Power, Mach Turbines, Titanium Shield, Carpet Bomber (up to 10× bombs!), and Score/XP Multiplier.',
+      'Live zero-overlap Score, Destruction %, and Combo HUD pill during flight plus live Pilot Progress bar on the homepage.',
+    ],
+  },
+  {
+    ver: 'v5.7',
+    tag: 'GLOBAL HIGHSCORES',
     title: 'Shared Global Cloud Leaderboard for All Players',
     items: [
       'Every player’s highscores are now saved permanently to a shared European cloud database (Google Cloud Firestore, append-only) and synced live across all phones and browsers.',
@@ -245,6 +257,30 @@ if (heroMedia) {
 
 const gCamp = document.getElementById('grid-campaign');
 if (gCamp) CAMPAIGN.forEach((item) => gCamp.appendChild(buildCard(item)));
+
+// Mount Pilot XP, Rank & Upgrades Progress Bar on Homepage
+const pilotBar = document.getElementById('home-pilot-bar');
+if (pilotBar) {
+  const prof = loadPilotProfile();
+  const r = getRankInfo(prof.xp);
+  const totalUpg = UPGRADE_DEFS.reduce((acc, d) => acc + (prof.upgrades[d.id] || 0), 0);
+  const maxUpg = UPGRADE_DEFS.length * 5;
+  const clearedCount = (prof.clearedLevels || []).length;
+  pilotBar.innerHTML = `
+    <div class="hpb-left">
+      <div class="hpb-top">
+        <span>${r.icon} LVL ${r.level} · ${escapeHtml(r.en)}</span>
+        <span class="hpb-xp-txt">${r.next ? `${r.xp.toLocaleString()} / ${r.next.xp.toLocaleString()} XP` : `${r.xp.toLocaleString()} XP · MAX`}</span>
+      </div>
+      <div class="hpb-track"><div class="hpb-fill" style="width:${r.pct}%"></div></div>
+    </div>
+    <div class="hpb-right">
+      <span class="hpb-pill coins">🪙 ${prof.credits.toLocaleString()}</span>
+      <span class="hpb-pill">🛠️ ${totalUpg}/${maxUpg} Upgrades</span>
+      <span class="hpb-pill ${clearedCount === 3 ? 'done' : ''}">🗺️ ${clearedCount}/3 Cleared</span>
+    </div>
+  `;
+}
 
 const gBonus = document.getElementById('grid-bonus');
 if (gBonus) BONUS_MODES.forEach((item) => gBonus.appendChild(buildCard(item)));
