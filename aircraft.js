@@ -52,14 +52,65 @@ export function createAircraftManager(scene) {
   let afterburnerLight = null;
   const wreckageTemplates = {};
 
-  const redMat = new THREE.MeshStandardMaterial({ color: 0xd93829, roughness: 0.34, metalness: 0.22 });
-  const creamMat = new THREE.MeshStandardMaterial({ color: 0xf4efe6, roughness: 0.4, metalness: 0.14 });
-  const darkMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.42, metalness: 0.45 });
-  const glassMat = new THREE.MeshStandardMaterial({ color: 0x7dd3fc, roughness: 0.08, metalness: 0.8 });
-  const jetGreyMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.32, metalness: 0.62 });
-  const jetDarkMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.38, metalness: 0.55 });
-  const heavyMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.45, metalness: 0.25 });
-  const navyMat = new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.4, metalness: 0.25 });
+  const redMat = new THREE.MeshPhysicalMaterial({
+    color: 0xd93829,
+    roughness: 0.22,
+    metalness: 0.28,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.12,
+    envMapIntensity: 1.35,
+  });
+  const creamMat = new THREE.MeshPhysicalMaterial({
+    color: 0xf4efe6,
+    roughness: 0.26,
+    metalness: 0.15,
+    clearcoat: 0.9,
+    clearcoatRoughness: 0.16,
+    envMapIntensity: 1.2,
+  });
+  const darkMat = new THREE.MeshStandardMaterial({
+    color: 0x1e293b,
+    roughness: 0.32,
+    metalness: 0.72,
+    envMapIntensity: 1.3,
+  });
+  const glassMat = new THREE.MeshPhysicalMaterial({
+    color: 0xbae6fd,
+    roughness: 0.04,
+    metalness: 0.15,
+    transmission: 0.35,
+    clearcoat: 1.0,
+    reflectivity: 1.0,
+    envMapIntensity: 2.2,
+  });
+  const jetGreyMat = new THREE.MeshPhysicalMaterial({
+    color: 0x7b8ea3,
+    roughness: 0.26,
+    metalness: 0.82,
+    clearcoat: 0.55,
+    clearcoatRoughness: 0.2,
+    envMapIntensity: 1.65,
+  });
+  const jetDarkMat = new THREE.MeshStandardMaterial({
+    color: 0x334155,
+    roughness: 0.3,
+    metalness: 0.78,
+    envMapIntensity: 1.4,
+  });
+  const heavyMat = new THREE.MeshPhysicalMaterial({
+    color: 0xe2e8f0,
+    roughness: 0.32,
+    metalness: 0.35,
+    clearcoat: 0.75,
+    envMapIntensity: 1.2,
+  });
+  const navyMat = new THREE.MeshPhysicalMaterial({
+    color: 0x1d4ed8,
+    roughness: 0.24,
+    metalness: 0.3,
+    clearcoat: 0.95,
+    envMapIntensity: 1.3,
+  });
 
   function makePropeller(scale = 1) {
     const g = new THREE.Group();
@@ -101,9 +152,15 @@ export function createAircraftManager(scene) {
     prop.position.set(0, 0, -3.85);
     propellers.prop.push(prop);
 
-    const navL = new THREE.Mesh(new THREE.SphereGeometry(0.14, 6, 6), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
+    const navL = new THREE.Mesh(
+      new THREE.SphereGeometry(0.14, 6, 6),
+      new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xff2222, emissiveIntensity: 4.0 })
+    );
     navL.position.set(-4.52, 0.08, -0.5);
-    const navR = new THREE.Mesh(new THREE.SphereGeometry(0.14, 6, 6), new THREE.MeshBasicMaterial({ color: 0x22c55e }));
+    const navR = new THREE.Mesh(
+      new THREE.SphereGeometry(0.14, 6, 6),
+      new THREE.MeshStandardMaterial({ color: 0x22c55e, emissive: 0x22ff55, emissiveIntensity: 4.0 })
+    );
     navR.position.set(4.52, 0.08, -0.5);
 
     g.add(fuse, nose, canopy, wing, stripeL, stripeR, tailH, tailV, prop, navL, navR);
@@ -173,22 +230,30 @@ export function createAircraftManager(scene) {
     nozzle.rotation.x = Math.PI / 2;
     nozzle.position.z = 3.45;
 
-    const abGeo = new THREE.ConeGeometry(0.45, 3.6, 12);
+    const abGeo = new THREE.ConeGeometry(0.45, 3.8, 12);
     abGeo.rotateX(Math.PI / 2);
-    abGeo.translate(0, 0, 1.8);
+    abGeo.translate(0, 0, 1.9);
     afterburnerMesh = new THREE.Mesh(
       abGeo,
-      new THREE.MeshBasicMaterial({
+      new THREE.MeshStandardMaterial({
         color: 0xff9f1c,
+        emissive: 0xff6b00,
+        emissiveIntensity: 4.5,
         transparent: true,
-        opacity: 0.88,
+        opacity: 0.92,
       })
     );
     afterburnerMesh.position.set(0, 0, 3.7);
 
     const abCore = new THREE.Mesh(
-      new THREE.ConeGeometry(0.24, 2.2, 10),
-      new THREE.MeshBasicMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.95 })
+      new THREE.ConeGeometry(0.24, 2.3, 10),
+      new THREE.MeshStandardMaterial({
+        color: 0xe0f2fe,
+        emissive: 0x7dd3fc,
+        emissiveIntensity: 5.5,
+        transparent: true,
+        opacity: 0.98,
+      })
     );
     abCore.rotation.x = Math.PI / 2;
     abCore.position.z = 1.0;
@@ -317,13 +382,14 @@ export function createAircraftManager(scene) {
       });
     }
 
-    // Animate fighter jet afterburner cone!
+    // Animate fighter jet HDR afterburner cone!
     if (currentId === 'jet' && afterburnerMesh) {
-      const scaleZ = boosting ? 1.55 + Math.random() * 0.45 : 0.45 + Math.random() * 0.15;
-      const scaleXY = boosting ? 1.15 + Math.random() * 0.18 : 0.65;
+      const scaleZ = boosting ? 1.6 + Math.random() * 0.45 : 0.48 + Math.random() * 0.15;
+      const scaleXY = boosting ? 1.18 + Math.random() * 0.18 : 0.65;
       afterburnerMesh.scale.set(scaleXY, scaleXY, scaleZ);
-      afterburnerMesh.material.color.setHex(boosting ? 0xff7b00 : 0x38bdf8);
-      afterburnerLight.intensity = boosting ? 28 : 6;
+      afterburnerMesh.material.emissive.setHex(boosting ? 0xff5e00 : 0x38bdf8);
+      afterburnerMesh.material.emissiveIntensity = boosting ? 5.8 : 2.6;
+      afterburnerLight.intensity = boosting ? 42 : 8;
     }
 
     // Update wingtip trails

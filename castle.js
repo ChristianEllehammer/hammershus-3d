@@ -1,90 +1,46 @@
 import * as THREE from 'three';
 import { getTerrainHeight } from './world.js';
-
-function createMasonryTexture(baseHex, accentHex, mortarHex, mossy = false) {
-  const c = document.createElement('canvas');
-  c.width = 128;
-  c.height = 128;
-  const ctx = c.getContext('2d');
-
-  ctx.fillStyle = mortarHex;
-  ctx.fillRect(0, 0, 128, 128);
-
-  const rows = 5;
-  const rowH = 128 / rows;
-  for (let r = 0; r < rows; r++) {
-    const cols = 3 + (r % 2);
-    const offset = (r % 2) * 16;
-    const colW = 128 / cols;
-    for (let col = -1; col <= cols; col++) {
-      const x = col * colW + offset;
-      const y = r * rowH;
-      const pick = (r * 5 + col * 3 + 11) % 4;
-      ctx.fillStyle = pick === 0 ? accentHex : baseHex;
-      ctx.fillRect(x + 2, y + 2, colW - 4, rowH - 4);
-
-      // Highlight top edge & shadow bottom edge of each stone block
-      ctx.fillStyle = 'rgba(255,255,255,0.12)';
-      ctx.fillRect(x + 2, y + 2, colW - 4, 2);
-      ctx.fillStyle = 'rgba(0,0,0,0.16)';
-      ctx.fillRect(x + 2, y + rowH - 4, colW - 4, 2);
-
-      for (let s = 0; s < 12; s++) {
-        ctx.fillStyle = s % 2 === 0 ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.12)';
-        ctx.fillRect(
-          x + 3 + Math.random() * Math.max(1, colW - 8),
-          y + 3 + Math.random() * Math.max(1, rowH - 8),
-          3,
-          2
-        );
-      }
-    }
-  }
-
-  if (mossy) {
-    ctx.fillStyle = 'rgba(62, 92, 48, 0.28)';
-    for (let m = 0; m < 10; m++) {
-      ctx.beginPath();
-      ctx.arc(Math.random() * 128, Math.random() * 128, 6 + Math.random() * 14, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }
-
-  const tex = new THREE.CanvasTexture(c);
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.RepeatWrapping;
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
-}
+import { createMasonryPBR } from './pbr.js';
 
 export function createHammershus(scene) {
+  const pbrGraniteLight = createMasonryPBR('#a59782', '#8e806b', '#4d463c', { rows: 6, mossy: true, seed: 11 });
+  const pbrGraniteDark = createMasonryPBR('#877564', '#726050', '#40372f', { rows: 5, mossy: false, seed: 23 });
+  const pbrGraniteWarm = createMasonryPBR('#b4a995', '#9a8e7a', '#595146', { rows: 6, mossy: true, seed: 37 });
+  const pbrBrick = createMasonryPBR('#a8543e', '#8b3e2b', '#4a3228', { rows: 8, mossy: false, seed: 53 });
+
   const materials = [
     new THREE.MeshStandardMaterial({
-      map: createMasonryTexture('#a39682', '#8e816e', '#564f44', true),
+      ...pbrGraniteLight,
+      normalScale: new THREE.Vector2(1.55, 1.55),
       roughness: 0.9,
-      metalness: 0.04,
+      metalness: 0.05,
+      envMapIntensity: 0.65,
     }),
     new THREE.MeshStandardMaterial({
-      map: createMasonryTexture('#8d7c6b', '#796858', '#4b4137', false),
+      ...pbrGraniteDark,
+      normalScale: new THREE.Vector2(1.65, 1.65),
       roughness: 0.92,
-      metalness: 0.04,
+      metalness: 0.06,
+      envMapIntensity: 0.65,
     }),
     new THREE.MeshStandardMaterial({
-      map: createMasonryTexture('#b2a896', '#9b917f', '#645d51', true),
+      ...pbrGraniteWarm,
+      normalScale: new THREE.Vector2(1.45, 1.45),
       roughness: 0.88,
       metalness: 0.05,
+      envMapIntensity: 0.65,
     }),
     new THREE.MeshStandardMaterial({
-      // Authentic medieval Bornholm red brick (upper Manteltårnet & arches)
-      map: createMasonryTexture('#a45a44', '#8b4633', '#52382e', false),
+      ...pbrBrick,
+      normalScale: new THREE.Vector2(1.75, 1.75),
       roughness: 0.86,
       metalness: 0.05,
+      envMapIntensity: 0.6,
     }),
     new THREE.MeshStandardMaterial({
-      // Dark weathered oak beams & archway lintels
       color: 0x4b3626,
-      roughness: 0.94,
-      metalness: 0.02,
+      roughness: 0.92,
+      metalness: 0.04,
     }),
   ];
 

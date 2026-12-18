@@ -1,8 +1,14 @@
 import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { SoundEngine } from './audio.js';
 import { createWorld, getTerrainHeight } from './world.js';
 import { createHammershus } from './castle.js';
 import { createAircraftManager } from './aircraft.js';
+import { createSmokeFireTexture } from './pbr.js';
 
 // ============================================================================
 // Localization (DA / EN)
@@ -150,10 +156,90 @@ renderer.toneMappingExposure = 1.18;
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.4, 2800);
 
+// ============================================================================
+// GTA 6 Post-Processing Pipeline: HDR UnrealBloom + Cinematic Grading + CA
+// ============================================================================
+const composer = new EffectComposer(renderer);
+const renderPass = new RenderPass(scene, camera);
+composer.addPass(renderPass);
+
+const bloomPass = new UnrealBloomPass(
+  new THREE.Vector2(window.innerWidth, window.innerHeight),
+  0.42, // subtle cinematic HDR glow strength
+  0.55, // soft bloom radius
+  0.92  // only true HDR highlights (sun, glints, afterburner, fireball core) bloom
+);
+composer.addPass(bloomPass);
+
+const CinematicShader = {
+  uniforms: {
+    tDiffuse: { value: null },
+    uTime: { value: 0 },
+    uChromatic: { value: 0.0008 },
+    uVignette: { value: 0.28 },
+    uSaturation: { value: 1.12 },
+    uContrast: { value: 1.06 },
+  },
+  vertexShader: `
+    varying vec2 vUv;
+    void main() {
+      vUv = uv;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }
+  `,
+  fragmentShader: `
+    uniform sampler2D tDiffuse;
+    uniform float uTime;
+    uniform float uChromatic;
+    uniform float uVignette;
+    uniform float uSaturation;
+    uniform float uContrast;
+    varying vec2 vUv;
+
+    float rand(vec2 co) {
+      return fract(sin(dot(co.xy, vec2(12.9898, 78.233))) * 43758.5453);
+    }
+
+    void main() {
+      vec2 dir = vUv - 0.5;
+      float dist = length(dir);
+      vec2 offset = dir * uChromatic * (0.6 + dist * 2.4);
+
+      float r = texture2D(tDiffuse, vUv + offset).r;
+      float g = texture2D(tDiffuse, vUv).g;
+      float b = texture2D(tDiffuse, vUv - offset).b;
+      vec3 col = vec3(r, g, b);
+
+      // Filmic saturation & subtle warm-highlight / cool-shadow split tone
+      float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
+      col = mix(vec3(luma), col, uSaturation);
+      col = (col - 0.5) * uContrast + 0.5;
+      col += vec3(0.018, 0.008, -0.012) * smoothstep(0.45, 1.0, luma);
+      col += vec3(-0.008, 0.004, 0.016) * (1.0 - smoothstep(0.0, 0.45, luma));
+
+      // Cinematic lens vignette
+      float vig = smoothstep(0.95, 0.25, dist * (1.0 + uVignette));
+      col *= mix(1.0 - uVignette, 1.0, vig);
+
+      // Ultra-subtle organic 35mm film grain
+      float grain = (rand(vUv + fract(uTime)) - 0.5) * 0.016;
+      col += grain;
+
+      gl_FragColor = vec4(max(col, 0.0), 1.0);
+    }
+  `,
+};
+
+const cinematicPass = new ShaderPass(CinematicShader);
+composer.addPass(cinematicPass);
+composer.addPass(new OutputPass());
+
 const world = createWorld(scene, renderer);
 const castle = createHammershus(scene);
 const aircraft = createAircraftManager(scene);
 const sound = new SoundEngine();
+
+const smokeFireTex = createSmokeFireTexture();
 
 // Dynamic explosion PointLight
 const blastLight = new THREE.PointLight(0xff7b29, 0, 280, 1.35);
@@ -230,27 +316,26 @@ function spawnExplosion(origin, impactSpeed, blastMult = 1.0, isWater = false, i
   scene.add(ring2);
   shockwaves.push({ mesh: ring2, age: 0, maxAge: 0.65, maxScale: 58 * power });
 
-  // Volumetric fireball + billowing charcoal smoke plumes
-  const fireCount = Math.round((isSecondary ? 50 : 105) * power);
+  // Volumetric HDR plasma fireball + soft painted billowing smoke sprites!
+  const fireCount = Math.round((isSecondary ? 48 : 98) * power);
   for (let i = 0; i < fireCount; i++) {
-    const isCore = i < fireCount * 0.28;
-    const isSmoke = i > fireCount * 0.6;
-    const color = isCore ? 0xfff5c0 : isSmoke ? 0x262423 : i % 2 === 0 ? 0xff6b1a : 0xef4444;
-    const mat = new THREE.MeshStandardMaterial({
-      color,
-      emissive: isSmoke ? 0x000000 : isCore ? 0xffc300 : 0xd93800,
-      emissiveIntensity: isSmoke ? 0 : isCore ? 2.6 : 1.3,
-      roughness: 0.9,
+    const isCore = i < fireCount * 0.3;
+    const isSmoke = i > fireCount * 0.58;
+
+    const mat = new THREE.SpriteMaterial({
+      map: smokeFireTex,
+      color: isCore ? new THREE.Color(2.8, 2.2, 1.1) : isSmoke ? new THREE.Color(0.16, 0.15, 0.14) : new THREE.Color(2.2, 0.72, 0.12),
       transparent: true,
-      opacity: isSmoke ? 0.86 : 0.97,
-      flatShading: true,
+      opacity: isSmoke ? 0.78 : 0.96,
+      blending: isSmoke ? THREE.NormalBlending : THREE.AdditiveBlending,
+      depthWrite: false,
     });
-    const m = new THREE.Mesh(puffGeo, mat);
+    const m = new THREE.Sprite(mat);
     m.position.copy(origin).add(
-      new THREE.Vector3((Math.random() - 0.5) * 9, (Math.random() - 0.3) * 7, (Math.random() - 0.5) * 9)
+      new THREE.Vector3((Math.random() - 0.5) * 10, (Math.random() - 0.25) * 8, (Math.random() - 0.5) * 10)
     );
-    const s = (isCore ? 3.2 + Math.random() * 3.8 : 2.5 + Math.random() * 4.5) * Math.sqrt(power);
-    m.scale.setScalar(s);
+    const s = (isCore ? 11 + Math.random() * 10 : isSmoke ? 12 + Math.random() * 14 : 10 + Math.random() * 11) * Math.sqrt(power);
+    m.scale.set(s, s, 1);
     scene.add(m);
 
     const theta = Math.random() * Math.PI * 2;
@@ -263,20 +348,20 @@ function spawnExplosion(origin, impactSpeed, blastMult = 1.0, isWater = false, i
         Math.cos(phi) * spd + (isSmoke ? 13 : 9),
         Math.sin(phi) * Math.sin(theta) * spd
       ),
-      gravity: isSmoke ? 6.0 : 3.0,
+      gravity: isSmoke ? 6.2 : 3.2,
       drag: 0.96,
-      grow: isSmoke ? 5.2 : 3.4,
+      grow: isSmoke ? 12.0 : 8.5,
       age: 0,
-      maxAge: isSmoke ? 4.2 + Math.random() * 2.5 : 1.25 + Math.random() * 1.15,
+      maxAge: isSmoke ? 4.4 + Math.random() * 2.5 : 1.15 + Math.random() * 1.0,
       type: isSmoke ? 'smoke' : 'fire',
     });
   }
 
-  // Glowing sparks & flying embers
-  const sparkCount = isSecondary ? 35 : 80;
+  // HDR glowing sparks & molten embers (bloom brilliantly!)
+  const sparkCount = isSecondary ? 40 : 90;
   for (let i = 0; i < sparkCount; i++) {
     const mat = new THREE.MeshBasicMaterial({
-      color: i % 2 === 0 ? 0xffe066 : 0xff7b00,
+      color: i % 2 === 0 ? new THREE.Color(3.2, 2.4, 0.6) : new THREE.Color(2.8, 0.9, 0.1),
       transparent: true,
       opacity: 1,
     });
@@ -284,10 +369,10 @@ function spawnExplosion(origin, impactSpeed, blastMult = 1.0, isWater = false, i
     m.position.copy(origin);
     scene.add(m);
     const theta = Math.random() * Math.PI * 2;
-    const spd = 26 + Math.random() * 64 * power;
+    const spd = 28 + Math.random() * 68 * power;
     fxParticles.push({
       mesh: m,
-      vel: new THREE.Vector3(Math.cos(theta) * spd, 16 + Math.random() * 42 * power, Math.sin(theta) * spd),
+      vel: new THREE.Vector3(Math.cos(theta) * spd, 16 + Math.random() * 44 * power, Math.sin(theta) * spd),
       gravity: -28,
       drag: 0.992,
       grow: 0,
@@ -995,25 +1080,25 @@ function updateFX(dt, rawDt) {
     if (fire.timer > 0.18) {
       fire.timer = 0;
       const isEmber = Math.random() < 0.28;
-      const mat = new THREE.MeshStandardMaterial({
-        color: isEmber ? 0xea580c : 0x262423,
-        emissive: isEmber ? 0xd9480f : 0x000000,
-        emissiveIntensity: isEmber ? 1.1 : 0,
-        roughness: 0.95,
+      const mat = new THREE.SpriteMaterial({
+        map: smokeFireTex,
+        color: isEmber ? new THREE.Color(2.1, 0.65, 0.1) : new THREE.Color(0.16, 0.15, 0.14),
         transparent: true,
-        opacity: 0.72,
-        flatShading: true,
+        opacity: isEmber ? 0.72 : 0.65,
+        blending: isEmber ? THREE.AdditiveBlending : THREE.NormalBlending,
+        depthWrite: false,
       });
-      const m = new THREE.Mesh(puffGeo, mat);
-      m.position.copy(fire.pos).add(new THREE.Vector3((Math.random() - 0.5) * 11, 1.4, (Math.random() - 0.5) * 11));
-      m.scale.setScalar(2.3 + Math.random() * 2.6);
+      const m = new THREE.Sprite(mat);
+      m.position.copy(fire.pos).add(new THREE.Vector3((Math.random() - 0.5) * 11, 2.0, (Math.random() - 0.5) * 11));
+      const sz = 9 + Math.random() * 8;
+      m.scale.set(sz, sz, 1);
       scene.add(m);
       fxParticles.push({
         mesh: m,
         vel: new THREE.Vector3((Math.random() - 0.5) * 4.5, 9 + Math.random() * 6.5, (Math.random() - 0.5) * 4.5),
         gravity: 2.3,
         drag: 0.985,
-        grow: 3.6,
+        grow: 7.5,
         age: 0,
         maxAge: 3.6 + Math.random() * 1.8,
         type: 'smoke',
@@ -1051,10 +1136,9 @@ function updateFX(dt, rawDt) {
     p.vel.multiplyScalar(Math.pow(p.drag, dt * 60));
     p.mesh.position.addScaledVector(p.vel, dt);
     if (p.grow > 0) p.mesh.scale.addScalar(p.grow * dt);
-    p.mesh.material.opacity = Math.max(0, (1 - frac) * (p.type === 'smoke' ? 0.78 : 0.96));
-    if (p.type === 'fire' && frac > 0.42) {
-      p.mesh.material.color.lerp(new THREE.Color(0x262423), dt * 3.8);
-      p.mesh.material.emissiveIntensity = Math.max(0, p.mesh.material.emissiveIntensity - dt * 3.2);
+    p.mesh.material.opacity = Math.max(0, (1 - frac) * (p.type === 'smoke' ? 0.72 : 0.96));
+    if (p.type === 'fire' && frac > 0.45) {
+      p.mesh.material.color.lerp(new THREE.Color(0.4, 0.12, 0.04), dt * 3.5);
     }
   }
 
@@ -1137,13 +1221,27 @@ function animate() {
 
   castle.updatePhysics(dt, (pos) => spawnWaterSplash(pos, 5, 0.75));
   updateFX(dt, rawDt);
-  renderer.render(scene, camera);
+
+  // Dynamic GTA 6 post-processing uniforms (impact chromatic aberration + boost punch)
+  cinematicPass.uniforms.uTime.value = elapsed;
+  const targetCA =
+    STATE.shake > 0.1
+      ? 0.001 + STATE.shake * 0.0022
+      : STATE.mode === 'flying' && STATE.boosting
+        ? 0.0022
+        : 0.0006;
+  cinematicPass.uniforms.uChromatic.value += (targetCA - cinematicPass.uniforms.uChromatic.value) * Math.min(1, rawDt * 8);
+  cinematicPass.uniforms.uVignette.value = STATE.mode === 'flying' && STATE.boosting ? 0.36 : 0.24;
+
+  composer.render();
 }
 
 window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
+  composer.setSize(window.innerWidth, window.innerHeight);
+  bloomPass.resolution.set(window.innerWidth, window.innerHeight);
 });
 
 animate();
