@@ -1,7 +1,7 @@
 import { filterScores, syncLeaderboard, levelLabel, escapeHtml } from './v5/leaderboard.js?v=19';
-import { loadPilotProfile, getRankInfo, UPGRADE_DEFS } from './v5/progression.js?v=20';
+import { loadPilotProfile, getRankInfo, getLadderTierSpec, UPGRADE_DEFS } from './v5/progression.js?v=21';
 
-const ASSET_VER = '20';
+const ASSET_VER = '21';
 
 const CAMPAIGN = [
   {
@@ -84,9 +84,19 @@ const EVOLUTION = [
 
 const CHANGELOG = [
   {
-    ver: 'v5.8',
-    tag: 'LATEST · XP & UPGRADES',
+    ver: 'v5.9',
+    tag: 'LATEST · LADDER & REBIRTHS',
     latest: true,
+    title: 'Harder Combat, Infinite Ladder Tiers & Rebirth Prestige',
+    items: [
+      'Infinite Ladder Difficulty Progression (Tier 1 Kadet → Veteran → Elite → Mareridt → Helvede → Apokalypse → Tier 50): clearing your highest tier unlocks the next with bigger score/XP/coin multipliers.',
+      'Much harder enemy defenses: AA Flak turrets now lead your flight velocity, spawn extra batteries on higher tiers, and fire faster from takeoff (Tier 2+); Krøllebølle scales Boss HP and hurls predictive multi-boulder barrages.',
+      '♻️ Rebirth (Prestige) system in the Hangar: reset XP, coins & upgrades for permanent stacking +35% Score/XP/Coins, +15% Warhead/Boss damage, bonus missiles every 2 Rebirths, and a global [R#] Leaderboard badge — while keeping unlocked Ladder Tiers!',
+    ],
+  },
+  {
+    ver: 'v5.8',
+    tag: 'XP & UPGRADES',
     title: 'Pilot Experience (XP), 10 Bornholm Ranks & Hangar Upgrades',
     items: [
       'Earn XP and Bornholm Coins (🪙) on every flight from destruction, combat combos, stunts (Mach 1, Slotsbroen, Wave Skim, Eject), shield survival, and map clears.',
@@ -258,14 +268,16 @@ if (heroMedia) {
 const gCamp = document.getElementById('grid-campaign');
 if (gCamp) CAMPAIGN.forEach((item) => gCamp.appendChild(buildCard(item)));
 
-// Mount Pilot XP, Rank & Upgrades Progress Bar on Homepage
+// Mount Pilot XP, Rank, Ladder Tier & Rebirth Progress Bar on Homepage
 const pilotBar = document.getElementById('home-pilot-bar');
 if (pilotBar) {
   const prof = loadPilotProfile();
   const r = getRankInfo(prof.xp);
+  const tierSpec = getLadderTierSpec(prof.highestTier);
   const totalUpg = UPGRADE_DEFS.reduce((acc, d) => acc + (prof.upgrades[d.id] || 0), 0);
   const maxUpg = UPGRADE_DEFS.length * 5;
   const clearedCount = (prof.clearedLevels || []).length;
+  const rbPill = prof.rebirths > 0 ? `<span class="hpb-pill rebirth">♻️ R${prof.rebirths}</span>` : '';
   pilotBar.innerHTML = `
     <div class="hpb-left">
       <div class="hpb-top">
@@ -275,9 +287,11 @@ if (pilotBar) {
       <div class="hpb-track"><div class="hpb-fill" style="width:${r.pct}%"></div></div>
     </div>
     <div class="hpb-right">
+      ${rbPill}
+      <span class="hpb-pill tier">🔥 Tier ${tierSpec.tier} · ${escapeHtml(tierSpec.en)}</span>
       <span class="hpb-pill coins">🪙 ${prof.credits.toLocaleString()}</span>
-      <span class="hpb-pill">🛠️ ${totalUpg}/${maxUpg} Upgrades</span>
-      <span class="hpb-pill ${clearedCount === 3 ? 'done' : ''}">🗺️ ${clearedCount}/3 Cleared</span>
+      <span class="hpb-pill">🛠️ ${totalUpg}/${maxUpg}</span>
+      <span class="hpb-pill ${clearedCount === 3 ? 'done' : ''}">🗺️ ${clearedCount}/3</span>
     </div>
   `;
 }

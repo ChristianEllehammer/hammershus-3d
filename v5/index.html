@@ -7,7 +7,7 @@
   <meta name="description" content="Flyv F-22 jagerfly, sportsfly eller tungt fragtfly over Østersøen mod Hammershus — uden minimumshøjde." />
   <meta name="theme-color" content="#091522" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230d2330'/%3E%3Cpath d='M16 44V26h6v5h5v-9h10v9h5v-5h6v18z' fill='%23d8c4a0'/%3E%3Cpath d='M10 19l44 10-16 6-4 10-6-9-18-17z' fill='%23ef4444'/%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="style.css?v=20" />
+  <link rel="stylesheet" href="style.css?v=21" />
   <script type="importmap">
     {
       "imports": {
@@ -94,6 +94,8 @@
   <header id="hud" class="hud hidden">
     <div class="hud-left">
       <div class="live-prog-pill" id="live-prog-pill">
+        <span class="lp-tier" id="hud-tier-tag">T1</span>
+        <span class="lp-sep"></span>
         <span class="lp-score">⭐ <strong id="hud-live-score">0</strong></span>
         <span class="lp-sep"></span>
         <span class="lp-dmg">
@@ -239,10 +241,17 @@
         </button>
       </div>
 
-      <div class="diff-picker" role="radiogroup" aria-label="Difficulty">
-        <button class="diff-pill" data-diff="chill" type="button">🟢 Let · 0.8×</button>
-        <button class="diff-pill active" data-diff="normal" type="button">🟠 Normal · 1×</button>
-        <button class="diff-pill" data-diff="hardcore" type="button">🔴 Svær · 1.5×</button>
+      <!-- Ladder Difficulty Tier Stepper (Clear highest tier to unlock next!) -->
+      <div class="ladder-bar" id="ladder-bar" aria-label="Ladder Difficulty Tier">
+        <button id="btn-tier-prev" class="tier-step" type="button" aria-label="Lower Tier">◀</button>
+        <div class="ladder-center">
+          <div class="ladder-top">
+            <strong id="ladder-title">🔥 TIER 1 · KADET</strong>
+            <span class="ladder-mult" id="ladder-mult">1.0× SCORE</span>
+          </div>
+          <div class="ladder-meta" id="ladder-meta">Clear 40% · Flak 18 dmg · Boss 1.0×</div>
+        </div>
+        <button id="btn-tier-next" class="tier-step" type="button" aria-label="Higher Tier">▶</button>
       </div>
 
       <div class="plane-picker" role="radiogroup" aria-label="Aircraft">
@@ -372,10 +381,23 @@
 
       <div class="upgrade-grid" id="upgrade-grid"></div>
 
+      <!-- ♻️ REBIRTH / PRESTIGE CARD -->
+      <div class="rebirth-box" id="hangar-rebirth-box">
+        <div class="rb-head">
+          <div>
+            <strong id="rb-title">♻️ REBIRTH · PRESTIGE</strong>
+            <span class="rb-badge" id="rb-count-badge">R0</span>
+          </div>
+          <span class="rb-perm" id="rb-perm-lbl">Permanent: 1.00× Bonus · 1.00× Skade</span>
+        </div>
+        <p class="rb-desc" id="rb-desc">Nulstil XP, mønter &amp; opgraderinger for +35% permanent Score/XP/🪙 og +15% skade for evigt (beholder Ladder Tiers!).</p>
+        <button id="btn-do-rebirth" class="btn-rebirth" type="button" disabled>🔒 Kræver LVL 4 eller Tier 2</button>
+      </div>
+
       <button id="btn-hangar-done" class="btn-primary hangar-done-btn" type="button">✓ Tilbage</button>
     </div>
   </section>
 
-  <script type="module" src="game.js?v=20"></script>
+  <script type="module" src="game.js?v=21"></script>
 </body>
 </html>

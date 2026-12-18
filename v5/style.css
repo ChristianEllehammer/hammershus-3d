@@ -1719,8 +1719,93 @@ body.mode-preflight .touch-actions-grid { display: none !important; }
 }
 .hangar-done-btn { width: 100%; }
 
+/* v5.9 Ladder Difficulty Stepper, Tier HUD Tag & Rebirth Prestige Panel */
+.lp-tier {
+  font-size: 10px;
+  font-weight: 900;
+  color: #fb923c;
+  letter-spacing: 0.04em;
+}
+
+.ladder-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 8px;
+  margin-bottom: 12px;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(251, 146, 60, 0.35);
+}
+.tier-step {
+  width: 34px; height: 34px; border-radius: 9px; flex-shrink: 0;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.08);
+  color: #f8fafc; font-size: 13px; font-weight: 900; cursor: pointer;
+  transition: background 0.14s ease, opacity 0.14s ease;
+}
+.tier-step:hover:not(:disabled) { background: rgba(249, 115, 22, 0.35); border-color: #fb923c; }
+.tier-step:disabled { opacity: 0.28; cursor: not-allowed; }
+.ladder-center { flex: 1; min-width: 0; text-align: center; }
+.ladder-top {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  font-size: 12.5px; font-weight: 900; letter-spacing: 0.03em;
+}
+.ladder-mult {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10.5px; font-weight: 900; padding: 2px 7px; border-radius: 999px;
+  background: rgba(245, 158, 11, 0.2); border: 1px solid rgba(251, 191, 36, 0.45);
+  color: #fde047;
+}
+.ladder-meta {
+  margin-top: 2px;
+  font-size: 10.5px; font-weight: 600; color: #cbd5e1;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+
+.rebirth-box {
+  padding: 12px;
+  margin-bottom: 12px;
+  border-radius: 13px;
+  background: linear-gradient(135deg, rgba(126, 34, 206, 0.2), rgba(234, 88, 12, 0.14));
+  border: 1px solid rgba(192, 132, 252, 0.42);
+}
+.rebirth-box.ready {
+  border-color: #fde047;
+  box-shadow: 0 0 22px rgba(168, 85, 247, 0.42);
+}
+.rb-head {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px;
+  margin-bottom: 5px;
+}
+.rb-head strong { font-size: 13px; color: #f3e8ff; letter-spacing: 0.04em; }
+.rb-badge {
+  display: inline-block; margin-left: 6px;
+  padding: 1px 7px; border-radius: 999px;
+  background: rgba(168, 85, 247, 0.35); border: 1px solid #d8b4fe;
+  font-family: ui-monospace, monospace; font-size: 10.5px; font-weight: 900; color: #fef08a;
+}
+.rb-perm { font-family: ui-monospace, monospace; font-size: 10.5px; font-weight: 800; color: #fde047; }
+.rb-desc { margin: 0 0 9px; font-size: 11px; color: #e2e8f0; line-height: 1.4; }
+.btn-rebirth {
+  width: 100%; padding: 10px 12px; border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.08);
+  color: #cbd5e1; font-size: 12.5px; font-weight: 900; cursor: not-allowed;
+}
+.btn-rebirth.ready {
+  background: linear-gradient(135deg, #9333ea, #ec4899, #f59e0b);
+  border-color: #fef08a;
+  color: #ffffff;
+  cursor: pointer;
+  box-shadow: 0 8px 22px rgba(168, 85, 247, 0.5);
+  animation: pulseAdv 1.4s infinite;
+}
+.btn-rebirth.ready:hover { filter: brightness(1.08); }
+
 @media (max-width: 760px) {
   .upgrade-grid { grid-template-columns: 1fr; }
+  .hud-left { margin-top: 86px !important; }
   .live-prog-pill {
     left: calc(max(14px, env(safe-area-inset-left)) + 42px);
     height: 32px;

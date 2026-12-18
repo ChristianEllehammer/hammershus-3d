@@ -158,12 +158,14 @@ export function createKrollebolleBoss(scene) {
     roughness: 0.85,
   });
 
-  const MAX_HP = 1000;
-  let hp = MAX_HP;
+  let maxHp = 1000;
+  let hp = maxHp;
+  let bossFireRate = 1.0;
+  let bossBurst = 1;
   let defeated = false;
   let enraged = false;
   let hitFlash = 0;
-  let throwTimer = 2.6;
+  let throwTimer = 2.2;
   let armThrowAnim = 0;
   let collapseProgress = 0;
   let totalDamageDKK = 0;
@@ -189,7 +191,7 @@ export function createKrollebolleBoss(scene) {
     totalDamageDKK += addedDKK;
 
     let justEnraged = false;
-    if (!enraged && hp > 0 && hp <= MAX_HP * 0.5) {
+    if (!enraged && hp > 0 && hp <= maxHp * 0.5) {
       enraged = true;
       justEnraged = true;
       eyeMat.color.setHex(0xff3b30);
@@ -229,7 +231,7 @@ export function createKrollebolleBoss(scene) {
     return null;
   }
 
-  function updatePhysics(dt, elapsed, onSplash, playerPos, onBoulderHit) {
+  function updatePhysics(dt, elapsed, onSplash, playerPos, onBoulderHit, playerVel = null) {
     if (!root.visible) return;
 
     if (defeated) {
@@ -265,26 +267,30 @@ export function createKrollebolleBoss(scene) {
         skinMat.emissive.setRGB(0, 0, 0);
       }
 
-      // Hurl giant flaming granite boulders at the player jet! (Phase 2 throws faster & twin-spread!)
-      if (playerPos && playerPos.distanceTo(bossGroup.position) < 350) {
-        throwTimer -= dt;
+      // Hurl giant flaming granite boulders at the player jet! (Predictive lead + multi-boulder barrages on higher Ladder Tiers!)
+      if (playerPos && playerPos.distanceTo(bossGroup.position) < 390) {
+        throwTimer -= dt * bossFireRate;
         if (throwTimer < 0.7) {
-          armThrowAnim = Math.min(1, armThrowAnim + dt * (enraged ? 4.8 : 3.5));
+          armThrowAnim = Math.min(1, armThrowAnim + dt * (enraged ? 5.2 : 3.8));
           rightArm.rotation.x = -armThrowAnim * 2.5;
         }
         if (throwTimer <= 0) {
-          throwTimer = enraged ? 1.7 + Math.random() * 0.65 : 2.6 + Math.random() * 1.1;
+          throwTimer = enraged ? 1.45 + Math.random() * 0.55 : 2.2 + Math.random() * 0.9;
           armThrowAnim = 0;
           rightArm.rotation.x = 0.6;
           const handWorld = new THREE.Vector3();
           rightHand.getWorldPosition(handWorld);
-          const count = enraged ? 2 : 1;
+          const spd = (enraged ? 142 : 128) + (bossFireRate - 1) * 26;
+          const distToP = handWorld.distanceTo(playerPos);
+          const lead = playerVel ? playerVel.clone().multiplyScalar(Math.min(1.6, distToP / spd) * 0.52) : new THREE.Vector3();
+          const count = Math.min(4, bossBurst + (enraged ? 1 : 0));
           for (let k = 0; k < count; k++) {
             const m = new THREE.Mesh(boulderGeo, boulderMat);
             m.position.copy(handWorld);
             root.add(m);
-            const spread = count > 1 ? new THREE.Vector3((k === 0 ? -1 : 1) * 14, 0, (k === 0 ? 1 : -1) * 10) : new THREE.Vector3();
-            const aim = playerPos.clone().add(spread).sub(handWorld).normalize().multiplyScalar(enraged ? 132 : 118);
+            const offset = count > 1 ? (k - (count - 1) * 0.5) * 15 : 0;
+            const spread = new THREE.Vector3(offset, Math.abs(offset) * 0.15, -offset * 0.6);
+            const aim = playerPos.clone().add(lead).add(spread).sub(handWorld).normalize().multiplyScalar(spd);
             aim.y += 14;
             boulders.push({ mesh: m, pos: handWorld.clone(), vel: aim, age: 0 });
           }
@@ -318,13 +324,16 @@ export function createKrollebolleBoss(scene) {
     }
   }
 
-  function rebuild() {
-    hp = MAX_HP;
+  function rebuild(tierSpec = null) {
+    maxHp = Math.round(1000 * (tierSpec?.bossHpMult || 1.0));
+    bossFireRate = tierSpec?.bossFireRate || 1.0;
+    bossBurst = tierSpec?.bossBurst || 1;
+    hp = maxHp;
     defeated = false;
     enraged = false;
     hitFlash = 0;
     collapseProgress = 0;
-    throwTimer = 2.8;
+    throwTimer = 2.2;
     totalDamageDKK = 0;
     eyeMat.color.setHex(0xfef08a);
     eyeMat.emissive.setHex(0xf59e0b);
@@ -356,7 +365,7 @@ export function createKrollebolleBoss(scene) {
   }
 
   function getIntegrity() {
-    return Math.round((hp / MAX_HP) * 100);
+    return Math.round((hp / Math.max(1, maxHp)) * 100);
   }
 
   function getStrategicTargets() {

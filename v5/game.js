@@ -8,19 +8,24 @@ import { SoundEngine } from './audio.js?v=20';
 import { createWorld, getTerrainHeight } from './world.js?v=18';
 import { createHammershus } from './castle.js';
 import { createFolkemodet, getFolkemodetTerrainHeight } from './folkemodet.js?v=18';
-import { createKrollebolleBoss, getBossTerrainHeight } from './krollebolle.js?v=18';
-import { createBornholmExtras } from './extras.js?v=18';
+import { createKrollebolleBoss, getBossTerrainHeight } from './krollebolle.js?v=21';
+import { createBornholmExtras } from './extras.js?v=21';
 import { createRunwayPreFlight } from './runway.js?v=18';
 import { saveScore, syncLeaderboard, filterScores, getSavedPlayerName, levelLabel, computeGrade, escapeHtml } from './leaderboard.js?v=19';
 import {
   UPGRADE_DEFS,
   loadPilotProfile,
+  setSelectedTier,
+  getLadderTierSpec,
   getRankInfo,
+  getRebirthBonuses,
+  getRebirthStatus,
+  performRebirth,
   getUpgradeMultipliers,
   canAffordAnyUpgrade,
   buyUpgrade,
   awardMissionProgress,
-} from './progression.js?v=20';
+} from './progression.js?v=21';
 import { createAircraftManager } from './aircraft.js?v=18';
 import { createSmokeFireTexture } from './pbr.js';
 import { getActiveStyleId, applyStyleToWorld, initStyleHUD, GAME_STYLES } from './styles.js?v=7';
@@ -415,38 +420,62 @@ let jetArmor = 100;
 let damageFlashAlpha = 0;
 const bonusKills = new Set();
 
-const DIFFICULTIES = {
-  chill:    { label: 'Let',    speedMult: 0.82, maxAmmo: 8, reloadSec: 1.8, flakDmg: 6,  flakThreshold: 40, scoreMult: 0.8, startArmor: 150 },
-  normal:   { label: 'Normal', speedMult: 1.0,  maxAmmo: 6, reloadSec: 3.2, flakDmg: 18, flakThreshold: 15, scoreMult: 1.0, startArmor: 100 },
-  hardcore: { label: 'Svær',   speedMult: 1.22, maxAmmo: 4, reloadSec: 4.0, flakDmg: 28, flakThreshold: 0,  scoreMult: 1.5, startArmor: 70 },
-};
-let difficultyKey = localStorage.getItem('hammershus_difficulty') || 'normal';
-if (!DIFFICULTIES[difficultyKey]) difficultyKey = 'normal';
-let DIFF = DIFFICULTIES[difficultyKey];
+let TIER = getLadderTierSpec(loadPilotProfile().selectedTier);
 let UPG = getUpgradeMultipliers();
 
-let MAX_MISSILES = DIFF.maxAmmo + UPG.extraAmmo;
-let MISSILE_RELOAD_TIME = +(DIFF.reloadSec * UPG.reloadFactor).toFixed(1);
+let MAX_MISSILES = TIER.baseAmmo + UPG.extraAmmo;
+let MISSILE_RELOAD_TIME = +(TIER.reloadSec * UPG.reloadFactor).toFixed(1);
 let missileAmmo = MAX_MISSILES;
 let missileReloadTimer = 0;
 
+function renderLadderBar(profile = loadPilotProfile()) {
+  TIER = getLadderTierSpec(profile.selectedTier);
+  const titleEl = document.getElementById('ladder-title');
+  const multEl = document.getElementById('ladder-mult');
+  const metaEl = document.getElementById('ladder-meta');
+  const prevBtn = document.getElementById('btn-tier-prev');
+  const nextBtn = document.getElementById('btn-tier-next');
+  if (titleEl) {
+    titleEl.textContent = `🔥 TIER ${TIER.tier} · ${(lang === 'da' ? TIER.da : TIER.en).toUpperCase()}`;
+    titleEl.style.color = TIER.color;
+  }
+  if (multEl) multEl.textContent = `${TIER.rewardMult.toFixed(1)}× SCORE`;
+  if (metaEl) {
+    const nextHint = profile.selectedTier >= profile.highestTier
+      ? (lang === 'da' ? `Clear ${TIER.clearPct}% → Lås Tier ${TIER.tier + 1} op` : `Clear ${TIER.clearPct}% → Unlock Tier ${TIER.tier + 1}`)
+      : (lang === 'da' ? `Højeste låst op: Tier ${profile.highestTier}` : `Highest unlocked: Tier ${profile.highestTier}`);
+    metaEl.textContent = `Flak ${TIER.flakDmg} dmg · Boss ${TIER.bossHpMult.toFixed(1)}× · ${nextHint}`;
+  }
+  if (prevBtn) prevBtn.disabled = profile.selectedTier <= 1;
+  if (nextBtn) nextBtn.disabled = profile.selectedTier >= profile.highestTier;
+  const tag = document.getElementById('hud-tier-tag');
+  if (tag) {
+    tag.textContent = profile.rebirths > 0 ? `T${TIER.tier}·R${profile.rebirths}` : `T${TIER.tier}`;
+    tag.style.color = TIER.color;
+  }
+}
+
 function refreshUpgradesFromProfile() {
   const profile = loadPilotProfile();
+  TIER = getLadderTierSpec(profile.selectedTier);
   UPG = getUpgradeMultipliers(profile);
-  MAX_MISSILES = DIFF.maxAmmo + UPG.extraAmmo;
-  MISSILE_RELOAD_TIME = +(DIFF.reloadSec * UPG.reloadFactor).toFixed(1);
+  MAX_MISSILES = TIER.baseAmmo + UPG.extraAmmo;
+  MISSILE_RELOAD_TIME = +(TIER.reloadSec * UPG.reloadFactor).toFixed(1);
   if (STATE.mode !== 'flying') missileAmmo = MAX_MISSILES;
   syncAmmoUI();
   const cLbl = document.querySelector('#btn-carpet-desk [data-i18n="carpetLbl"]');
   if (cLbl) cLbl.textContent = lang === 'da' ? `Tæppe ${UPG.carpetCount}×` : `Carpet ${UPG.carpetCount}×`;
+  renderLadderBar(profile);
   renderPilotStrips(profile);
 }
 
 function renderPilotStrips(profile = loadPilotProfile()) {
   const r = getRankInfo(profile.xp);
-  const rankText = `${r.icon} LVL ${r.level} · ${lang === 'da' ? r.da : r.en}`;
+  const rbTag = profile.rebirths > 0 ? ` ♻️R${profile.rebirths}` : '';
+  const rankText = `${r.icon} LVL ${r.level}${rbTag} · ${lang === 'da' ? r.da : r.en}`;
   const coinText = `🪙 ${profile.credits.toLocaleString()}`;
-  const afford = canAffordAnyUpgrade(profile);
+  const rbStatus = getRebirthStatus(profile);
+  const afford = canAffordAnyUpgrade(profile) || rbStatus.ready;
 
   const sRank = document.getElementById('start-rank-lbl');
   const sCoins = document.getElementById('start-coins-lbl');
@@ -461,55 +490,97 @@ function renderPilotStrips(profile = loadPilotProfile()) {
 function renderHangarModal() {
   const profile = loadPilotProfile();
   const r = getRankInfo(profile.xp);
+  const rbTag = profile.rebirths > 0 ? ` ♻️R${profile.rebirths}` : '';
   const hRank = document.getElementById('hangar-rank-lbl');
   const hXp = document.getElementById('hangar-xp-fill');
   const hCoins = document.getElementById('hangar-coins-lbl');
   const hTitle = document.getElementById('hangar-title');
   const hDone = document.getElementById('btn-hangar-done');
-  if (hRank) hRank.textContent = `${r.icon} LVL ${r.level} · ${lang === 'da' ? r.da : r.en} (${r.xp.toLocaleString()} XP)`;
+  if (hRank) hRank.textContent = `${r.icon} LVL ${r.level}${rbTag} · ${lang === 'da' ? r.da : r.en} (${r.xp.toLocaleString()} XP)`;
   if (hXp) hXp.style.width = `${r.pct}%`;
   if (hCoins) hCoins.textContent = `🪙 ${profile.credits.toLocaleString()}`;
   if (hTitle) hTitle.textContent = lang === 'da' ? '🛠️ Fly-Opgraderinger' : '🛠️ Aircraft Upgrades';
   if (hDone) hDone.textContent = lang === 'da' ? '✓ Tilbage' : '✓ Back';
 
   const grid = document.getElementById('upgrade-grid');
-  if (!grid) return;
-  grid.innerHTML = UPGRADE_DEFS.map((def) => {
-    const lvl = profile.upgrades[def.id] || 0;
-    const isMax = lvl >= def.maxLevel;
-    const cost = isMax ? 0 : def.costs[lvl];
-    const canBuy = !isMax && profile.credits >= cost;
-    const copy = lang === 'da' ? def.da : def.en;
-    const pips = Array.from({ length: def.maxLevel }, (_, idx) => `<i class="${idx < lvl ? 'on' : ''}"></i>`).join('');
-    const btnText = isMax
-      ? (lang === 'da' ? '✓ MAKS TRIN' : '✓ MAXED')
-      : `${lang === 'da' ? 'Opgrader' : 'Upgrade'} · 🪙 ${cost.toLocaleString()}`;
-    return `
-      <div class="upg-card ${isMax ? 'maxed' : canBuy ? 'can-buy' : ''}">
-        <div class="upg-top">
-          <span class="upg-ico">${def.icon}</span>
-          <span class="upg-title">${copy.name}</span>
-          <span class="upg-lvl">${lvl}/${def.maxLevel}</span>
+  if (grid) {
+    grid.innerHTML = UPGRADE_DEFS.map((def) => {
+      const lvl = profile.upgrades[def.id] || 0;
+      const isMax = lvl >= def.maxLevel;
+      const cost = isMax ? 0 : def.costs[lvl];
+      const canBuy = !isMax && profile.credits >= cost;
+      const copy = lang === 'da' ? def.da : def.en;
+      const pips = Array.from({ length: def.maxLevel }, (_, idx) => `<i class="${idx < lvl ? 'on' : ''}"></i>`).join('');
+      const btnText = isMax
+        ? (lang === 'da' ? '✓ MAKS TRIN' : '✓ MAXED')
+        : `${lang === 'da' ? 'Opgrader' : 'Upgrade'} · 🪙 ${cost.toLocaleString()}`;
+      return `
+        <div class="upg-card ${isMax ? 'maxed' : canBuy ? 'can-buy' : ''}">
+          <div class="upg-top">
+            <span class="upg-ico">${def.icon}</span>
+            <span class="upg-title">${copy.name}</span>
+            <span class="upg-lvl">${lvl}/${def.maxLevel}</span>
+          </div>
+          <div class="upg-desc">${copy.desc}</div>
+          <div class="upg-stat">${def.statLabel(lvl, lang)}</div>
+          <div class="upg-pips">${pips}</div>
+          <button class="upg-buy ${isMax ? 'max' : canBuy ? 'afford' : ''}" data-upg="${def.id}" type="button" ${canBuy ? '' : 'disabled'}>${btnText}</button>
         </div>
-        <div class="upg-desc">${copy.desc}</div>
-        <div class="upg-stat">${def.statLabel(lvl, lang)}</div>
-        <div class="upg-pips">${pips}</div>
-        <button class="upg-buy ${isMax ? 'max' : canBuy ? 'afford' : ''}" data-upg="${def.id}" type="button" ${canBuy ? '' : 'disabled'}>${btnText}</button>
-      </div>
-    `;
-  }).join('');
+      `;
+    }).join('');
 
-  grid.querySelectorAll('.upg-buy.afford').forEach((btn) => {
-    btn.addEventListener('click', () => {
+    grid.querySelectorAll('.upg-buy.afford').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        sound.init();
+        const res = buyUpgrade(btn.dataset.upg);
+        if (res.ok) {
+          sound.playUpgradeChime();
+          refreshUpgradesFromProfile();
+          renderHangarModal();
+        }
+      });
+    });
+  }
+
+  // Render ♻️ Rebirth / Prestige Box
+  const rbStatus = getRebirthStatus(profile);
+  const rbCur = getRebirthBonuses(profile.rebirths);
+  const rbBox = document.getElementById('hangar-rebirth-box');
+  const rbBadge = document.getElementById('rb-count-badge');
+  const rbPerm = document.getElementById('rb-perm-lbl');
+  const rbDesc = document.getElementById('rb-desc');
+  const rbBtn = document.getElementById('btn-do-rebirth');
+  if (rbBox) rbBox.classList.toggle('ready', rbStatus.ready);
+  if (rbBadge) rbBadge.textContent = `R${rbStatus.rebirths}`;
+  if (rbPerm) {
+    const ammoTxt = rbCur.extraAmmo > 0 ? ` · +${rbCur.extraAmmo} 🚀` : '';
+    rbPerm.textContent = `Permanent: ${rbCur.rewardMult.toFixed(2)}× Bonus · ${rbCur.blastMult.toFixed(2)}× ${lang === 'da' ? 'Skade' : 'Dmg'}${ammoTxt}`;
+  }
+  if (rbDesc) {
+    rbDesc.textContent = lang === 'da'
+      ? `Nulstil XP, mønter & opgraderinger for ${rbStatus.nextBonus.rewardMult.toFixed(2)}× permanent Score/XP/🪙 og ${rbStatus.nextBonus.blastMult.toFixed(2)}× skade for evigt (beholder Ladder Tier ${profile.highestTier}!).`
+      : `Reset XP, coins & upgrades for ${rbStatus.nextBonus.rewardMult.toFixed(2)}× permanent Score/XP/🪙 and ${rbStatus.nextBonus.blastMult.toFixed(2)}× damage forever (keeps Ladder Tier ${profile.highestTier}!).`;
+  }
+  if (rbBtn) {
+    rbBtn.disabled = !rbStatus.ready;
+    rbBtn.classList.toggle('ready', rbStatus.ready);
+    rbBtn.textContent = rbStatus.ready
+      ? (lang === 'da' ? `♻️ GENFØD NU → PRESTIGE R${rbStatus.rebirths + 1} (+${250 * (rbStatus.rebirths + 1)} 🪙 start)` : `♻️ REBIRTH NOW → PRESTIGE R${rbStatus.rebirths + 1} (+${250 * (rbStatus.rebirths + 1)} 🪙 start)`)
+      : (lang === 'da'
+        ? `🔒 Kræver LVL ${rbStatus.reqLevel} (${rbStatus.currentLevel}/${rbStatus.reqLevel}), Tier ${rbStatus.reqTier} (${rbStatus.currentTier}/${rbStatus.reqTier}) el. ${rbStatus.reqUpg} opgr.`
+        : `🔒 Needs LVL ${rbStatus.reqLevel} (${rbStatus.currentLevel}/${rbStatus.reqLevel}), Tier ${rbStatus.reqTier} (${rbStatus.currentTier}/${rbStatus.reqTier}), or ${rbStatus.reqUpg} upg.`);
+    rbBtn.onclick = () => {
+      if (!rbStatus.ready) return;
       sound.init();
-      const res = buyUpgrade(btn.dataset.upg);
+      const res = performRebirth();
       if (res.ok) {
-        sound.playUpgradeChime();
+        sound.playVictoryFanfare();
         refreshUpgradesFromProfile();
         renderHangarModal();
+        showStuntToast(`♻️ REBIRTH R${res.rebirths} ACTIVATED!`);
       }
-    });
-  });
+    };
+  }
 }
 
 function openHangar() {
@@ -521,16 +592,11 @@ function closeHangar() {
   document.getElementById('hangar-overlay')?.classList.add('hidden');
 }
 
-function selectDifficulty(key) {
-  if (!DIFFICULTIES[key]) return;
-  difficultyKey = key;
-  DIFF = DIFFICULTIES[key];
-  MAX_MISSILES = DIFF.maxAmmo + UPG.extraAmmo;
-  MISSILE_RELOAD_TIME = +(DIFF.reloadSec * UPG.reloadFactor).toFixed(1);
-  missileAmmo = MAX_MISSILES;
-  try { localStorage.setItem('hammershus_difficulty', key); } catch {}
-  document.querySelectorAll('.diff-pill').forEach((b) => b.classList.toggle('active', b.dataset.diff === key));
-  syncAmmoUI();
+function stepLadderTier(delta) {
+  const cur = loadPilotProfile();
+  const updated = setSelectedTier(cur.selectedTier + delta);
+  refreshUpgradesFromProfile();
+  return updated;
 }
 
 function activeTerrainHeight(x, z) {
@@ -607,7 +673,7 @@ function addArcadePoints(basePts, label) {
 
 function checkLevelAdvanceUnlock() {
   const destroyed = 100 - castle.getIntegrity();
-  if (destroyed >= DIFF.flakThreshold || bonusKills.size >= 1) triggerFlakIfReady();
+  if (destroyed >= TIER.flakThreshold || bonusKills.size >= 1) triggerFlakIfReady();
   if (currentLevel >= 3) return;
   if (destroyed >= 35 || arcadeScore >= 15000) {
     const hudAdv = document.getElementById('btn-next-level-hud');
@@ -1315,7 +1381,7 @@ function startPreFlight() {
   STATE.mode = 'preflight';
   document.body.classList.add('mode-preflight');
   runway.placeAt(START_POS, TARGET_KEEP, aircraft, camera);
-  jetArmor = DIFF.startArmor;
+  jetArmor = Math.round(TIER.startArmor * UPG.armorMult);
 
   document.getElementById('start-overlay').classList.add('hidden');
   document.getElementById('result-overlay').classList.add('hidden');
@@ -1346,14 +1412,14 @@ function resetFlight(rebuild = true, handoff = null) {
   document.body.classList.remove('mode-preflight');
   document.getElementById('preflight-ui')?.classList.add('hidden');
   runway.hide();
+  refreshUpgradesFromProfile();
   if (rebuild) {
-    castle.rebuild();
-    extras.resetAll(currentLevel, activeTerrainHeight);
+    castle.rebuild(TIER);
+    extras.resetAll(currentLevel, activeTerrainHeight, TIER);
     arcadeScore = 0; maxCombo = 1; runStunts = 0; bonusKills.clear();
   }
-  refreshUpgradesFromProfile();
   clearFX(rebuild);
-  jetArmor = Math.round(DIFF.startArmor * UPG.armorMult);
+  jetArmor = Math.round(TIER.startArmor * UPG.armorMult);
   damageFlashAlpha = 0;
   missileAmmo = MAX_MISSILES;
   missileReloadTimer = 0;
@@ -1372,7 +1438,7 @@ function resetFlight(rebuild = true, handoff = null) {
   }
   const aEl = document.getElementById('val-armor');
   if (aEl) aEl.textContent = `${jetArmor}%`;
-  if (DIFF.flakThreshold === 0) triggerFlakIfReady();
+  if (TIER.flakThreshold === 0) triggerFlakIfReady();
 
   const spec = aircraft.getSpec();
   STATE.mode = 'flying';
@@ -1660,13 +1726,19 @@ document.getElementById('btn-pf-board')?.addEventListener('click', () => {
     if (pr) pr.innerHTML = '🔧 Løsner hjulklodser &amp; stiger ombord i flyet...';
   }
 });
+function formatScoreNameWithPrestige(rawName) {
+  const base = String(rawName || getSavedPlayerName() || 'Pilot').trim().replace(/\s*\[R\d+\]$/i, '').slice(0, 18) || 'Pilot';
+  const rb = loadPilotProfile().rebirths || 0;
+  return rb > 0 ? `${base.slice(0, 18)} [R${rb}]` : base;
+}
+
 let pendingResultRun = null;
 function flushUnsavedRun() {
   if (!pendingResultRun || pendingResultRun.saved || pendingResultRun.score <= 0) return;
   pendingResultRun.saved = true;
   const inpVal = document.getElementById('player-name-input')?.value;
   saveScore({
-    name: inpVal || getSavedPlayerName() || 'Pilot',
+    name: formatScoreNameWithPrestige(inpVal),
     score: pendingResultRun.score,
     level: pendingResultRun.level,
     destruction: pendingResultRun.destruction,
@@ -1744,10 +1816,8 @@ document.getElementById('btn-advance-result')?.addEventListener('click', () => {
 document.querySelectorAll('.map-card').forEach((btn) => {
   btn.addEventListener('click', () => selectLevel(Number(btn.dataset.level), false));
 });
-document.querySelectorAll('.diff-pill').forEach((btn) => {
-  btn.addEventListener('click', () => selectDifficulty(btn.dataset.diff));
-});
-selectDifficulty(difficultyKey);
+document.getElementById('btn-tier-prev')?.addEventListener('click', () => stepLadderTier(-1));
+document.getElementById('btn-tier-next')?.addEventListener('click', () => stepLadderTier(1));
 document.getElementById('btn-invert-y').addEventListener('click', () => {
   STATE.invertY = !STATE.invertY;
   try { localStorage.setItem('hammershus_invertY', String(STATE.invertY)); } catch {}
@@ -1773,6 +1843,7 @@ document.getElementById('btn-mute').addEventListener('click', () => {
 function toggleLang() {
   lang = lang === 'da' ? 'en' : 'da';
   applyI18n();
+  refreshUpgradesFromProfile();
 }
 document.getElementById('btn-lang').addEventListener('click', toggleLang);
 document.getElementById('btn-lang-start').addEventListener('click', toggleLang);
@@ -1949,21 +2020,21 @@ function showResultOverlay() {
   const destructionPts = Math.round(destroyed * 100 * UPG.rewardMult);
   const shieldBonus = Math.round(Math.min(180, jetArmor) * 25);
   const ejectBonus = STATE.ejected && STATE.crashKind === 'castle' ? 4000 : 0;
-  const levelCleared = (currentLevel === 3 && krollebolleMap.isDefeated()) || (currentLevel < 3 && destroyed >= 35);
-  const clearBonus = (currentLevel === 3 && krollebolleMap.isDefeated()) ? 15000 : destroyed >= 35 ? 2000 : 0;
-  const finalScore = Math.round((destructionPts + arcadeScore + shieldBonus + ejectBonus + clearBonus) * DIFF.scoreMult);
+  const levelCleared = (currentLevel === 3 && krollebolleMap.isDefeated()) || (currentLevel < 3 && destroyed >= TIER.clearPct);
+  const clearBonus = (currentLevel === 3 && krollebolleMap.isDefeated()) ? 15000 : levelCleared ? 2500 : 0;
+  const finalScore = Math.round((destructionPts + arcadeScore + shieldBonus + ejectBonus + clearBonus) * TIER.rewardMult);
   const grade = computeGrade(finalScore, destroyed, currentLevel);
 
-  // Award persistent Pilot XP, Coins & Rank-Ups!
+  // Award persistent Pilot XP, Coins, Rank-Ups & Ladder Tier Unlocks!
   const prog = awardMissionProgress({
     finalScore,
     destroyed,
     level: currentLevel,
     cleared: levelCleared,
     stuntsCount: runStunts + (STATE.ejected && STATE.crashKind === 'castle' ? 1 : 0),
-    diffMult: DIFF.scoreMult,
+    tier: TIER.tier,
   });
-  renderPilotStrips(prog.profile);
+  refreshUpgradesFromProfile();
 
   const elSpd = document.getElementById('res-speed'); if (elSpd) elSpd.textContent = `${STATE.lastImpactSpeed} ${t('speedUnit')}`;
   const elDmg = document.getElementById('res-dmg'); if (elDmg) elDmg.textContent = `${destroyed}%`;
@@ -1991,8 +2062,15 @@ function showResultOverlay() {
       : `MAX RANK · ${prog.newRank.xp.toLocaleString()} XP · 🪙 ${prog.profile.credits.toLocaleString()}`;
   }
   if (rLvlUp) {
-    rLvlUp.classList.toggle('hidden', prog.levelsGained <= 0);
-    if (prog.levelsGained > 0) {
+    const showBanner = prog.levelsGained > 0 || prog.unlockedTier > 0;
+    rLvlUp.classList.toggle('hidden', !showBanner);
+    if (prog.unlockedTier > 0 && prog.levelsGained > 0) {
+      rLvlUp.textContent = `🔓 TIER ${prog.unlockedTier} + LVL UP!`;
+      setTimeout(() => sound.playUpgradeChime(), 360);
+    } else if (prog.unlockedTier > 0) {
+      rLvlUp.textContent = `🔓 LADDER TIER ${prog.unlockedTier} UNLOCKED!`;
+      setTimeout(() => sound.playUpgradeChime(), 360);
+    } else if (prog.levelsGained > 0) {
       rLvlUp.textContent = `🎉 LEVEL UP! +${prog.levelUpCoins} 🪙`;
       setTimeout(() => sound.playUpgradeChime(), 360);
     }
@@ -2000,11 +2078,12 @@ function showResultOverlay() {
 
   const elBon = document.getElementById('res-bonuses');
   if (elBon) {
-    const parts = [];
+    const parts = [`🔥 Tier ${TIER.tier} (${TIER.rewardMult.toFixed(1)}×)`];
+    if (prog.profile.rebirths > 0) parts.push(`♻️ R${prog.profile.rebirths}`);
     if (clearBonus > 0) parts.push(`Clear +${clearBonus.toLocaleString()}`);
     if (ejectBonus > 0) parts.push(`🪂 Eject +${ejectBonus.toLocaleString()}`);
     if (shieldBonus > 0) parts.push(`Skjold +${shieldBonus.toLocaleString()}`);
-    if (maxCombo >= 2) parts.push(`Maks Combo ×${(1 + (maxCombo - 1) * 0.5).toFixed(1)}`);
+    if (maxCombo >= 2) parts.push(`Combo ×${(1 + (maxCombo - 1) * 0.5).toFixed(1)}`);
     if (bonusKills.size > 0) parts.push(...Array.from(bonusKills));
     elBon.classList.toggle('hidden', parts.length === 0);
     elBon.textContent = parts.join(' · ');
@@ -2042,7 +2121,7 @@ function showResultOverlay() {
     pendingResultRun.saved = true;
     if (saveBtn) { saveBtn.disabled = true; saveBtn.textContent = '...'; }
     const saved = await saveScore({
-      name: nameInp?.value || getSavedPlayerName() || 'Pilot',
+      name: formatScoreNameWithPrestige(nameInp?.value),
       score: finalScore,
       level: currentLevel,
       destruction: destroyed,
@@ -2282,7 +2361,7 @@ function updateFlying(dt, rawDt) {
   }
 
   const diveBonus = Math.max(0, -Math.sin(STATE.pitch)) * (aircraft.getType() === 'jet' ? 54 : 30);
-  const targetSpeed = ((STATE.boosting ? spec.boostSpeed : spec.cruiseSpeed) + diveBonus) * activeStyle.speedMult * DIFF.speedMult * UPG.speedMult;
+  const targetSpeed = ((STATE.boosting ? spec.boostSpeed : spec.cruiseSpeed) + diveBonus) * activeStyle.speedMult * TIER.speedMult * UPG.speedMult;
   STATE.speed += (targetSpeed - STATE.speed) * Math.min(1, dt * 3.2);
   if (styleHUD.onUpdate) styleHUD.onUpdate(STATE.boosting);
 
@@ -2814,19 +2893,26 @@ function animate() {
     }
   }
 
+  let playerVel = null;
+  if (STATE.mode === 'flying') {
+    const cp = Math.cos(STATE.pitch);
+    playerVel = new THREE.Vector3(-Math.sin(STATE.yaw) * cp, Math.sin(STATE.pitch), -Math.cos(STATE.yaw) * cp).multiplyScalar(STATE.speed);
+  }
   castle.updatePhysics(
     dt,
     elapsed,
     (pos) => spawnWaterSplash(pos, 5, 0.75),
     STATE.mode === 'flying' ? STATE.pos : null,
-    (hitPos) => onPlayerDamage(hitPos, Math.round(DIFF.flakDmg * 1.3), 'KLIPPEBLOK')
+    (hitPos) => onPlayerDamage(hitPos, Math.round(TIER.flakDmg * 1.35), 'KLIPPEBLOK'),
+    playerVel
   );
   extras.update(
     dt,
     elapsed,
     STATE.mode === 'flying' ? STATE.pos : null,
     STATE.mode === 'flying',
-    (hitPos) => onPlayerDamage(hitPos, DIFF.flakDmg, 'FLAK')
+    (hitPos) => onPlayerDamage(hitPos, TIER.flakDmg, 'FLAK'),
+    playerVel
   );
   updateFX(dt, rawDt);
 

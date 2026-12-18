@@ -91,7 +91,15 @@ export function createBornholmExtras(scene) {
   const beaconBeamGeo = new THREE.CylinderGeometry(0.45, 1.3, 42, 8, 1, true);
   const beaconBeamMat = new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.32, side: THREE.DoubleSide, depthWrite: false });
 
-  function buildTurretsForLevel(level, terrainHeightFn) {
+  let activeTier = {
+    extraTurrets: 0,
+    flakFireRate: 1.0,
+    flakShellSpeed: 138,
+    flakLeadFactor: 0.42,
+  };
+
+  function buildTurretsForLevel(level, terrainHeightFn, tierSpec = activeTier) {
+    activeTier = { ...activeTier, ...(tierSpec || {}) };
     turrets.forEach((t) => root.remove(t.group));
     turrets.length = 0;
     flakShells.forEach((s) => root.remove(s.mesh));
@@ -110,12 +118,15 @@ export function createBornholmExtras(scene) {
       pottery.position.set(px, Math.max(5.0, terrainHeightFn(px, pz)), pz);
     }
 
-    const spots =
+    const baseSpots =
       level === 1
-        ? [[-22, 16], [24, -18], [76, 6]]
+        ? [[-22, 16], [24, -18], [76, 6], [-48, -14], [46, 26], [12, 34]]
         : level === 2
-          ? [[36, -8], [-58, 12], [-18, -54]]
-          : [[-38, -24], [38, 24]];
+          ? [[36, -8], [-58, 12], [-18, -54], [26, 24], [-42, -32], [50, -24]]
+          : [[-38, -24], [38, 24], [-34, 34], [36, -34], [0, -46]];
+
+    const baseCount = level === 3 ? 2 : 3;
+    const spots = baseSpots.slice(0, Math.min(baseSpots.length, baseCount + (activeTier.extraTurrets || 0)));
 
     spots.forEach(([tx, tz], idx) => {
       const ty = Math.max(4.8, terrainHeightFn(tx, tz));
@@ -148,14 +159,14 @@ export function createBornholmExtras(scene) {
     return true;
   }
 
-  function resetAll(level, terrainHeightFn) {
+  function resetAll(level, terrainHeightFn, tierSpec = null) {
     flakActive = false;
     ferryState.alive = true; ferryState.sinking = 0; ferryState.hp = 100;
     ferry.rotation.set(0, 0, 0);
     potteryState.alive = true; potteryState.collapse = 0;
     mainHouse.visible = true; roof.visible = true; kiln.visible = true;
     vases.forEach((v) => { v.dynamic = false; v.mesh.position.copy(v.home); v.mesh.rotation.set(0, 0, 0); v.vel.set(0, 0, 0); });
-    buildTurretsForLevel(level, terrainHeightFn);
+    buildTurretsForLevel(level, terrainHeightFn, tierSpec);
   }
 
   function checkBlastOnExtras(origin, radius, onEvent) {
@@ -195,7 +206,7 @@ export function createBornholmExtras(scene) {
     return out;
   }
 
-  function update(dt, elapsed, playerPos, isFlying, onFlakHit) {
+  function update(dt, elapsed, playerPos, isFlying, onFlakHit, playerVel = null) {
     // 1. Express Ferry steaming in a smooth Baltic Sea arc!
     if (ferry.visible) {
       if (ferryState.alive) {
@@ -234,13 +245,17 @@ export function createBornholmExtras(scene) {
       if (!flakActive || !isFlying || !playerPos) continue;
 
       t.head.lookAt(playerPos);
-      t.cd -= dt;
+      t.cd -= dt * (activeTier.flakFireRate || 1.0);
       const dist = t.pos.distanceTo(playerPos);
-      if (t.cd <= 0 && dist < 380 && dist > 28) {
-        t.cd = 2.2 + Math.random() * 1.1;
+      if (t.cd <= 0 && dist < 430 && dist > 26) {
+        t.cd = 1.85 + Math.random() * 0.9;
         const start = t.pos.clone().add(new THREE.Vector3(0, 5, 0));
-        const aimPt = playerPos.clone().add(new THREE.Vector3((Math.random() - 0.5) * 24, (Math.random() - 0.5) * 14, (Math.random() - 0.5) * 24));
-        const vel = aimPt.clone().sub(start).normalize().multiplyScalar(125);
+        const shellSpd = activeTier.flakShellSpeed || 138;
+        const travelT = Math.min(2.2, dist / shellSpd);
+        const lead = playerVel ? playerVel.clone().multiplyScalar(travelT * (activeTier.flakLeadFactor || 0.42)) : new THREE.Vector3();
+        const jitter = Math.max(7, 22 - (activeTier.flakLeadFactor || 0.42) * 14);
+        const aimPt = playerPos.clone().add(lead).add(new THREE.Vector3((Math.random() - 0.5) * jitter, (Math.random() - 0.5) * (jitter * 0.65), (Math.random() - 0.5) * jitter));
+        const vel = aimPt.clone().sub(start).normalize().multiplyScalar(shellSpd);
         const m = new THREE.Mesh(shellGeo, shellMat);
         m.position.copy(start);
         root.add(m);
