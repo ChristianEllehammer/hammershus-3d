@@ -10,6 +10,7 @@ import { createHammershus } from './castle.js';
 import { createFolkemodet, getFolkemodetTerrainHeight } from './folkemodet.js';
 import { createKrollebolleBoss, getBossTerrainHeight } from './krollebolle.js';
 import { createBornholmExtras } from './extras.js';
+import { createRunwayPreFlight } from './runway.js';
 import { saveScore, filterScores, getSavedPlayerName, levelLabel, computeGrade } from './leaderboard.js';
 import { createAircraftManager } from './aircraft.js';
 import { createSmokeFireTexture } from './pbr.js';
@@ -48,39 +49,38 @@ const I18N = {
     planeHeavyDesc: 'Maks. skade',
     hintKeys: 'WASD/Pile: Styr · Space: Mach · C: Cockpit',
     boost: 'MACH',
-    startSub:
-      'Bryd lydmuren over Østersøen, affyr missiler mod borgruinen, flyv <strong>under</strong> Slotsbroen — eller tryk <strong>Eject</strong> og se dit ubemandede jetfly jævne Manteltårnet med jorden.',
-    startBtn: '▶ Start flyvetur',
-    impactSpeed: 'ANSLAGSFART',
+    startSub: 'Ingen minimumshøjde. Vælg bane, sværhedsgrad og fly — og let fra Bornholms landingsbane.',
+    startBtn: '▶ Start',
+    impactSpeed: 'FART',
     destruction: 'ØDELAGT',
-    damageCost: 'SKADESPULJE',
-    orbitTip: 'Træk på skærmen for at dreje rundt om de rygende ruiner · Tryk R for ny tur',
-    rebuildBtn: 'Genopbyg & flyv igen (R)',
-    keepRubbleBtn: 'Ny sortie (behold ruiner)',
-    zone_keep: '💥 MANTELTÅRNET RAMT!',
-    zone_wall: '💥 RINGMUREN GENNEMBRUDT!',
-    zone_tower: '💥 BASTIONSTÅRNET FALDT!',
-    zone_gate: '💥 PORTTÅRNET SPRÆNGT!',
-    zone_bridge: '💥 SLOTSBROEN STYRTEDE SAMMEN!',
-    zone_hall: '💥 BORGGÅRDEN RAMT!',
-    zone_domen: '💥 DOMEN I ALLINGE RAMT!',
-    zone_stage: '🎸 HOVEDSCENEN SPRÆNGT!',
-    zone_tent: '🎪 FOLKEMØDE-TELT RAMT!',
-    zone_ship: '⛵ HAVNESKIB SÆNKET!',
-    zone_pier: '🪵 ALLINGE HAVNEKAJ RAMT!',
-    zone_rogeri: '🐟 ALLINGE RØGERI RAMT!',
-    zone_kirke: '⛪ ALLINGE KIRKE RAMT!',
-    zone_town: '🏘️ ALLINGE BY RAMT!',
-    hitTitleHuge: 'Hammershus er jævnet med jorden!',
-    hitTitleMid: 'Fuldtræffer på Hammershus!',
-    hitTitleSmall: 'Du ramte borgruinen!',
-    hitDesc: 'Ingen minimumshøjde stod i vejen. Hundredvis af granit- og teglsten vælter ned ad klipperne og plasker i Østersøen.',
-    cliffBadge: '🪨 KLIPPEKOLLISION',
-    cliffTitle: 'Ramte Bornholms granitklipper!',
-    cliffDesc: 'Tæt på! Sig lidt højere mod Manteltårnet eller affyr missiler med F / Klik.',
-    seaBadge: '🌊 PLASK I ØSTERSØEN',
-    seaTitle: 'Du dykkede ned i havet!',
-    seaDesc: 'Lavtflyvning godkendt — men Hammershus ligger oppe på den 74 m høje klippe.',
+    damageCost: 'SKADE',
+    orbitTip: 'Træk for at dreje kameraet · Tryk R for ny tur',
+    rebuildBtn: 'Spil igen (R)',
+    keepRubbleBtn: 'Fortsæt på ruiner',
+    zone_keep: '💥 MANTELTÅRNET',
+    zone_wall: '💥 RINGMUREN',
+    zone_tower: '💥 BASTIONSTÅRNET',
+    zone_gate: '💥 PORTTÅRNET',
+    zone_bridge: '💥 SLOTSBROEN',
+    zone_hall: '💥 BORGGÅRDEN',
+    zone_domen: '💥 DOMEN',
+    zone_stage: '🎸 HOVEDSCENEN',
+    zone_tent: '🎪 FOLKEMØDE-TELT',
+    zone_ship: '⛵ HAVNESKIB',
+    zone_pier: '🪵 HAVNEKAJ',
+    zone_rogeri: '🐟 ALLINGE RØGERI',
+    zone_kirke: '⛪ ALLINGE KIRKE',
+    zone_town: '🏘️ ALLINGE',
+    hitTitleHuge: 'Hammershus jævnet!',
+    hitTitleMid: 'Fuldtræffer!',
+    hitTitleSmall: 'Borgen ramt!',
+    hitDesc: 'Granit og teglsten vælter ud over Bornholms klipper.',
+    cliffBadge: '🪨 KLIPPE',
+    cliffTitle: 'Ramte klipperne',
+    cliffDesc: 'Prøv en højere vinkel ind over borgen.',
+    seaBadge: '🌊 ØSTERSØEN',
+    seaTitle: 'I vandet',
+    seaDesc: 'Hammershus ligger 74 m oppe på klippen.',
     achRecord: '🏆 NY REKORD!',
     achTotal: '🔥 TOTAL JÆVNING!',
     achSonic: '⚡ MACH 1 TRÆFFER!',
@@ -120,39 +120,38 @@ const I18N = {
     planeHeavyDesc: 'Max damage',
     hintKeys: 'WASD/Arrows: Steer · Space: Mach · C: Cockpit',
     boost: 'MACH',
-    startSub:
-      'Break Mach 1 over the Baltic Sea, fire wing rockets at the castle, thread <strong>under</strong> the stone viaduct — or hit <strong>Eject</strong> and watch your unmanned jet obliterate Manteltårnet.',
-    startBtn: '▶ Launch Flight',
-    impactSpeed: 'IMPACT SPEED',
+    startSub: 'Zero altitude floor. Pick a map, difficulty, and aircraft — then take off from Bornholm.',
+    startBtn: '▶ Launch',
+    impactSpeed: 'SPEED',
     destruction: 'DESTROYED',
-    damageCost: 'DAMAGE VALUE',
-    orbitTip: 'Drag anywhere to orbit around the smoking ruins · Press R to fly again',
-    rebuildBtn: 'Rebuild & Fly Again (R)',
-    keepRubbleBtn: 'New Sortie (Keep Ruins)',
-    zone_keep: '💥 MANTELTÅRNET HIT!',
-    zone_wall: '💥 RAMPART BREACHED!',
-    zone_tower: '💥 BASTION TOWER DOWN!',
-    zone_gate: '💥 GATEHOUSE OBLITERATED!',
-    zone_bridge: '💥 VIADUCT COLLAPSED!',
-    zone_hall: '💥 COURTYARD HIT!',
-    zone_domen: '💥 DOMEN PAVILION HIT!',
-    zone_stage: '🎸 MAIN STAGE OBLITERATED!',
-    zone_tent: '🎪 FESTIVAL TENT SMASHED!',
-    zone_ship: '⛵ HARBOUR SHIP SUNK!',
-    zone_pier: '🪵 ALLINGE PIER SMASHED!',
-    zone_rogeri: '🐟 ALLINGE SMOKEHOUSE HIT!',
-    zone_kirke: '⛪ ALLINGE CHURCH HIT!',
-    zone_town: '🏘️ ALLINGE HARBOURFRONT HIT!',
-    hitTitleHuge: 'Hammershus obliterated!',
-    hitTitleMid: 'Direct hit on Hammershus!',
-    hitTitleSmall: 'Castle ruin breached!',
-    hitDesc: 'No altitude floor in sight. Hundreds of fractured granite and brick chunks cascade down the cliffs into the Baltic Sea.',
-    cliffBadge: '🪨 CLIFF IMPACT',
-    cliffTitle: 'Crashed into Bornholm’s cliffs!',
-    cliffDesc: 'Close! Aim higher toward Manteltårnet or fire wing rockets with F / Click.',
-    seaBadge: '🌊 BALTIC SPLASH',
-    seaTitle: 'Splashed into the Baltic Sea!',
-    seaDesc: 'Low-altitude flight confirmed — Hammershus sits atop the 74 m granite cliff.',
+    damageCost: 'DAMAGE',
+    orbitTip: 'Drag to orbit · Press R to fly again',
+    rebuildBtn: 'Play Again (R)',
+    keepRubbleBtn: 'Keep Rubble',
+    zone_keep: '💥 MANTELTÅRNET',
+    zone_wall: '💥 CURTAIN WALL',
+    zone_tower: '💥 BASTION TOWER',
+    zone_gate: '💥 GATEHOUSE',
+    zone_bridge: '💥 VIADUCT',
+    zone_hall: '💥 COURTYARD',
+    zone_domen: '💥 DOMEN',
+    zone_stage: '🎸 MAIN STAGE',
+    zone_tent: '🎪 FESTIVAL TENT',
+    zone_ship: '⛵ HARBOUR SHIP',
+    zone_pier: '🪵 ALLINGE PIER',
+    zone_rogeri: '🐟 SMOKEHOUSE',
+    zone_kirke: '⛪ ALLINGE CHURCH',
+    zone_town: '🏘️ ALLINGE',
+    hitTitleHuge: 'Hammershus leveled!',
+    hitTitleMid: 'Direct hit!',
+    hitTitleSmall: 'Fortress damaged!',
+    hitDesc: 'Granite and brick tumble down the cliffs into the Baltic.',
+    cliffBadge: '🪨 CLIFF',
+    cliffTitle: 'Hit the cliffs',
+    cliffDesc: 'Pull up slightly higher on your next pass.',
+    seaBadge: '🌊 BALTIC SEA',
+    seaTitle: 'Splashed down',
+    seaDesc: 'Hammershus sits 74m up on the headland.',
     achRecord: '🏆 NEW RECORD!',
     achTotal: '🔥 TOTAL DEMOLITION!',
     achSonic: '⚡ MACH 1 IMPACT!',
@@ -338,6 +337,7 @@ const hammershusMap = createHammershus(scene);
 const folkemodetMap = createFolkemodet(scene);
 const krollebolleMap = createKrollebolleBoss(scene);
 const extras = createBornholmExtras(scene);
+const runway = createRunwayPreFlight(scene);
 
 const urlMap = new URLSearchParams(window.location.search).get('map');
 let currentLevel = urlMap === 'boss' || urlMap === 'krollebolle' ? 3 : urlMap === 'folkemodet' ? 2 : 1;
@@ -353,10 +353,31 @@ let jetArmor = 100;
 let damageFlashAlpha = 0;
 const bonusKills = new Set();
 
-const MAX_MISSILES = 6;
-const MISSILE_RELOAD_TIME = 3.2;
+const DIFFICULTIES = {
+  chill:    { label: 'Let',    speedMult: 0.82, maxAmmo: 8, reloadSec: 1.8, flakDmg: 6,  flakThreshold: 40, scoreMult: 0.8, startArmor: 150 },
+  normal:   { label: 'Normal', speedMult: 1.0,  maxAmmo: 6, reloadSec: 3.2, flakDmg: 18, flakThreshold: 15, scoreMult: 1.0, startArmor: 100 },
+  hardcore: { label: 'Svær',   speedMult: 1.22, maxAmmo: 4, reloadSec: 4.0, flakDmg: 28, flakThreshold: 0,  scoreMult: 1.5, startArmor: 70 },
+};
+let difficultyKey = localStorage.getItem('hammershus_difficulty') || 'normal';
+if (!DIFFICULTIES[difficultyKey]) difficultyKey = 'normal';
+let DIFF = DIFFICULTIES[difficultyKey];
+
+let MAX_MISSILES = DIFF.maxAmmo;
+let MISSILE_RELOAD_TIME = DIFF.reloadSec;
 let missileAmmo = MAX_MISSILES;
 let missileReloadTimer = 0;
+
+function selectDifficulty(key) {
+  if (!DIFFICULTIES[key]) return;
+  difficultyKey = key;
+  DIFF = DIFFICULTIES[key];
+  MAX_MISSILES = DIFF.maxAmmo;
+  MISSILE_RELOAD_TIME = DIFF.reloadSec;
+  missileAmmo = MAX_MISSILES;
+  try { localStorage.setItem('hammershus_difficulty', key); } catch {}
+  document.querySelectorAll('.diff-pill').forEach((b) => b.classList.toggle('active', b.dataset.diff === key));
+  syncAmmoUI();
+}
 
 function activeTerrainHeight(x, z) {
   if (currentLevel === 3) return getBossTerrainHeight(x, z);
@@ -423,7 +444,7 @@ function addArcadePoints(basePts, label) {
 
 function checkLevelAdvanceUnlock() {
   const destroyed = 100 - castle.getIntegrity();
-  if (destroyed >= 15 || bonusKills.size >= 1) triggerFlakIfReady();
+  if (destroyed >= DIFF.flakThreshold || bonusKills.size >= 1) triggerFlakIfReady();
   if (currentLevel >= 3) return;
   if (destroyed >= 35 || arcadeScore >= 15000) {
     const hudAdv = document.getElementById('btn-next-level-hud');
@@ -980,14 +1001,55 @@ function triggerEject() {
   showStuntToast(t('stuntEject'));
 }
 
-function resetFlight(rebuild = true) {
+function startPreFlight() {
+  castle.rebuild();
+  extras.resetAll(currentLevel, activeTerrainHeight);
+  arcadeScore = 0; maxCombo = 1; bonusKills.clear();
+  clearFX(true);
+  jetArmor = 100; damageFlashAlpha = 0;
+  missileAmmo = MAX_MISSILES; missileReloadTimer = 0;
+  syncAmmoUI();
+
+  STATE.mode = 'preflight';
+  document.body.classList.add('mode-preflight');
+  runway.placeAt(START_POS, TARGET_KEEP, aircraft, camera);
+  jetArmor = DIFF.startArmor;
+
+  document.getElementById('start-overlay').classList.add('hidden');
+  document.getElementById('result-overlay').classList.add('hidden');
+  document.getElementById('hud').classList.add('hidden');
+  document.getElementById('reticle').classList.add('hidden');
+  document.getElementById('enemy-markers')?.classList.add('hidden');
+  document.getElementById('flight-hud-center').classList.add('hidden');
+  document.getElementById('action-dock').classList.add('hidden');
+  document.getElementById('boss-bar')?.classList.add('hidden');
+  document.getElementById('preflight-ui')?.classList.remove('hidden');
+  document.getElementById('btn-pf-board')?.classList.add('hidden');
+  const pr = document.getElementById('pf-prompt');
+  if (pr) pr.textContent = '🚶 Gå hen til flyet';
+
+  const isCoarse = window.matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
+  document.getElementById('touch-ui').classList.toggle('hidden', !isCoarse);
+}
+
+function finishTakeoffToFlight(handoff) {
+  document.body.classList.remove('mode-preflight');
+  document.getElementById('preflight-ui')?.classList.add('hidden');
+  runway.hide();
+  resetFlight(false, handoff);
+}
+
+function resetFlight(rebuild = true, handoff = null) {
+  document.body.classList.remove('mode-preflight');
+  document.getElementById('preflight-ui')?.classList.add('hidden');
+  runway.hide();
   if (rebuild) {
     castle.rebuild();
     extras.resetAll(currentLevel, activeTerrainHeight);
     arcadeScore = 0; maxCombo = 1; bonusKills.clear();
   }
   clearFX(rebuild);
-  jetArmor = 100;
+  jetArmor = DIFF.startArmor;
   damageFlashAlpha = 0;
   missileAmmo = MAX_MISSILES;
   missileReloadTimer = 0;
@@ -995,19 +1057,27 @@ function resetFlight(rebuild = true) {
   document.getElementById('badge-flak')?.classList.add('hidden');
   document.getElementById('boss-bar')?.classList.toggle('hidden', currentLevel !== 3);
   const aEl = document.getElementById('val-armor');
-  if (aEl) aEl.textContent = '100%';
+  if (aEl) aEl.textContent = `${jetArmor}%`;
+  if (DIFF.flakThreshold === 0) triggerFlakIfReady();
 
   const spec = aircraft.getSpec();
   STATE.mode = 'flying';
-  STATE.pos.copy(START_POS);
-  STATE.prevPos.copy(START_POS);
-
-  const toTarget = TARGET_KEEP.clone().sub(START_POS);
-  STATE.yaw = Math.atan2(-toTarget.x, -toTarget.z);
-  const horiz = Math.hypot(toTarget.x, toTarget.z);
-  STATE.pitch = Math.atan2(toTarget.y, horiz);
+  if (handoff) {
+    STATE.pos.copy(handoff.pos);
+    STATE.prevPos.copy(handoff.pos);
+    STATE.yaw = handoff.yaw;
+    STATE.pitch = handoff.pitch;
+    STATE.speed = handoff.speed;
+  } else {
+    STATE.pos.copy(START_POS);
+    STATE.prevPos.copy(START_POS);
+    const toTarget = TARGET_KEEP.clone().sub(START_POS);
+    STATE.yaw = Math.atan2(-toTarget.x, -toTarget.z);
+    const horiz = Math.hypot(toTarget.x, toTarget.z);
+    STATE.pitch = Math.atan2(toTarget.y, horiz);
+    STATE.speed = spec.cruiseSpeed;
+  }
   STATE.roll = 0;
-  STATE.speed = spec.cruiseSpeed;
   STATE.boosting = false;
   STATE.autoDive = false;
   STATE.manualSlomo = false;
@@ -1081,6 +1151,12 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyC' && STATE.mode === 'flying') {
     STATE.camModeIdx = (STATE.camModeIdx + 1) % CAM_MODES.length;
     updateHudLabels();
+  }
+  if (STATE.mode === 'preflight' && (e.code === 'KeyE' || e.code === 'Space' || e.code === 'Enter')) {
+    if (runway.state.canBoard) {
+      e.preventDefault();
+      document.getElementById('btn-pf-board')?.click();
+    }
   }
   if (e.code === 'KeyF' && STATE.mode === 'flying') fireMissile();
   if (e.code === 'KeyG' && STATE.mode === 'flying') dropCarpetBomb();
@@ -1252,8 +1328,20 @@ document.querySelectorAll('.w-pill').forEach((btn) => {
 });
 document.getElementById('btn-start').addEventListener('click', () => {
   sound.init();
+  startPreFlight();
+});
+document.getElementById('btn-pf-skip')?.addEventListener('click', () => {
+  sound.init();
   sound.playLaunchRoar();
   resetFlight(true);
+});
+document.getElementById('btn-pf-board')?.addEventListener('click', () => {
+  sound.init();
+  if (runway.triggerBoard()) {
+    document.getElementById('btn-pf-board')?.classList.add('hidden');
+    const pr = document.getElementById('pf-prompt');
+    if (pr) pr.innerHTML = '🔧 Løsner hjulklodser &amp; stiger ombord i flyet...';
+  }
 });
 document.getElementById('btn-rebuild').addEventListener('click', () => {
   sound.init();
@@ -1314,6 +1402,10 @@ document.getElementById('btn-advance-result')?.addEventListener('click', () => s
 document.querySelectorAll('.map-card').forEach((btn) => {
   btn.addEventListener('click', () => selectLevel(Number(btn.dataset.level), false));
 });
+document.querySelectorAll('.diff-pill').forEach((btn) => {
+  btn.addEventListener('click', () => selectDifficulty(btn.dataset.diff));
+});
+selectDifficulty(difficultyKey);
 document.getElementById('btn-invert-y').addEventListener('click', () => {
   STATE.invertY = !STATE.invertY;
   try { localStorage.setItem('hammershus_invertY', String(STATE.invertY)); } catch {}
@@ -1510,9 +1602,9 @@ function showResultOverlay() {
 
   // Final structured score: Destruction (100/%) + Combat Score + Shield Survival Bonus + Clear Bonus
   const destructionPts = destroyed * 100;
-  const shieldBonus = Math.round(jetArmor * 25);
+  const shieldBonus = Math.round(Math.min(100, jetArmor) * 25);
   const clearBonus = (currentLevel === 3 && krollebolleMap.isDefeated()) ? 15000 : destroyed >= 35 ? 2000 : 0;
-  const finalScore = destructionPts + arcadeScore + shieldBonus + clearBonus;
+  const finalScore = Math.round((destructionPts + arcadeScore + shieldBonus + clearBonus) * DIFF.scoreMult);
   const grade = computeGrade(finalScore, destroyed, currentLevel);
 
   const elSpd = document.getElementById('res-speed'); if (elSpd) elSpd.textContent = `${STATE.lastImpactSpeed} ${t('speedUnit')}`;
@@ -1760,7 +1852,7 @@ function updateFlying(dt, rawDt) {
   }
 
   const diveBonus = Math.max(0, -Math.sin(STATE.pitch)) * (aircraft.getType() === 'jet' ? 54 : 30);
-  const targetSpeed = ((STATE.boosting ? spec.boostSpeed : spec.cruiseSpeed) + diveBonus) * activeStyle.speedMult;
+  const targetSpeed = ((STATE.boosting ? spec.boostSpeed : spec.cruiseSpeed) + diveBonus) * activeStyle.speedMult * DIFF.speedMult;
   STATE.speed += (targetSpeed - STATE.speed) * Math.min(1, dt * 3.2);
   if (styleHUD.onUpdate) styleHUD.onUpdate(STATE.boosting);
 
@@ -2127,6 +2219,37 @@ function animate() {
       camera.lookAt(4, 75, 0);
     }
     sound.updateFlight(0, false, false, aircraft.getType(), 100);
+  } else if (STATE.mode === 'preflight') {
+    let walkX = 0, walkY = 0;
+    if (keys.KeyA || keys.ArrowLeft) walkX -= 1;
+    if (keys.KeyD || keys.ArrowRight) walkX += 1;
+    if (keys.KeyW || keys.ArrowUp) walkY += 1;
+    if (keys.KeyS || keys.ArrowDown) walkY -= 1;
+    if (Math.abs(touchInput.x) > 0.04) walkX = THREE.MathUtils.clamp(touchInput.x * 1.9, -1, 1);
+    if (Math.abs(touchInput.y) > 0.04) walkY = THREE.MathUtils.clamp(-touchInput.y * 1.9, -1, 1);
+
+    runway.update(
+      rawDt,
+      elapsed,
+      walkX,
+      walkY,
+      aircraft,
+      camera,
+      (isRoar) => {
+        if (isRoar) {
+          sound.playLaunchRoar();
+          const pr = document.getElementById('pf-prompt');
+          if (pr) pr.textContent = '🔥 Fuld gas — letter!';
+        } else {
+          sound.playMissileLaunch();
+        }
+      },
+      (handoff) => finishTakeoffToFlight(handoff)
+    );
+    if (runway.state.phase === 'walk') {
+      document.getElementById('btn-pf-board')?.classList.toggle('hidden', !runway.state.canBoard);
+    }
+    sound.updateFlight(runway.state.phase === 'takeoff' ? 0.65 : 0.08, runway.state.phase === 'takeoff', true, aircraft.getType(), 80);
   } else if (STATE.mode === 'flying') {
     updateFlying(dt, rawDt);
     updateMissiles(dt);
@@ -2178,14 +2301,14 @@ function animate() {
     elapsed,
     (pos) => spawnWaterSplash(pos, 5, 0.75),
     STATE.mode === 'flying' ? STATE.pos : null,
-    (hitPos) => onPlayerDamage(hitPos, 24, 'KRØLLEBØLLES KLIPPEBLOK')
+    (hitPos) => onPlayerDamage(hitPos, Math.round(DIFF.flakDmg * 1.3), 'KLIPPEBLOK')
   );
   extras.update(
     dt,
     elapsed,
     STATE.mode === 'flying' ? STATE.pos : null,
     STATE.mode === 'flying',
-    (hitPos) => onPlayerDamage(hitPos, 18, 'ANTILUFTSKYTS')
+    (hitPos) => onPlayerDamage(hitPos, DIFF.flakDmg, 'FLAK')
   );
   updateFX(dt, rawDt);
 

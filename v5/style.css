@@ -1303,6 +1303,79 @@ body.cinema-mode .back-pill,
 body.cinema-mode .hud-left,
 body.cinema-mode .boss-bar { opacity: 0.28; transition: opacity 0.2s; }
 
+/* Pre-Flight 3rd-Person Lidl Runway Overlay */
+.preflight-ui {
+  position: fixed; inset: 0; pointer-events: none; z-index: 26;
+}
+.pf-pill {
+  position: fixed;
+  top: calc(max(12px, env(safe-area-inset-top)) + 46px);
+  left: 50%; transform: translateX(-50%);
+  background: rgba(0, 80, 170, 0.88);
+  border: 2px solid #fff000;
+  color: #ffffff;
+  font-size: 12px; font-weight: 800; letter-spacing: 0.03em;
+  padding: 6px 14px; border-radius: 999px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  white-space: nowrap; max-width: 92vw; overflow: hidden; text-overflow: ellipsis;
+}
+.pf-pill b { color: #fff000; }
+.pf-skip {
+  pointer-events: auto;
+  position: fixed;
+  top: max(12px, env(safe-area-inset-top));
+  right: max(12px, env(safe-area-inset-right));
+  padding: 8px 13px; border-radius: 999px;
+  background: rgba(15, 23, 42, 0.84);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  color: #f8fafc; font-size: 12px; font-weight: 700; cursor: pointer;
+}
+.pf-skip:hover { background: rgba(255, 255, 255, 0.16); }
+.pf-board {
+  pointer-events: auto;
+  position: fixed;
+  bottom: max(28px, env(safe-area-inset-bottom));
+  left: 50%; transform: translateX(-50%);
+  padding: 13px 22px; border-radius: 999px;
+  background: linear-gradient(135deg, #fff000, #f59e0b);
+  border: 3px solid #0050aa;
+  color: #003575;
+  font-size: 14px; font-weight: 900; letter-spacing: 0.02em;
+  box-shadow: 0 10px 30px rgba(0, 80, 170, 0.65), 0 0 0 2px #e60a14;
+  cursor: pointer;
+  animation: pulseAdv 1.2s infinite;
+  white-space: nowrap;
+}
+.pf-board:hover { filter: brightness(1.06); }
+
+body.mode-preflight .touch-actions-grid { display: none !important; }
+
+/* Difficulty Level Picker */
+.diff-picker {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.diff-pill {
+  padding: 8px 6px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.04);
+  color: #cbd5e1;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+.diff-pill:hover { background: rgba(255, 255, 255, 0.1); color: #fff; }
+.diff-pill.active {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: #fbbf24;
+  color: #fff;
+  box-shadow: 0 0 0 1px rgba(251, 191, 36, 0.35);
+}
+
 @media (max-width: 760px) {
   .action-dock, .wolf-bar, .quake-bar, .cs16-bottom, .mc-hud, .ruin-bar {
     display: none !important;
