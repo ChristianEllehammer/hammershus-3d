@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./launcher.css?v=12" />
+  <link rel="stylesheet" href="./launcher.css?v=13" />
 </head>
 <body>
   <div class="ambient-bg" aria-hidden="true"></div>
@@ -22,7 +22,8 @@
 
       <nav class="header-nav" aria-label="Primary">
         <a class="nav-link" href="#editions">Game Editions</a>
-        <a class="nav-link" href="#evolution">Flight V1–V5</a>
+        <a class="nav-link" href="#evolution">Campaign &amp; V1–V5</a>
+        <a class="nav-link" href="#changelog">Changelog</a>
         <button id="btn-random" class="nav-pill" type="button" title="Launch a random edition">🎲 Random</button>
         <button id="global-invert-y" class="y-toggle" type="button" title="Toggle Y-axis inversion across all games (default: Inverted)">
           <span class="y-dot" aria-hidden="true"></span>
@@ -41,18 +42,19 @@
       <div class="hero-content">
         <div class="hero-eyebrow">
           <span class="live-dot" aria-hidden="true"></span>
-          2-LEVEL CAMPAIGN · LVL 1 HAMMERSHUS → LVL 2 FOLKEMØDET ALLINGE
+          3-LEVEL CAMPAIGN · HAMMERSHUS → FOLKEMØDET → 👑 SECRET BOSS: KRØLLEBØLLE
         </div>
         <h1 class="hero-title">Demolish Bornholm.<br /><span>No altitude floor.</span></h1>
         <p class="hero-desc">
-          Start at <strong>Level 1: Hammershus</strong> with homing missiles, 5× carpet bombs, and powder keg chains — score points to advance to <strong>Level 2: Folkemødet (Allinge Harbour)</strong> with Domen, Hovedscenen, docked ships, and sky balloons.
+          Start at <strong>Level 1: Hammershus</strong> with Pitch Ladder HUD, 6-missile salvo cooldown, <strong>Færgen</strong> &amp; <strong>Keramikerne</strong>, and active <strong>Antiluftskyts</strong> — advance to <strong>Level 2: Folkemødet</strong> and unlock the giant <strong>Secret Boss: Krøllebølle</strong>.
         </p>
         <div class="hero-actions">
           <a class="btn-primary" href="./v5/">
             <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M3.5 2.3a.8.8 0 0 1 1.2-.7l9 5.7a.8.8 0 0 1 0 1.4l-9 5.7a.8.8 0 0 1-1.2-.7V2.3Z"/></svg>
             Play Level 1: Hammershus
           </a>
-          <a class="btn-ghost" href="./v5/?map=folkemodet">⛵ Jump to Level 2: Folkemødet</a>
+          <a class="btn-ghost" href="./v5/?map=folkemodet">⛵ Level 2: Folkemødet</a>
+          <a class="btn-ghost btn-boss-ghost" href="./v5/?map=boss">👑 Secret Boss: Krøllebølle</a>
         </div>
       </div>
     </section>
@@ -77,9 +79,9 @@
       </div>
 
       <div class="filter-pills" role="tablist" aria-label="Filter editions">
-        <button class="f-pill active" data-filter="all" type="button">All (13)</button>
+        <button class="f-pill active" data-filter="all" type="button">All (14)</button>
         <button class="f-pill" data-filter="games" type="button">Game Engines (7)</button>
-        <button class="f-pill" data-filter="evo" type="button">Campaign &amp; V1–V5 (6)</button>
+        <button class="f-pill" data-filter="evo" type="button">Campaign &amp; V1–V5 (7)</button>
       </div>
     </section>
 
@@ -110,6 +112,20 @@
       </div>
       <div class="evo-grid" id="grid-evolution"></div>
     </section>
+
+    <!-- Section 3: Release Changelog -->
+    <section class="section changelog-sec" id="changelog" aria-labelledby="changelog-heading">
+      <div class="section-head">
+        <div>
+          <p class="section-kicker">VERSION HISTORY</p>
+          <h2 class="section-title" id="changelog-heading">Changelog</h2>
+        </div>
+        <p class="section-sub">
+          Every upgrade from the original zero-altitude Hammershus prototype to Bornholm's 3-level campaign, AA flak, and Secret Boss Krøllebølle.
+        </p>
+      </div>
+      <div class="changelog-list" id="changelog-list"></div>
+    </section>
   </main>
 
   <footer class="site-footer">
@@ -119,6 +135,6 @@
     </div>
   </footer>
 
-  <script src="./launcher.js?v=12"></script>
+  <script src="./launcher.js?v=13"></script>
 </body>
 </html>

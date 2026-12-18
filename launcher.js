@@ -1,5 +1,5 @@
 (() => {
-  const ASSET_VER = '12';
+  const ASSET_VER = '13';
 
   const STANDALONE_GAMES = [
     {
@@ -75,6 +75,18 @@
   ];
 
   const EVOLUTION = [
+    {
+      id: 'boss',
+      era: '👑 SECRET BOSS',
+      isNew: true,
+      featured: true,
+      title: 'Krøllebølle (Boss Level)',
+      desc: 'Colossal 65m Bornholm troll with curly tail & red hat hurling granite boulders. Hit his glowing belly & curly tail for 2× crit damage!',
+      mechanic: 'Boss HP · 2× Crit · Boulders',
+      href: './v5/?map=boss',
+      clip: './clips/boss.mp4',
+      thumb: './thumbs/boss.jpg',
+    },
     {
       id: 'folkemodet',
       era: 'LVL 2 · ALLINGE HARBOUR',
@@ -241,6 +253,78 @@
 
   const evoGrid = document.getElementById('grid-evolution');
   if (evoGrid) EVOLUTION.forEach((item) => evoGrid.appendChild(buildCard(item)));
+
+  // Render Release Changelog
+  const CHANGELOG = [
+    {
+      ver: 'v5.2',
+      tag: 'LATEST · PLAYTEST UPDATE',
+      latest: true,
+      title: 'Krøllebølle Boss, Antiluftskyts, Pitch Ladder & Touch Overhaul',
+      items: [
+        'Secret Boss Level 3: Gigantisk 65m Krøllebølle med krøllet hale (2× crit), nissehue og flyvende klippeblokke.',
+        'Flere Bornholm-fjender: Bornholmslinjen-færgen på Østersøen og Keramikværksted med eksploderende vaser.',
+        'Antiluftskyts (AA Flak): Aktiveres automatisk når første mål er ramt — undvig flak-skyer eller ødelæg kanonerne.',
+        '6-missil magasin med 3,2s genladnings-cooldown vist direkte på affyringsknappen.',
+        'UX/UI: Lavere og mere præcis joystick-følsomhed, Missil som stor primær knap med små runde Mach & Slow-Mo knapper lige over, ægte Pitch Ladder horisont-sigtekorn, og ren cockpit uden top-venstre stats under flyvning (vises efter mission).',
+      ],
+    },
+    {
+      ver: 'v5.1',
+      tag: 'LEVEL 2 & FULLSCREEN',
+      title: 'Folkemødet (Allinge Havn), 1-Tap Slow-Mo & Fullscreen',
+      items: [
+        'Ny Bane 2 — Folkemødet i Allinge: Domen, Hovedscenen på Kæmpestranden, 20 debattelte, 14 havneskibe, Allinge Røgeri, Allinge Kirke, pyro-kasser og flyvende balloner.',
+        '2-level progression med arkade-point & ×1–×5 combo multiplier.',
+        'Hurtig 1-tryks Slow-Mo knap og ægte fuldskærm både vertikalt og horisontalt.',
+      ],
+    },
+    {
+      ver: 'v5.0',
+      tag: 'NEXT-GEN ENGINE',
+      title: 'V5 Sunset Flagship & Configurable Y-Axis',
+      items: [
+        'Homing wing-missiler med 3D target-lock diamant, 5× tæppebombning og 8 kæde-eksploderende krudttønder.',
+        'Konfigurerbar Y-akse (inverteret som standard, synkroniseret på tværs af alle spil med [I]).',
+        'Opgraderet CoD AC-130 (optisk zoom + Tactical Nuke), CS (HE-granater + killfeed), Wolf3D (Chaingun + TNT-tønder) og Minecraft (Nuclear TNT).',
+      ],
+    },
+    {
+      ver: 'v4.0 → v4.5',
+      tag: '7 STANDALONE ENGINES',
+      title: 'Ægte klassiske spil-engines & mørk game-portal',
+      items: [
+        '7 rigtige selvstændige spil-engines (ikke filtre): Game Boy (1989), Wolfenstein 3D (1992), Quake (1996), Counter-Strike 1.6 & CS2, Call of Duty AC-130 og Minecraft Voxel TNT.',
+        'Redesignet forside med 100% auto-afspillende gameplay-videoer og live destruktionstracker.',
+      ],
+    },
+    {
+      ver: 'v1.0 → v3.0',
+      tag: 'ORIGIN STORY',
+      title: 'Fra første nul-højde prototype til PBR & HDR',
+      items: [
+        'V1: Første Hammershus-prototype uden minimumshøjde.',
+        'V2: GLSL Østersø, 3 flytyper, cockpit-kamera, vejr, Dannebrog og Hammerodde Fyr.',
+        'V3–V4: Sobel PBR-normalmaps, ACES HDR bloom, Slotsbroen-viadukt, Hammerhavn, Mach 1 og GTA Eject.',
+      ],
+    },
+  ];
+  const clList = document.getElementById('changelog-list');
+  if (clList) {
+    CHANGELOG.forEach((c) => {
+      const card = document.createElement('article');
+      card.className = 'cl-entry' + (c.latest ? ' is-latest' : '');
+      card.innerHTML = `
+        <div class="cl-head">
+          <span class="cl-ver">${c.ver}</span>
+          <span class="cl-tag">${c.tag}</span>
+        </div>
+        <h3 class="cl-title">${c.title}</h3>
+        <ul class="cl-ul">${c.items.map((it) => `<li>${it}</li>`).join('')}</ul>
+      `;
+      clList.appendChild(card);
+    });
+  }
 
   // Populate Live Arcade Tracker Bar
   const allIds = [...STANDALONE_GAMES, ...EVOLUTION].map((x) => x.id);

@@ -8,6 +8,8 @@ import { SoundEngine } from './audio.js?v=6';
 import { createWorld, getTerrainHeight } from './world.js';
 import { createHammershus } from './castle.js';
 import { createFolkemodet, getFolkemodetTerrainHeight } from './folkemodet.js';
+import { createKrollebolleBoss, getBossTerrainHeight } from './krollebolle.js';
+import { createBornholmExtras } from './extras.js';
 import { createAircraftManager } from './aircraft.js';
 import { createSmokeFireTexture } from './pbr.js';
 import { getActiveStyleId, applyStyleToWorld, initStyleHUD, GAME_STYLES } from './styles.js?v=7';
@@ -333,32 +335,85 @@ composer.addPass(new OutputPass());
 const world = createWorld(scene, renderer);
 const hammershusMap = createHammershus(scene);
 const folkemodetMap = createFolkemodet(scene);
-let currentLevel = new URLSearchParams(window.location.search).get('map') === 'folkemodet' ? 2 : 1;
-let castle = currentLevel === 2 ? folkemodetMap : hammershusMap;
+const krollebolleMap = createKrollebolleBoss(scene);
+const extras = createBornholmExtras(scene);
+
+const urlMap = new URLSearchParams(window.location.search).get('map');
+let currentLevel = urlMap === 'boss' || urlMap === 'krollebolle' ? 3 : urlMap === 'folkemodet' ? 2 : 1;
+let castle = currentLevel === 3 ? krollebolleMap : currentLevel === 2 ? folkemodetMap : hammershusMap;
 let START_POS = castle.startPos.clone();
 let TARGET_KEEP = castle.defaultTarget.clone();
 let arcadeScore = 0;
 let comboCount = 0;
+let maxCombo = 1;
 let comboTimer = 0;
-let level2UnlockedToast = false;
+let nextLevelUnlockedToast = false;
+let jetArmor = 100;
+let damageFlashAlpha = 0;
+const bonusKills = new Set();
+
+const MAX_MISSILES = 6;
+const MISSILE_RELOAD_TIME = 3.2;
+let missileAmmo = MAX_MISSILES;
+let missileReloadTimer = 0;
 
 function activeTerrainHeight(x, z) {
-  return currentLevel === 2 ? getFolkemodetTerrainHeight(x, z) : getTerrainHeight(x, z);
+  if (currentLevel === 3) return getBossTerrainHeight(x, z);
+  if (currentLevel === 2) return getFolkemodetTerrainHeight(x, z);
+  return getTerrainHeight(x, z);
+}
+
+function syncAmmoUI() {
+  const tLbl = document.getElementById('touch-ammo-lbl');
+  const dLbl = document.getElementById('desk-ammo-lbl');
+  const tBtn = document.getElementById('btn-fire-touch');
+  const dBtn = document.getElementById('btn-fire-desk');
+  const reloading = missileReloadTimer > 0;
+  if (tLbl) tLbl.textContent = reloading ? `${missileReloadTimer.toFixed(1)}s` : `${missileAmmo}/${MAX_MISSILES}`;
+  if (dLbl) dLbl.textContent = reloading ? `Genlader ${missileReloadTimer.toFixed(1)}s` : `Missil (${missileAmmo}/${MAX_MISSILES})`;
+  tBtn?.classList.toggle('reloading', reloading);
+  dBtn?.classList.toggle('reloading', reloading);
+}
+
+function onPlayerDamage(hitPos, amount = 22, sourceLabel = 'ANTILUFTSKYTS') {
+  if (STATE.mode !== 'flying') return;
+  jetArmor = Math.max(0, jetArmor - amount);
+  damageFlashAlpha = 0.95;
+  STATE.shake = Math.max(STATE.shake, 2.8);
+  sound.playExplosion(0.6, true);
+  const aEl = document.getElementById('val-armor');
+  if (aEl) aEl.textContent = `${jetArmor}%`;
+  showStuntToast(`⚠️ RAMT AF ${sourceLabel}! SKJOLD ${jetArmor}%`);
+  if (jetArmor <= 0) {
+    triggerCrash(STATE.pos.clone(), 'cliff', 'flak');
+  }
+}
+
+function handleExtraEvent(ev) {
+  bonusKills.add(ev.label);
+  addArcadePoints(ev.pts, ev.label);
+  spawnExplosion(ev.pos, 110, 1.15, ev.kind === 'ferry', false, false);
+  sound.playExplosion(1.0, true);
+  STATE.shake = Math.max(STATE.shake, 2.4);
+  showStuntToast(`${ev.label} +${ev.pts.toLocaleString()}`);
+  triggerFlakIfReady();
+}
+
+function triggerFlakIfReady() {
+  if (extras.activateFlak()) {
+    document.getElementById('badge-flak')?.classList.remove('hidden');
+    showStuntToast('⚠️ ADVARSEL: ANTILUFTSKYTS AKTIVERET!');
+  }
 }
 
 function addArcadePoints(basePts, label) {
   comboCount = Math.min(5, comboCount + 1);
+  maxCombo = Math.max(maxCombo, comboCount);
   comboTimer = 4.2;
   const pts = Math.round(basePts * comboCount);
   arcadeScore += pts;
   const elS = document.getElementById('val-score');
   if (elS) elS.textContent = arcadeScore.toLocaleString();
-  const cBadge = document.getElementById('badge-combo');
-  const cVal = document.getElementById('val-combo');
-  if (cBadge && cVal && comboCount >= 2) {
-    cBadge.classList.remove('hidden');
-    cVal.textContent = `×${comboCount}`;
-  }
   if (label && comboCount >= 2) {
     showStuntToast(`+${pts.toLocaleString()} PTS (×${comboCount}) · ${label}`);
   }
@@ -366,40 +421,53 @@ function addArcadePoints(basePts, label) {
 }
 
 function checkLevelAdvanceUnlock() {
-  if (currentLevel !== 1) return;
   const destroyed = 100 - castle.getIntegrity();
+  if (destroyed >= 15 || bonusKills.size >= 1) triggerFlakIfReady();
+  if (currentLevel >= 3) return;
   if (destroyed >= 35 || arcadeScore >= 15000) {
     const hudAdv = document.getElementById('btn-next-level-hud');
-    if (hudAdv && hudAdv.classList.contains('hidden')) {
-      hudAdv.classList.remove('hidden');
-      if (!level2UnlockedToast) {
-        level2UnlockedToast = true;
-        showStuntToast('🎉 LEVEL 2 UNLOCKED: FOLKEMØDET ALLINGE!');
+    if (hudAdv) {
+      hudAdv.textContent = currentLevel === 1 ? '▶ LEVEL 2: FOLKEMØDET' : '👑 SECRET BOSS: KRØLLEBØLLE';
+      if (hudAdv.classList.contains('hidden')) {
+        hudAdv.classList.remove('hidden');
+        if (!nextLevelUnlockedToast) {
+          nextLevelUnlockedToast = true;
+          showStuntToast(currentLevel === 1 ? '🎉 LEVEL 2 LÅST OP: FOLKEMØDET!' : '👑 SECRET BOSS LÅST OP: KRØLLEBØLLE!');
+        }
       }
     }
   }
 }
 
 function selectLevel(lvl, restartIfFlying = false) {
-  currentLevel = lvl === 2 ? 2 : 1;
+  currentLevel = lvl === 3 ? 3 : lvl === 2 ? 2 : 1;
   world.landGroup.visible = (currentLevel === 1);
   hammershusMap.root.visible = (currentLevel === 1);
   folkemodetMap.root.visible = (currentLevel === 2);
-  castle = currentLevel === 2 ? folkemodetMap : hammershusMap;
+  krollebolleMap.root.visible = (currentLevel === 3);
+  castle = currentLevel === 3 ? krollebolleMap : currentLevel === 2 ? folkemodetMap : hammershusMap;
   START_POS = castle.startPos.clone();
   TARGET_KEEP = castle.defaultTarget.clone();
+  nextLevelUnlockedToast = false;
+  extras.resetAll(currentLevel, activeTerrainHeight);
+
+  if (currentLevel === 3) {
+    world.applyWeather('storm');
+  } else if (world.weather === 'storm' && STATE.mode === 'menu') {
+    world.applyWeather('sunset');
+  }
 
   document.querySelectorAll('.map-card').forEach((b) => b.classList.toggle('active', Number(b.dataset.level) === currentLevel));
-  const lblMap = document.getElementById('lbl-map-name');
-  if (lblMap) lblMap.textContent = currentLevel === 2 ? 'FOLKEMØDET' : 'HAMMERSHUS';
   const valLvl = document.getElementById('val-level');
-  if (valLvl) valLvl.textContent = currentLevel === 2 ? 'LVL 2 · FOLKEMØDET' : 'LVL 1 · HAMMERSHUS';
+  if (valLvl) valLvl.textContent = currentLevel === 3 ? '👑 BOSS · KRØLLEBØLLE' : currentLevel === 2 ? 'LVL 2 · FOLKEMØDET' : 'LVL 1 · HAMMERSHUS';
   const retName = document.querySelector('.reticle-name');
-  if (retName) retName.textContent = currentLevel === 2 ? 'ALLINGE · DOMEN' : 'HAMMERSHUS';
+  if (retName) retName.textContent = currentLevel === 3 ? 'KRØLLEBØLLE' : currentLevel === 2 ? 'ALLINGE · DOMEN' : 'HAMMERSHUS';
   const stTitle = document.getElementById('start-title');
-  if (stTitle) stTitle.innerHTML = currentLevel === 2 ? 'Folkemødet <span>Allinge</span>' : 'Hammershus <span>3D</span>';
-  const advHud = document.getElementById('btn-next-level-hud');
-  if (advHud && currentLevel === 2) advHud.classList.add('hidden');
+  if (stTitle) {
+    stTitle.innerHTML = currentLevel === 3 ? 'Krøllebølle <span>BOSS</span>' : currentLevel === 2 ? 'Folkemødet <span>Allinge</span>' : 'Hammershus <span>3D</span>';
+  }
+  document.getElementById('btn-next-level-hud')?.classList.add('hidden');
+  document.getElementById('boss-bar')?.classList.toggle('hidden', currentLevel !== 3 || STATE.mode === 'menu');
 
   if (restartIfFlying && STATE.mode !== 'menu') {
     resetFlight(true);
@@ -545,12 +613,14 @@ function updateBombs(dt) {
     if (hitB || hitSea || hitG || b.age > 6.5) {
       if (hitB || hitG) {
         const res = castle.blast(b.pos, 125, 1.35 * activeStyle.blastMult, 32);
+        extras.checkBlastOnExtras(b.pos, 34, handleExtraEvent);
         queueTriggeredKegs(res);
         spawnExplosion(b.pos, 118, 1.15, false, false, false);
         sound.playExplosion(0.95, true);
         STATE.shake = Math.max(STATE.shake, 2.2);
         if (res.blocksBlasted > 0) addArcadePoints(res.blocksBlasted * 350, hitB?.zone?.toUpperCase() || 'CARPET HIT');
-        recordArcadeProgress(currentLevel === 2 ? 'folkemodet' : 'v5', 100 - castle.getIntegrity(), castle.getTotalDamageDKK());
+        if (res.bossDefeated) setTimeout(() => triggerCrash(b.pos.clone(), 'castle', 'krollebolle'), 800);
+        recordArcadeProgress(currentLevel === 3 ? 'boss' : currentLevel === 2 ? 'folkemodet' : 'v5', 100 - castle.getIntegrity(), castle.getTotalDamageDKK());
       } else if (hitSea) {
         spawnExplosion(new THREE.Vector3(b.pos.x, 0.5, b.pos.z), 90, 0.9, true, false, true);
         sound.playSplash();
@@ -563,9 +633,19 @@ function updateBombs(dt) {
 
 function fireMissile() {
   if (STATE.mode !== 'flying' || STATE.ejected || missileCooldown > 0) return;
+  if (missileReloadTimer > 0) {
+    showStuntToast(`⏳ GENLADER MISSILER (${missileReloadTimer.toFixed(1)}s)...`);
+    return;
+  }
   sound.init();
-  missileCooldown = 0.25;
+  missileCooldown = 0.24;
   missileSide = 1 - missileSide;
+  missileAmmo = Math.max(0, missileAmmo - 1);
+  if (missileAmmo === 0) {
+    missileReloadTimer = MISSILE_RELOAD_TIME;
+    showStuntToast('🔄 6 MISSILER AFFYRET · GENLADER (3.2s)');
+  }
+  syncAmmoUI();
 
   const spec = aircraft.getSpec();
   aircraft.root.updateMatrixWorld(true);
@@ -898,8 +978,21 @@ function triggerEject() {
 }
 
 function resetFlight(rebuild = true) {
-  if (rebuild) castle.rebuild();
+  if (rebuild) {
+    castle.rebuild();
+    extras.resetAll(currentLevel, activeTerrainHeight);
+    arcadeScore = 0; maxCombo = 1; bonusKills.clear();
+  }
   clearFX(rebuild);
+  jetArmor = 100;
+  damageFlashAlpha = 0;
+  missileAmmo = MAX_MISSILES;
+  missileReloadTimer = 0;
+  syncAmmoUI();
+  document.getElementById('badge-flak')?.classList.add('hidden');
+  document.getElementById('boss-bar')?.classList.toggle('hidden', currentLevel !== 3);
+  const aEl = document.getElementById('val-armor');
+  if (aEl) aEl.textContent = '100%';
 
   const spec = aircraft.getSpec();
   STATE.mode = 'flying';
@@ -1081,8 +1174,15 @@ function updateStick(cx, cy) {
     dx = (dx / dist) * maxRadius;
     dy = (dy / dist) * maxRadius;
   }
-  touchInput.x = dx / maxRadius;
-  touchInput.y = dy / maxRadius;
+  // Smooth low-sensitivity exponential curve + 8% deadzone for precision aiming!
+  const shapeAxis = (raw) => {
+    const abs = Math.abs(raw);
+    if (abs < 0.08) return 0;
+    const norm = (abs - 0.08) / 0.92;
+    return Math.sign(raw) * Math.pow(norm, 1.65) * 0.56;
+  };
+  touchInput.x = shapeAxis(dx / maxRadius);
+  touchInput.y = shapeAxis(dy / maxRadius);
   stickKnob.style.transform = `translate(${dx}px, ${dy}px)`;
 }
 
@@ -1194,9 +1294,9 @@ document.getElementById('btn-slomo-top')?.addEventListener('click', toggleSlomo)
 document.getElementById('btn-slomo-dock')?.addEventListener('click', toggleSlomo);
 document.getElementById('btn-slomo-touch')?.addEventListener('pointerdown', (e) => { e.preventDefault(); toggleSlomo(); });
 document.getElementById('btn-fullscreen')?.addEventListener('click', toggleFullscreen);
-document.getElementById('btn-level-pill')?.addEventListener('click', () => selectLevel(currentLevel === 1 ? 2 : 1, true));
-document.getElementById('btn-next-level-hud')?.addEventListener('click', () => selectLevel(2, true));
-document.getElementById('btn-advance-result')?.addEventListener('click', () => selectLevel(2, true));
+document.getElementById('btn-level-pill')?.addEventListener('click', () => selectLevel((currentLevel % 3) + 1, true));
+document.getElementById('btn-next-level-hud')?.addEventListener('click', () => selectLevel(Math.min(3, currentLevel + 1), true));
+document.getElementById('btn-advance-result')?.addEventListener('click', () => selectLevel(Math.min(3, currentLevel + 1), true));
 document.querySelectorAll('.map-card').forEach((btn) => {
   btn.addEventListener('click', () => selectLevel(Number(btn.dataset.level), false));
 });
@@ -1307,6 +1407,7 @@ function triggerCrash(point, kind, zone) {
     STATE.timeScale = 0.14;
     if (kind === 'castle') {
       const crashRes = castle.blast(point, STATE.speed, spec.blastMult * activeStyle.blastMult);
+      extras.checkBlastOnExtras(point, 44, handleExtraEvent);
       queueTriggeredKegs(crashRes);
       addArcadePoints(2500 + (crashRes.blocksBlasted || 0) * 400, zone.toUpperCase());
       styleHUD.onHit(1000, zone.toUpperCase());
@@ -1325,9 +1426,12 @@ function triggerCrash(point, kind, zone) {
 function showResultOverlay() {
   const intact = castle.getIntegrity();
   const destroyed = 100 - intact;
-  recordArcadeProgress(currentLevel === 2 ? 'folkemodet' : 'v5', destroyed, castle.getTotalDamageDKK());
+  recordArcadeProgress(currentLevel === 3 ? 'boss' : currentLevel === 2 ? 'folkemodet' : 'v5', destroyed, castle.getTotalDamageDKK());
   const advRes = document.getElementById('btn-advance-result');
-  if (advRes) advRes.classList.toggle('hidden', currentLevel !== 1);
+  if (advRes) {
+    advRes.classList.toggle('hidden', currentLevel >= 3);
+    advRes.textContent = currentLevel === 1 ? '⛵ Næste Level: Folkemødet (Allinge) →' : '👑 Secret Boss: Krøllebølle →';
+  }
   let isNewRecord = false;
 
   if (destroyed > bestDestruction) {
@@ -1347,8 +1451,14 @@ function showResultOverlay() {
   ach.classList.add('hidden');
 
   if (STATE.crashKind === 'castle') {
-    badge.textContent = t(`zone_${STATE.hitZone}`) || t('zone_keep');
-    if (currentLevel === 2) {
+    badge.textContent = currentLevel === 3 ? '👑 KRØLLEBØLLE BOSS' : (t(`zone_${STATE.hitZone}`) || t('zone_keep'));
+    if (currentLevel === 3) {
+      const won = krollebolleMap.isDefeated();
+      title.textContent = won ? '👑 Krøllebølle er besejret!' : `Krøllebølle tog ${destroyed}% skade!`;
+      desc.textContent = won
+        ? 'Bornholms gigantiske kongetrold væltede omkuld med krøllede hale og nissehue. Øen er din!'
+        : 'Sigt efter den glødende mave og den krøllede hale for 2× kritisk skade — og undvig klippeblokkene med Slow-Mo!';
+    } else if (currentLevel === 2) {
       title.textContent = lang === 'da'
         ? (destroyed >= 50 ? 'Folkemødet i Allinge er jævnet med jorden!' : 'Fuldtræffer på Allinge Havn!')
         : (destroyed >= 50 ? 'Folkemødet Allinge obliterated!' : 'Direct hit on Allinge Harbour!');
@@ -1383,18 +1493,19 @@ function showResultOverlay() {
     desc.textContent = t('seaDesc');
   }
 
-  document.getElementById('res-speed').textContent = `${STATE.lastImpactSpeed} ${t('speedUnit')}`;
-  document.getElementById('res-dmg').textContent = `${destroyed}%`;
-  document.getElementById('res-dkk').textContent = formatDKK(castle.getTotalDamageDKK());
-  document.getElementById('val-ruin').textContent = `${intact}%`;
-  document.getElementById('ruin-bar-fill').style.width = `${intact}%`;
-  const dkk = castle.getTotalDamageDKK();
-  const dkkBadge = document.getElementById('badge-dkk');
-  if (dkk > 0) {
-    dkkBadge.classList.remove('hidden');
-    document.getElementById('val-dkk').textContent = formatDKK(dkk);
+  const elSpd = document.getElementById('res-speed'); if (elSpd) elSpd.textContent = `${STATE.lastImpactSpeed} ${t('speedUnit')}`;
+  const elDmg = document.getElementById('res-dmg'); if (elDmg) elDmg.textContent = `${destroyed}%`;
+  const elScr = document.getElementById('res-score'); if (elScr) elScr.textContent = `${arcadeScore.toLocaleString()} (×${maxCombo})`;
+  const elDkk = document.getElementById('res-dkk'); if (elDkk) elDkk.textContent = formatDKK(castle.getTotalDamageDKK());
+  const elBon = document.getElementById('res-bonuses');
+  if (elBon) {
+    if (bonusKills.size > 0) {
+      elBon.classList.remove('hidden');
+      elBon.textContent = `Bonusmål ramt: ${Array.from(bonusKills).join(' · ')}`;
+    } else {
+      elBon.classList.add('hidden');
+    }
   }
-
   document.getElementById('result-overlay').classList.remove('hidden');
 }
 
@@ -1411,6 +1522,14 @@ const vignetteEl = document.getElementById('speed-vignette');
 
 function updateMissiles(dt) {
   if (missileCooldown > 0) missileCooldown -= dt;
+  if (missileReloadTimer > 0) {
+    missileReloadTimer = Math.max(0, missileReloadTimer - dt);
+    if (missileReloadTimer === 0) {
+      missileAmmo = MAX_MISSILES;
+      showStuntToast('🚀 MISSILER KLAR (6/6)!');
+    }
+    syncAmmoUI();
+  }
 
   for (let i = missiles.length - 1; i >= 0; i--) {
     const m = missiles[i];
@@ -1469,24 +1588,31 @@ function updateMissiles(dt) {
       if (block) {
         const pt = new THREE.Vector3(hx, hy, hz);
         const res = castle.blast(pt, 108, 1.0 * activeStyle.blastMult, 25);
+        extras.checkBlastOnExtras(pt, 26, handleExtraEvent);
         queueTriggeredKegs(res);
         spawnExplosion(pt, 105, 1.0, false, false, true);
         sound.playExplosion(0.7, true);
         if (activeStyleId === 'cod' && sound.playHitmarker) sound.playHitmarker();
         styleHUD.onHit(250, block.zone.toUpperCase());
         STATE.shake = Math.max(STATE.shake, 1.5);
+        if (res.isCrit) showStuntToast(`💥 KRITISK TRÆFFER 2×! -${res.bossDmg} HP`);
         if (res.blocksBlasted > 0) addArcadePoints(res.blocksBlasted * 350, block.zone.toUpperCase());
-        recordArcadeProgress(currentLevel === 2 ? 'folkemodet' : 'v5', 100 - castle.getIntegrity(), castle.getTotalDamageDKK());
+        if (res.bossDefeated) setTimeout(() => triggerCrash(pt, 'castle', 'krollebolle'), 800);
+        recordArcadeProgress(currentLevel === 3 ? 'boss' : currentLevel === 2 ? 'folkemodet' : 'v5', 100 - castle.getIntegrity(), castle.getTotalDamageDKK());
         hit = true;
         break;
       }
       if (hy <= 0.8) {
-        spawnExplosion(new THREE.Vector3(hx, 0.5, hz), 80, 0.8, true, false, true);
+        const pt = new THREE.Vector3(hx, 0.5, hz);
+        extras.checkBlastOnExtras(pt, 28, handleExtraEvent);
+        spawnExplosion(pt, 80, 0.8, true, false, true);
         sound.playSplash();
         hit = true;
         break;
       }
       if (hy <= activeTerrainHeight(hx, hz) + 0.8) {
+        const pt = new THREE.Vector3(hx, hy, hz);
+        extras.checkBlastOnExtras(pt, 26, handleExtraEvent);
         spawnExplosion(new THREE.Vector3(hx, hy, hz), 80, 0.7, false, false, true);
         sound.playExplosion(0.45, true);
         hit = true;
@@ -1664,22 +1790,27 @@ function updateFlying(dt, rawDt) {
 
   vignetteEl.style.opacity = STATE.boosting ? '0.88' : '0';
   const rollDeg = THREE.MathUtils.radToDeg(STATE.roll);
-  const pitchPx = THREE.MathUtils.clamp(STATE.pitch * 36, -34, 34);
-  horizonEl.style.transform = `translateY(${pitchPx}px) rotate(${rollDeg}deg)`;
+  const pitchDeg = THREE.MathUtils.radToDeg(STATE.pitch);
+  const pitchPx = THREE.MathUtils.clamp(pitchDeg * 3.4, -108, 108);
+  horizonEl.style.transform = `rotate(${rollDeg}deg) translateY(${pitchPx}px)`;
+  const pRead = document.getElementById('pitch-readout');
+  if (pRead) pRead.textContent = `${pitchDeg >= 0 ? '+' : ''}${Math.round(pitchDeg)}°`;
+
+  const dmgVig = document.getElementById('damage-vignette');
+  if (dmgVig && damageFlashAlpha > 0.01) {
+    damageFlashAlpha = Math.max(0, damageFlashAlpha - rawDt * 2.4);
+    dmgVig.style.opacity = damageFlashAlpha.toFixed(2);
+  }
 
   const speedNorm = THREE.MathUtils.clamp((STATE.speed - 48) / 150, 0, 1);
   sound.updateFlight(speedNorm, STATE.boosting, true, aircraft.getType(), STATE.pos.y);
 
   const intact = castle.getIntegrity();
-  document.getElementById('val-alt').textContent = `${Math.max(0, Math.round(STATE.pos.y))} m`;
-  document.getElementById('val-spd').textContent = `${Math.round(STATE.speed * 3.6)} ${t('speedUnit')}`;
-  document.getElementById('val-ruin').textContent = `${intact}%`;
-  document.getElementById('ruin-bar-fill').style.width = `${intact}%`;
-  const dkk = castle.getTotalDamageDKK();
-  const dkkBadge = document.getElementById('badge-dkk');
-  if (dkk > 0) {
-    dkkBadge.classList.remove('hidden');
-    document.getElementById('val-dkk').textContent = formatDKK(dkk);
+  if (currentLevel === 3) {
+    const bFill = document.getElementById('boss-hp-fill');
+    const bTxt = document.getElementById('boss-hp-txt');
+    if (bFill) bFill.style.width = `${intact}%`;
+    if (bTxt) bTxt.textContent = `${intact}%`;
   }
 
   updateReticle();
@@ -1704,9 +1835,8 @@ function updateFlying(dt, rawDt) {
 
 function updateReticle() {
   const ret = document.getElementById('reticle');
-  // Auto-lock nearest armed powder keg or Manteltårnet!
-  const kegs = castle.getStrategicTargets ? castle.getStrategicTargets() : [];
-  let best = { pos: TARGET_KEEP, label: 'MANTELTÅRNET', isKeg: false };
+  const kegs = [...(castle.getStrategicTargets ? castle.getStrategicTargets() : []), ...extras.getExtraTargets()];
+  let best = { pos: TARGET_KEEP, label: currentLevel === 3 ? 'KRØLLEBØLLE' : currentLevel === 2 ? 'DOMEN' : 'MANTELTÅRNET', isKeg: false };
   let bestDist = STATE.pos.distanceTo(TARGET_KEEP);
   for (const k of kegs) {
     const d = STATE.pos.distanceTo(k.pos);
@@ -1845,7 +1975,18 @@ function animate() {
   if (STATE.mode === 'menu') {
     // CINEMATIC LIVE-ACTION HERO SHOT: Your chosen aircraft banks smoothly toward active map!
     const swoop = Math.sin(elapsed * 0.55);
-    if (currentLevel === 2) {
+    if (currentLevel === 3) {
+      const px = -78 + swoop * 8;
+      const py = 64 + Math.sin(elapsed * 0.9) * 2.2;
+      const pz = 84 - Math.cos(elapsed * 0.55) * 6;
+      aircraft.root.position.set(px, py, pz);
+      aircraft.root.rotation.order = 'YXZ';
+      aircraft.root.rotation.set(-0.06, -0.78 + swoop * 0.08, -0.25 + swoop * 0.12);
+      aircraft.updateVisuals(rawDt, true, 120, true, false);
+      aircraft.resetTrails();
+      camera.position.set(px - 18, py + 5, pz + 20);
+      camera.lookAt(0, 48, 0);
+    } else if (currentLevel === 2) {
       const px = 42 + swoop * 6;
       const py = 42 + Math.sin(elapsed * 0.9) * 1.8;
       const pz = -56 - Math.cos(elapsed * 0.55) * 4;
@@ -1915,7 +2056,20 @@ function animate() {
     }
   }
 
-  castle.updatePhysics(dt, elapsed, (pos) => spawnWaterSplash(pos, 5, 0.75));
+  castle.updatePhysics(
+    dt,
+    elapsed,
+    (pos) => spawnWaterSplash(pos, 5, 0.75),
+    STATE.mode === 'flying' ? STATE.pos : null,
+    (hitPos) => onPlayerDamage(hitPos, 24, 'KRØLLEBØLLES KLIPPEBLOK')
+  );
+  extras.update(
+    dt,
+    elapsed,
+    STATE.mode === 'flying' ? STATE.pos : null,
+    STATE.mode === 'flying',
+    (hitPos) => onPlayerDamage(hitPos, 18, 'ANTILUFTSKYTS')
+  );
   updateFX(dt, rawDt);
 
   cinematicPass.uniforms.uTime.value = elapsed;

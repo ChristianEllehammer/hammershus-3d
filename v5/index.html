@@ -7,7 +7,7 @@
   <meta name="description" content="Flyv F-22 jagerfly, sportsfly eller tungt fragtfly over Østersøen mod Hammershus — uden minimumshøjde." />
   <meta name="theme-color" content="#091522" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230d2330'/%3E%3Cpath d='M16 44V26h6v5h5v-9h10v9h5v-5h6v18z' fill='%23d8c4a0'/%3E%3Cpath d='M10 19l44 10-16 6-4 10-6-9-18-17z' fill='%23ef4444'/%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="style.css?v=12" />
+  <link rel="stylesheet" href="style.css?v=13" />
   <script type="importmap">
     {
       "imports": {
@@ -23,9 +23,19 @@
   <!-- Style-Specific Game HUD Mount (CoD / CS 1.6 / CS2 / Wolf3D / Quake / Minecraft / Game Boy) -->
   <div id="style-hud" class="style-hud" aria-hidden="true"></div>
 
-  <!-- Impact Flash & Speed Vignette -->
+  <!-- Impact Flash, Damage Flash & Speed Vignette -->
   <div id="impact-flash" class="impact-flash" aria-hidden="true"></div>
+  <div id="damage-vignette" class="damage-vignette" aria-hidden="true"></div>
   <div id="speed-vignette" class="speed-vignette" aria-hidden="true"></div>
+
+  <!-- Secret Boss Health Bar (visible ONLY on Level 3 Krøllebølle) -->
+  <div id="boss-bar" class="boss-bar hidden" aria-live="polite">
+    <div class="boss-bar-head">
+      <span>👑 KRØLLEBØLLE · BORNHOLMS TROLD</span>
+      <strong id="boss-hp-txt">100%</strong>
+    </div>
+    <div class="boss-bar-track"><div id="boss-hp-fill" class="boss-bar-fill"></div></div>
+  </div>
 
   <!-- Live Stunt Feed -->
   <div id="stunt-feed" class="stunt-feed" aria-live="polite"></div>
@@ -36,13 +46,21 @@
     <span id="ver-active-pill">All Editions</span>
   </a>
 
-  <!-- Aviation Horizon Crosshair -->
+  <!-- Aviation Pitch Ladder & Horizon Crosshair -->
   <div id="flight-hud-center" class="flight-hud-center hidden" aria-hidden="true">
-    <div id="horizon-bars" class="horizon-bars">
-      <span class="hbar hbar-l"></span>
-      <span class="hbar hbar-r"></span>
+    <div class="pitch-mask">
+      <div id="horizon-bars" class="pitch-ladder">
+        <div class="pl-rung pl-climb" style="top:calc(50% - 102px)"><span>+30</span><i></i><i></i><span>+30</span></div>
+        <div class="pl-rung pl-climb" style="top:calc(50% - 68px)"><span>+20</span><i></i><i></i><span>+20</span></div>
+        <div class="pl-rung pl-climb" style="top:calc(50% - 34px)"><span>+10</span><i></i><i></i><span>+10</span></div>
+        <div class="pl-horizon" style="top:50%"><span>0°</span><b></b><b></b><span>0°</span></div>
+        <div class="pl-rung pl-dive" style="top:calc(50% + 34px)"><span>-10</span><i></i><i></i><span>-10</span></div>
+        <div class="pl-rung pl-dive" style="top:calc(50% + 68px)"><span>-20</span><i></i><i></i><span>-20</span></div>
+        <div class="pl-rung pl-dive" style="top:calc(50% + 102px)"><span>-30</span><i></i><i></i><span>-30</span></div>
+      </div>
     </div>
     <div class="boresight"></div>
+    <div id="pitch-readout" class="pitch-readout">0°</div>
   </div>
 
   <!-- Target Reticle over Hammershus -->
@@ -54,39 +72,13 @@
     </div>
   </div>
 
-  <!-- Minimal Clean Top HUD (Zero Clutter!) -->
+  <!-- Ultra-Clean Minimal HUD (Stats hidden during flight, shown after mission!) -->
   <header id="hud" class="hud hidden">
     <div class="hud-left">
-      <div class="telemetry-bar">
-        <div class="t-item">
-          <span class="t-label" data-i18n="altLabel">HØJDE</span>
-          <span class="t-val" id="val-alt">110 m</span>
-        </div>
-        <div class="t-sep"></div>
-        <div class="t-item">
-          <span class="t-label" data-i18n="spdLabel">FART</span>
-          <span class="t-val" id="val-spd">380 km/t</span>
-        </div>
-        <div class="t-sep"></div>
-        <div class="t-item t-ruin">
-          <span class="t-label" id="lbl-map-name" data-i18n="ruinLabel">HAMMERSHUS</span>
-          <div class="ruin-bar-wrap">
-            <span class="t-val" id="val-ruin">100%</span>
-            <div class="ruin-bar"><div id="ruin-bar-fill" class="ruin-bar-fill"></div></div>
-          </div>
-        </div>
-        <div class="t-sep"></div>
-        <div class="t-item">
-          <span class="t-label">SCORE</span>
-          <span class="t-val" id="val-score">0</span>
-        </div>
-      </div>
-
       <div class="sub-badges">
-        <button id="btn-level-pill" class="mini-badge mini-level" type="button" title="Switch Map (L)">🗺️ <span id="val-level">LVL 1 · HAMMERSHUS</span></button>
-        <span class="mini-badge mini-combo hidden" id="badge-combo">🔥 <span id="val-combo">×1</span></span>
-        <span class="mini-badge mini-dkk hidden" id="badge-dkk">💥 <span id="val-dkk">0 KR.</span></span>
-        <button id="btn-next-level-hud" class="mini-badge mini-advance hidden" type="button">▶ LEVEL 2: FOLKEMØDET</button>
+        <button id="btn-level-pill" class="mini-badge mini-level" type="button" title="Skift bane (L)">🗺️ <span id="val-level">LVL 1 · HAMMERSHUS</span></button>
+        <span class="mini-badge mini-flak hidden" id="badge-flak">⚠️ FLAK · SKJOLD <span id="val-armor">100%</span></span>
+        <button id="btn-next-level-hud" class="mini-badge mini-advance hidden" type="button">▶ NÆSTE LEVEL</button>
       </div>
     </div>
 
@@ -138,25 +130,34 @@
 
   <!-- Clean Desktop Flight Action Bar (Bottom-Center) -->
   <div id="action-dock" class="action-dock hidden">
-    <button id="btn-fire-desk" class="dock-btn">🚀 <span data-i18n="fireLbl">Homing</span> <kbd>F</kbd></button>
-    <button id="btn-carpet-desk" class="dock-btn">💣 <span data-i18n="carpetLbl">Carpet 5×</span> <kbd>G</kbd></button>
+    <button id="btn-fire-desk" class="dock-btn dock-primary">🚀 <span id="desk-ammo-lbl">Missil (6/6)</span> <kbd>F</kbd></button>
+    <button id="btn-carpet-desk" class="dock-btn">💣 <span data-i18n="carpetLbl">Tæppe 5×</span> <kbd>G</kbd></button>
     <button id="btn-slomo-dock" class="dock-btn dock-slomo">⏱ <span>Slow-Mo</span> <kbd>T</kbd></button>
     <button id="btn-eject-hud" class="dock-btn dock-danger">🪂 <span data-i18n="ejectBtn">Eject</span> <kbd>E</kbd></button>
   </div>
 
-  <!-- Mobile / Touch Controls -->
+  <!-- Mobile / Touch Controls: Primary Missile bottom-right, Mach & Slow-Mo small circles right above it! -->
   <div id="touch-ui" class="touch-ui hidden">
     <div id="stick-zone" class="stick-zone">
       <div class="stick-base">
         <div id="stick-knob" class="stick-knob"></div>
       </div>
     </div>
-    <div class="touch-actions">
-      <button id="btn-slomo-touch" class="action-circle slomo-circle" aria-label="Slow-Mo">⏱</button>
-      <button id="btn-eject-touch" class="action-circle eject-circle" aria-label="Eject">🪂</button>
-      <button id="btn-carpet-touch" class="action-circle fire-btn" aria-label="Carpet Bomb">💣</button>
-      <button id="btn-fire-touch" class="action-circle fire-btn" aria-label="Fire Missile">🚀</button>
-      <button id="btn-boost-touch" class="action-circle boost-btn" data-i18n="boost">MACH</button>
+    <div class="touch-actions-grid">
+      <div class="touch-side-col">
+        <button id="btn-eject-touch" class="action-circle mini-act eject-circle" aria-label="Eject">🪂</button>
+        <button id="btn-carpet-touch" class="action-circle mini-act carpet-circle" aria-label="Carpet Bomb">💣</button>
+      </div>
+      <div class="touch-main-col">
+        <div class="touch-secondary-row">
+          <button id="btn-boost-touch" class="action-circle sec-round boost-sec" aria-label="Mach Boost">⚡</button>
+          <button id="btn-slomo-touch" class="action-circle sec-round slomo-circle" aria-label="Slow-Mo">⏱</button>
+        </div>
+        <button id="btn-fire-touch" class="action-circle primary-missile" aria-label="Fire Missile">
+          <span class="pm-ico">🚀</span>
+          <span class="pm-ammo" id="touch-ammo-lbl">6/6</span>
+        </button>
+      </div>
     </div>
   </div>
 
@@ -177,16 +178,21 @@
         Ingen minimumshøjde. Bryd Mach 1, affyr missiler, flyv under Slotsbroen — eller tryk Eject og se flyet jævne borgen med jorden.
       </p>
 
-      <div class="map-picker" role="radiogroup" aria-label="Map Level">
+      <div class="map-picker map-picker-3" role="radiogroup" aria-label="Map Level">
         <button class="map-card active" data-level="1" type="button">
           <span class="map-tag">LEVEL 1</span>
           <strong>🏰 Hammershus</strong>
-          <small>74m Cliff · Powder Kegs</small>
+          <small>Borg · Færge · Keramik</small>
         </button>
         <button class="map-card" data-level="2" type="button">
-          <span class="map-tag map-tag-2">LEVEL 2 · NEW</span>
+          <span class="map-tag map-tag-2">LEVEL 2</span>
           <strong>⛵ Folkemødet</strong>
-          <small>Allinge Harbour · Domen &amp; Ships</small>
+          <small>Allinge · Domen · Skibe</small>
+        </button>
+        <button class="map-card map-card-boss" data-level="3" type="button">
+          <span class="map-tag map-tag-3">SECRET BOSS</span>
+          <strong>👑 Krøllebølle</strong>
+          <small>Bornholms Kongetrold</small>
         </button>
       </div>
 
@@ -225,20 +231,25 @@
       <h2 id="result-title">Hammershus er jævnet med jorden!</h2>
       <p id="result-desc" class="subtitle"></p>
 
-      <div class="result-grid">
-        <div class="result-stat">
-          <span class="stat-label" data-i18n="impactSpeed">ANSLAGSFART</span>
-          <strong id="res-speed">720 km/t</strong>
-        </div>
+      <div class="result-grid result-grid-4">
         <div class="result-stat">
           <span class="stat-label" data-i18n="destruction">ØDELAGT</span>
           <strong id="res-dmg">82%</strong>
+        </div>
+        <div class="result-stat">
+          <span class="stat-label">SCORE</span>
+          <strong id="res-score">0</strong>
+        </div>
+        <div class="result-stat">
+          <span class="stat-label" data-i18n="impactSpeed">FART</span>
+          <strong id="res-speed">720 km/t</strong>
         </div>
         <div class="result-stat">
           <span class="stat-label" data-i18n="damageCost">SKADE</span>
           <strong id="res-dkk">48,2 M KR.</strong>
         </div>
       </div>
+      <div id="res-bonuses" class="res-bonuses hidden"></div>
 
       <div class="result-actions">
         <button id="btn-advance-result" class="btn-advance hidden" type="button">⛵ Advance to Level 2: Folkemødet →</button>
@@ -248,6 +259,6 @@
     </div>
   </section>
 
-  <script type="module" src="game.js?v=12"></script>
+  <script type="module" src="game.js?v=13"></script>
 </body>
 </html>

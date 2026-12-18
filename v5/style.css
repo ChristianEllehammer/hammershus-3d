@@ -1043,18 +1043,170 @@ body.skin-quake .action-dock { bottom: 62px; }
 }
 .btn-advance:hover { filter: brightness(1.08); }
 
+/* Damage Red Flak Vignette */
+.damage-vignette {
+  position: fixed; inset: 0; pointer-events: none; z-index: 28; opacity: 0;
+  background: radial-gradient(circle at center, transparent 48%, rgba(220, 38, 38, 0.72) 100%);
+  transition: opacity 0.12s ease-out;
+}
+
+/* Secret Boss HP Bar */
+.boss-bar {
+  position: fixed; top: max(14px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%);
+  z-index: 25; width: min(360px, 62vw);
+  background: rgba(15, 10, 26, 0.84); border: 1px solid rgba(245, 158, 11, 0.55);
+  border-radius: 12px; padding: 7px 12px; backdrop-filter: blur(8px);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+}
+.boss-bar-head {
+  display: flex; justify-content: space-between; font-size: 11px; font-weight: 800;
+  letter-spacing: 0.08em; color: #fde68a; margin-bottom: 5px;
+}
+.boss-bar-track { height: 8px; background: rgba(255,255,255,0.12); border-radius: 999px; overflow: hidden; }
+.boss-bar-fill {
+  height: 100%; width: 100%;
+  background: linear-gradient(90deg, #dc2626, #f59e0b, #fde047);
+  transition: width 0.15s ease-out;
+}
+
+/* Fighter-Jet Pitch Ladder HUD */
+.pitch-mask {
+  position: relative;
+  width: 210px; height: 150px;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 18%, #000 82%, transparent 100%);
+  mask-image: linear-gradient(180deg, transparent 0%, #000 18%, #000 82%, transparent 100%);
+  pointer-events: none;
+}
+.pitch-ladder {
+  position: absolute; inset: 0;
+  transform-origin: 50% 50%;
+  will-change: transform;
+}
+.pl-horizon, .pl-rung {
+  position: absolute; left: 50%; transform: translate(-50%, -50%);
+  display: flex; align-items: center; gap: 22px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 9.5px; font-weight: 800; letter-spacing: 0.04em;
+  text-shadow: 0 1px 3px rgba(0,0,0,0.9);
+}
+.pl-horizon { color: #38f8ff; gap: 10px; }
+.pl-horizon b {
+  display: block; width: 58px; height: 2px;
+  background: rgba(56, 248, 255, 0.92);
+  box-shadow: 0 0 8px rgba(56, 248, 255, 0.7);
+}
+.pl-rung { color: rgba(186, 230, 253, 0.85); gap: 10px; }
+.pl-rung i { display: block; width: 32px; height: 1.5px; }
+.pl-climb i {
+  border-top: 2px solid rgba(134, 239, 172, 0.85);
+  border-left: 2px solid rgba(134, 239, 172, 0.85);
+  height: 6px;
+}
+.pl-climb i:last-of-type { border-left: none; border-right: 2px solid rgba(134, 239, 172, 0.85); }
+.pl-dive i {
+  border-bottom: 2px dashed rgba(251, 146, 60, 0.88);
+  border-left: 2px solid rgba(251, 146, 60, 0.88);
+  height: 6px;
+}
+.pl-dive i:last-of-type { border-left: none; border-right: 2px solid rgba(251, 146, 60, 0.88); }
+.pitch-readout {
+  position: absolute; top: calc(50% + 14px); left: calc(50% + 28px);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10px; font-weight: 800; color: #e0f2fe;
+  text-shadow: 0 1px 4px #000;
+}
+
+/* Primary Missile + Secondary Mach & Slow-Mo right above it! */
+.touch-actions-grid {
+  position: fixed;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: max(18px, env(safe-area-inset-bottom));
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  pointer-events: auto;
+}
+.touch-side-col {
+  display: flex; flex-direction: column; gap: 8px; align-items: center;
+}
+.touch-main-col {
+  display: flex; flex-direction: column; align-items: center; gap: 8px;
+}
+.touch-secondary-row {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+}
+.sec-round {
+  width: 44px !important; height: 44px !important;
+  border-radius: 50%;
+  font-size: 17px !important;
+  background: rgba(15, 23, 42, 0.84) !important;
+  border: 1.5px solid rgba(148, 163, 184, 0.55) !important;
+  color: #f8fafc !important;
+  display: flex; align-items: center; justify-content: center;
+}
+.boost-sec.active {
+  background: linear-gradient(135deg, #f59e0b, #ea580c) !important;
+  border-color: #fef08a !important;
+  box-shadow: 0 0 18px rgba(245, 158, 11, 0.65) !important;
+}
+.mini-act {
+  width: 42px !important; height: 42px !important;
+  font-size: 16px !important;
+}
+.primary-missile {
+  width: 78px !important; height: 78px !important;
+  border-radius: 50% !important;
+  background: radial-gradient(circle at 35% 30%, #ff7338, #dc2626 70%, #991b1b) !important;
+  border: 2.5px solid rgba(254, 215, 170, 0.9) !important;
+  box-shadow: 0 10px 28px rgba(220, 38, 38, 0.55) !important;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+  color: #fff !important;
+}
+.primary-missile.reloading {
+  background: rgba(51, 65, 85, 0.88) !important;
+  border-color: rgba(148, 163, 184, 0.5) !important;
+  box-shadow: none !important;
+}
+.pm-ico { font-size: 26px; line-height: 1; }
+.pm-ammo { font-family: ui-monospace, monospace; font-size: 11px; font-weight: 900; letter-spacing: 0.04em; }
+
+.dock-primary {
+  background: linear-gradient(135deg, #ea580c, #dc2626) !important;
+  border-color: rgba(254, 215, 170, 0.55) !important;
+  font-weight: 800;
+}
+.dock-primary.reloading {
+  background: rgba(51, 65, 85, 0.8) !important;
+  opacity: 0.78;
+}
+
+.mini-flak {
+  background: rgba(185, 28, 28, 0.86);
+  border: 1px solid #fca5a5;
+  color: #fff;
+  font-weight: 800;
+}
+.map-picker-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.map-tag-3 { color: #fde047; }
+.map-card-boss.active { background: rgba(147, 51, 234, 0.25); border-color: #eab308; }
+
+.result-grid-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.res-bonuses {
+  margin-top: 10px; padding: 8px 12px; border-radius: 10px;
+  background: rgba(245, 158, 11, 0.14); border: 1px solid rgba(245, 158, 11, 0.35);
+  font-size: 12px; font-weight: 700; color: #fde68a; text-align: center;
+}
+
 @media (max-width: 760px) {
   .action-dock, .wolf-bar, .quake-bar, .cs16-bottom, .mc-hud, .ruin-bar {
     display: none !important;
   }
-  .telemetry-bar { gap: 7px; padding: 6px 9px; }
-  .t-val { font-size: 11.5px; }
   .hud-right { gap: 5px; }
   .circle-btn { width: 34px; height: 34px; font-size: 14px; }
   .circle-btn svg { width: 16px; height: 16px; }
-  .touch-actions { gap: 7px; }
-  .action-circle { width: 50px; height: 50px; font-size: 18px; }
-  .boost-btn { width: 62px; height: 62px; font-size: 11px; }
+  .map-picker-3 { grid-template-columns: 1fr; }
+  .result-grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @media (max-height: 480px) {
