@@ -11,7 +11,7 @@ import { createFolkemodet, getFolkemodetTerrainHeight } from './folkemodet.js?v=
 import { createKrollebolleBoss, getBossTerrainHeight } from './krollebolle.js?v=18';
 import { createBornholmExtras } from './extras.js?v=18';
 import { createRunwayPreFlight } from './runway.js?v=18';
-import { saveScore, filterScores, getSavedPlayerName, levelLabel, computeGrade } from './leaderboard.js';
+import { saveScore, syncLeaderboard, filterScores, getSavedPlayerName, levelLabel, computeGrade, escapeHtml } from './leaderboard.js?v=19';
 import { createAircraftManager } from './aircraft.js?v=18';
 import { createSmokeFireTexture } from './pbr.js';
 import { getActiveStyleId, applyStyleToWorld, initStyleHUD, GAME_STYLES } from './styles.js?v=7';
@@ -1346,7 +1346,7 @@ const touchInput = { x: 0, y: 0, boost: false };
 window.addEventListener('keydown', (e) => {
   if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
   keys[e.code] = true;
-  if (e.code === 'KeyR' && STATE.mode !== 'menu') resetFlight(true);
+  if (e.code === 'KeyR' && STATE.mode !== 'menu') { flushUnsavedRun(); resetFlight(true); }
   if (e.code === 'KeyC' && STATE.mode === 'flying') {
     STATE.camModeIdx = (STATE.camModeIdx + 1) % CAM_MODES.length;
     updateHudLabels();
@@ -1544,12 +1544,28 @@ document.getElementById('btn-pf-board')?.addEventListener('click', () => {
     if (pr) pr.innerHTML = '🔧 Løsner hjulklodser &amp; stiger ombord i flyet...';
   }
 });
+let pendingResultRun = null;
+function flushUnsavedRun() {
+  if (!pendingResultRun || pendingResultRun.saved || pendingResultRun.score <= 0) return;
+  pendingResultRun.saved = true;
+  const inpVal = document.getElementById('player-name-input')?.value;
+  saveScore({
+    name: inpVal || getSavedPlayerName() || 'Pilot',
+    score: pendingResultRun.score,
+    level: pendingResultRun.level,
+    destruction: pendingResultRun.destruction,
+    grade: pendingResultRun.grade,
+  }).catch(() => {});
+}
+
 document.getElementById('btn-rebuild').addEventListener('click', () => {
   sound.init();
+  flushUnsavedRun();
   resetFlight(true);
 });
 document.getElementById('btn-runway-again')?.addEventListener('click', () => {
   sound.init();
+  flushUnsavedRun();
   startPreFlight();
 });
 document.getElementById('btn-flare-desk')?.addEventListener('click', deployFlares);
@@ -1601,7 +1617,10 @@ document.getElementById('btn-slomo-touch')?.addEventListener('pointerdown', (e) 
 document.getElementById('btn-fullscreen')?.addEventListener('click', toggleFullscreen);
 document.getElementById('btn-level-pill')?.addEventListener('click', () => selectLevel((currentLevel % 3) + 1, true));
 document.getElementById('btn-next-level-hud')?.addEventListener('click', () => selectLevel(Math.min(3, currentLevel + 1), true));
-document.getElementById('btn-advance-result')?.addEventListener('click', () => selectLevel(Math.min(3, currentLevel + 1), true));
+document.getElementById('btn-advance-result')?.addEventListener('click', () => {
+  flushUnsavedRun();
+  selectLevel(Math.min(3, currentLevel + 1), true);
+});
 document.querySelectorAll('.map-card').forEach((btn) => {
   btn.addEventListener('click', () => selectLevel(Number(btn.dataset.level), false));
 });
@@ -1642,6 +1661,7 @@ selectLevel(currentLevel, false);
 selectWeather('golden');
 applyI18n();
 updateRecordUI();
+syncLeaderboard().catch(() => {});
 
 // ============================================================================
 // Collision Detection & Multi-Stage Demolition
@@ -1826,55 +1846,84 @@ function showResultOverlay() {
     elBon.textContent = parts.join(' · ');
   }
 
-  // Name entry / Skip + Inline Leaderboard
+  // Name entry / Skip + Live Global Cloud Leaderboard
+  pendingResultRun = { score: finalScore, level: currentLevel, destruction: destroyed, grade, saved: false };
   const subBox = document.getElementById('score-submit-box');
   const lbBox = document.getElementById('result-lb');
   const nameInp = document.getElementById('player-name-input');
+  const saveBtn = document.getElementById('btn-save-score');
   let savedEntryId = null;
   let activePeriod = 'today';
 
-  function renderResultLB() {
+  function renderResultLB(loading = false) {
     const rowsEl = document.getElementById('res-lb-rows');
     if (!rowsEl) return;
     const rows = filterScores(activePeriod, 'all');
     if (!rows.length) {
-      rowsEl.innerHTML = `<div class="lb-row"><span class="lb-rank">-</span><span class="lb-name">Ingen scores endnu</span><span></span><span></span></div>`;
+      rowsEl.innerHTML = `<div class="lb-row"><span class="lb-rank">-</span><span class="lb-name">${loading ? 'Henter globale highscores...' : 'Ingen scores endnu'}</span><span></span><span></span></div>`;
       return;
     }
     rowsEl.innerHTML = rows.map((r, i) => `
       <div class="lb-row ${r.id === savedEntryId ? 'me' : ''}">
         <span class="lb-rank">#${i + 1}</span>
-        <span class="lb-name">${r.name}</span>
+        <span class="lb-name">${escapeHtml(r.name)}</span>
         <span class="lb-lvl">${levelLabel(r.level)} · ${r.grade}</span>
         <span class="lb-pts">${r.score.toLocaleString()}</span>
       </div>
     `).join('');
   }
 
+  async function submitPlayerScore() {
+    if (!pendingResultRun || pendingResultRun.saved) return;
+    pendingResultRun.saved = true;
+    if (saveBtn) { saveBtn.disabled = true; saveBtn.textContent = '...'; }
+    const saved = await saveScore({
+      name: nameInp?.value || getSavedPlayerName() || 'Pilot',
+      score: finalScore,
+      level: currentLevel,
+      destruction: destroyed,
+      grade,
+    });
+    savedEntryId = saved.id;
+    if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = lang === 'da' ? 'Gem' : 'Save'; }
+    subBox?.classList.add('hidden');
+    lbBox?.classList.remove('hidden');
+    renderResultLB(false);
+    syncLeaderboard(true).then(() => renderResultLB(false)).catch(() => {});
+  }
+
   if (subBox && lbBox && nameInp) {
     subBox.classList.remove('hidden');
     lbBox.classList.add('hidden');
     nameInp.value = getSavedPlayerName();
-    document.getElementById('btn-save-score').onclick = () => {
-      const saved = saveScore({ name: nameInp.value, score: finalScore, level: currentLevel, destruction: destroyed, grade });
-      savedEntryId = saved.id;
-      subBox.classList.add('hidden');
-      lbBox.classList.remove('hidden');
-      renderResultLB();
+    nameInp.onkeydown = (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        submitPlayerScore();
+      }
     };
+    if (saveBtn) {
+      saveBtn.disabled = false;
+      saveBtn.textContent = lang === 'da' ? 'Gem' : 'Save';
+      saveBtn.onclick = submitPlayerScore;
+    }
     document.getElementById('btn-skip-score').onclick = () => {
+      if (pendingResultRun) pendingResultRun.saved = true; // explicit skip
       subBox.classList.add('hidden');
       lbBox.classList.remove('hidden');
-      renderResultLB();
+      renderResultLB(true);
+      syncLeaderboard(true).then(() => renderResultLB(false)).catch(() => {});
     };
     document.querySelectorAll('#res-lb-tabs .lb-tab').forEach((tb) => {
       tb.onclick = () => {
         document.querySelectorAll('#res-lb-tabs .lb-tab').forEach((b) => b.classList.remove('active'));
         tb.classList.add('active');
         activePeriod = tb.dataset.period;
-        renderResultLB();
+        renderResultLB(false);
       };
     });
+    // Warm up global leaderboard in the background while player types their name
+    syncLeaderboard(true).catch(() => {});
   }
 
   document.getElementById('result-overlay').classList.remove('hidden');

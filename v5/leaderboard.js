@@ -1,56 +1,227 @@
 // ============================================================================
-// HAMMERSHUS 3D · SHARED HIGH SCORE LEADERBOARD (Today / Week / Month / All)
-// Persisted in localStorage['hammershus_leaderboard_v1'] with starter rivals
+// HAMMERSHUS 3D · GLOBAL CLOUD HIGH SCORE LEADERBOARD
+// Backed by Google Cloud Firestore (multi-region Europe `eur3`, append-only)
+// with instant localStorage cache + automatic offline retry sync!
 // ============================================================================
 
-const STORAGE_KEY = 'hammershus_leaderboard_v1';
-const NAME_KEY = 'hammershus_player_name';
+const PROJECT_ID = 'hammershus-3d-scores';
+const DOCS_URL = `https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/(default)/documents/scores`;
+const QUERY_URL = `https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/(default)/documents:runQuery`;
 
+const CACHE_KEY = 'hammershus_global_scores_v2';
+const PENDING_KEY = 'hammershus_pending_scores_v2';
+const NAME_KEY = 'hammershus_player_name';
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-function getSeedScores() {
+let memoryScores = loadCachedScores();
+let lastSyncAt = 0;
+let syncPromise = null;
+
+export function escapeHtml(str) {
+  return String(str || '').replace(/[&<>"']/g, (ch) => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;',
+  })[ch]);
+}
+
+function loadCachedScores() {
+  try {
+    const raw = localStorage.getItem(CACHE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) return parsed;
+    }
+  } catch {}
+  return [];
+}
+
+function saveCachedScores(list) {
+  memoryScores = list;
+  try {
+    localStorage.setItem(CACHE_KEY, JSON.stringify(list.slice(0, 500)));
+  } catch {}
+}
+
+function loadPendingScores() {
+  try {
+    const raw = localStorage.getItem(PENDING_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) return parsed;
+    }
+  } catch {}
+  return [];
+}
+
+function savePendingScores(list) {
+  try {
+    localStorage.setItem(PENDING_KEY, JSON.stringify(list.slice(0, 50)));
+  } catch {}
+}
+
+function docToScore(doc) {
+  if (!doc || !doc.fields) return null;
+  const f = doc.fields;
+  const id = (doc.name || '').split('/').pop() || `doc-${Math.random().toString(36).slice(2, 8)}`;
+  return {
+    id,
+    name: String(f.name?.stringValue || 'Pilot').slice(0, 24),
+    score: Number(f.score?.integerValue ?? f.score?.doubleValue ?? 0),
+    level: Number(f.level?.integerValue ?? 1),
+    destruction: Number(f.destruction?.integerValue ?? 0),
+    grade: String(f.grade?.stringValue || 'B'),
+    ts: Number(f.ts?.integerValue ?? Date.now()),
+  };
+}
+
+function scoreToDoc(entry) {
+  return {
+    fields: {
+      name: { stringValue: String(entry.name || 'Pilot').trim().slice(0, 24) || 'Pilot' },
+      score: { integerValue: String(Math.max(0, Math.min(500000, Math.round(entry.score || 0)))) },
+      level: { integerValue: String(Math.max(1, Math.min(3, Number(entry.level) || 1))) },
+      destruction: { integerValue: String(Math.max(0, Math.min(100, Math.round(entry.destruction || 0)))) },
+      grade: { stringValue: ['S', 'A', 'B', 'C'].includes(entry.grade) ? entry.grade : 'B' },
+      ts: { integerValue: String(Math.round(entry.ts || Date.now())) },
+    },
+  };
+}
+
+async function postScoreToCloud(entry) {
+  const res = await fetch(DOCS_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(scoreToDoc(entry)),
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const data = await res.json();
+  return docToScore(data) || entry;
+}
+
+async function flushPendingUploads() {
+  const pending = loadPendingScores();
+  if (!pending.length) return;
+  const remaining = [];
+  for (const item of pending) {
+    try {
+      await postScoreToCloud(item);
+    } catch {
+      remaining.push(item);
+    }
+  }
+  savePendingScores(remaining);
+}
+
+async function runScoreQuery(orderField, limit = 250) {
+  const res = await fetch(QUERY_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      structuredQuery: {
+        from: [{ collectionId: 'scores' }],
+        orderBy: [{ field: { fieldPath: orderField }, direction: 'DESCENDING' }],
+        limit,
+      },
+    }),
+  });
+  if (!res.ok) throw new Error(`Query HTTP ${res.status}`);
+  const rows = await res.json();
+  const out = [];
+  if (Array.isArray(rows)) {
+    for (const r of rows) {
+      if (r.document) {
+        const parsed = docToScore(r.document);
+        if (parsed) out.push(parsed);
+      }
+    }
+  }
+  return out;
+}
+
+function mergeScoreLists(...lists) {
+  const byKey = new Map();
+  for (const list of lists) {
+    for (const s of list) {
+      if (!s) continue;
+      // Deduplicate by cloud doc id or exact (name + score + ts)
+      const sig = `${s.name}|${s.score}|${s.ts}`;
+      if (!byKey.has(sig) || !String(s.id).startsWith('local-')) {
+        byKey.set(sig, s);
+      }
+    }
+  }
+  return Array.from(byKey.values()).sort((a, b) => b.score - a.score || b.ts - a.ts);
+}
+
+// Fetch latest global scores from Firestore (top 250 all-time + 250 most recent)
+export async function syncLeaderboard(force = false) {
   const now = Date.now();
-  return [
-    { id: 'seed-1', name: 'HammerAce', score: 18400, level: 1, destruction: 94, grade: 'S', ts: now - 2 * 3600 * 1000, seed: true },
-    { id: 'seed-2', name: 'AllingeFlyer', score: 15900, level: 2, destruction: 86, grade: 'A', ts: now - 5 * 3600 * 1000, seed: true },
-    { id: 'seed-3', name: 'TroldJæger', score: 24500, level: 3, destruction: 100, grade: 'S', ts: now - 2 * DAY_MS, seed: true },
-    { id: 'seed-4', name: 'RøgeriKing', score: 13200, level: 2, destruction: 74, grade: 'A', ts: now - 4 * DAY_MS, seed: true },
-    { id: 'seed-5', name: 'Slotsbroen', score: 11800, level: 1, destruction: 68, grade: 'B', ts: now - 11 * DAY_MS, seed: true },
-    { id: 'seed-6', name: 'Bornholm99', score: 26800, level: 3, destruction: 100, grade: 'S', ts: now - 19 * DAY_MS, seed: true },
-    { id: 'seed-7', name: 'GudhjemJet', score: 21100, level: 1, destruction: 98, grade: 'S', ts: now - 45 * DAY_MS, seed: true },
-  ];
+  if (!force && now - lastSyncAt < 8000 && memoryScores.length) {
+    return memoryScores;
+  }
+  if (syncPromise) return syncPromise;
+
+  syncPromise = (async () => {
+    try {
+      await flushPendingUploads();
+      const [topAll, recent] = await Promise.all([
+        runScoreQuery('score', 250),
+        runScoreQuery('ts', 250),
+      ]);
+      const pending = loadPendingScores();
+      const merged = mergeScoreLists(topAll, recent, pending);
+      saveCachedScores(merged);
+      lastSyncAt = Date.now();
+      return merged;
+    } catch {
+      return memoryScores;
+    } finally {
+      syncPromise = null;
+    }
+  })();
+
+  return syncPromise;
 }
 
 export function loadLeaderboard() {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed) && parsed.length) return parsed;
-    }
-  } catch {}
-  return getSeedScores();
+  return memoryScores;
 }
 
-export function saveScore({ name, score, level, destruction, grade }) {
-  const cleanName = (name || '').trim().slice(0, 18) || 'Pilot';
+// Optimistically saves locally immediately AND persists permanently to global Firestore!
+export async function saveScore({ name, score, level, destruction, grade }) {
+  const cleanName = String(name || '').trim().slice(0, 18) || 'Pilot';
   try { localStorage.setItem(NAME_KEY, cleanName); } catch {}
-  const list = loadLeaderboard();
-  const entry = {
-    id: `run-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+
+  const localEntry = {
+    id: `local-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     name: cleanName,
-    score: Math.round(score || 0),
-    level: Number(level) || 1,
-    destruction: Math.round(destruction || 0),
-    grade: grade || 'B',
+    score: Math.max(0, Math.min(500000, Math.round(score || 0))),
+    level: Math.max(1, Math.min(3, Number(level) || 1)),
+    destruction: Math.max(0, Math.min(100, Math.round(destruction || 0))),
+    grade: ['S', 'A', 'B', 'C'].includes(grade) ? grade : 'B',
     ts: Date.now(),
-    seed: false,
   };
-  list.push(entry);
-  list.sort((a, b) => b.score - a.score);
-  const trimmed = list.slice(0, 120);
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(trimmed)); } catch {}
-  return entry;
+
+  // Immediate local display so UI feels instant
+  saveCachedScores(mergeScoreLists(memoryScores, [localEntry]));
+
+  try {
+    const cloudEntry = await postScoreToCloud(localEntry);
+    // Replace local placeholder with confirmed cloud entry & refresh global ranks
+    saveCachedScores(mergeScoreLists(memoryScores, [cloudEntry]));
+    lastSyncAt = 0;
+    syncLeaderboard(true).catch(() => {});
+    return { ...cloudEntry, synced: true };
+  } catch {
+    // Queue for automatic retry on next sync if player is temporarily offline
+    const pending = loadPendingScores();
+    pending.push(localEntry);
+    savePendingScores(pending);
+    return { ...localEntry, synced: false };
+  }
 }
 
 export function getSavedPlayerName() {
@@ -70,8 +241,8 @@ export function filterScores(period = 'today', levelFilter = 'all') {
   return loadLeaderboard()
     .filter((s) => s.ts >= cutoff)
     .filter((s) => levelFilter === 'all' || String(s.level) === String(levelFilter))
-    .sort((a, b) => b.score - a.score)
-    .slice(0, 10);
+    .sort((a, b) => b.score - a.score || b.ts - a.ts)
+    .slice(0, 20);
 }
 
 export function levelLabel(level) {

@@ -1,6 +1,6 @@
-import { filterScores, levelLabel } from './v5/leaderboard.js?v=14';
+import { filterScores, syncLeaderboard, levelLabel, escapeHtml } from './v5/leaderboard.js?v=19';
 
-const ASSET_VER = '18';
+const ASSET_VER = '19';
 
 const CAMPAIGN = [
   {
@@ -83,9 +83,19 @@ const EVOLUTION = [
 
 const CHANGELOG = [
   {
-    ver: 'v5.6',
-    tag: 'LATEST · COMBAT JUICE & COCKPIT',
+    ver: 'v5.7',
+    tag: 'LATEST · GLOBAL HIGHSCORES',
     latest: true,
+    title: 'Shared Global Cloud Leaderboard for All Players',
+    items: [
+      'Every player’s highscores are now saved permanently to a shared European cloud database (Google Cloud Firestore, append-only) and synced live across all phones and browsers.',
+      'Press Enter or click Save to post your name immediately — and hitting Play Again or Next Level auto-saves your run so no highscore is ever lost.',
+      'Homepage and in-game Leaderboards show live global Top 20 rankings across Today, This Week, This Month, and All Time, filterable by map.',
+    ],
+  },
+  {
+    ver: 'v5.6',
+    tag: 'COMBAT JUICE & COCKPIT',
     title: 'Hollywood Pyro, 3D Fighter Cockpit, Countermeasure Flares & Boss Phase 2',
     items: [
       'Removed "Fortsæt på ruiner" for a cleaner, faster Result Screen with direct Play Again & Lidl Runway replay.',
@@ -242,28 +252,29 @@ if (gBonus) BONUS_MODES.forEach((item) => gBonus.appendChild(buildCard(item)));
 const gEvo = document.getElementById('grid-evolution');
 if (gEvo) EVOLUTION.forEach((item) => gEvo.appendChild(buildCard(item)));
 
-// Mount Interactive High Score Leaderboard
-let lbPeriod = 'today';
+// Mount Interactive Live Global High Score Leaderboard
+let lbPeriod = 'all';
 let lbLevel = 'all';
-function renderHomeLeaderboard() {
+function renderHomeLeaderboard(loading = false) {
   const wrap = document.getElementById('home-lb-rows');
   if (!wrap) return;
   const rows = filterScores(lbPeriod, lbLevel);
   if (!rows.length) {
-    wrap.innerHTML = `<div class="hlb-row"><span class="hlb-rank">—</span><span class="hlb-name">No scores yet for this filter — play a mission!</span><span class="hlb-lvl"></span><span class="hlb-grade">-</span><span class="hlb-pts">0</span></div>`;
+    wrap.innerHTML = `<div class="hlb-row"><span class="hlb-rank">—</span><span class="hlb-name">${loading ? 'Loading global highscores...' : 'No scores yet for this filter — play a mission!'}</span><span class="hlb-lvl"></span><span class="hlb-grade">-</span><span class="hlb-pts">0</span></div>`;
     return;
   }
   wrap.innerHTML = rows.map((r, i) => `
     <div class="hlb-row ${i === 0 ? 'top1' : ''}">
       <span class="hlb-rank">#${i + 1}</span>
-      <span class="hlb-name">${r.name}</span>
+      <span class="hlb-name">${escapeHtml(r.name)}</span>
       <span class="hlb-lvl">${levelLabel(r.level)} · ${r.destruction}%</span>
-      <span class="hlb-grade">${r.grade}</span>
+      <span class="hlb-grade">${escapeHtml(r.grade)}</span>
       <span class="hlb-pts">${r.score.toLocaleString()}</span>
     </div>
   `).join('');
 }
-renderHomeLeaderboard();
+renderHomeLeaderboard(true);
+syncLeaderboard(true).then(() => renderHomeLeaderboard(false)).catch(() => renderHomeLeaderboard(false));
 
 document.querySelectorAll('#home-lb-period .f-pill').forEach((b) => {
   b.addEventListener('click', () => {
