@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { SoundEngine } from './audio.js';
+import { SoundEngine } from './audio.js?v=6';
 import { createWorld, getTerrainHeight } from './world.js';
 import { createHammershus } from './castle.js';
 import { createAircraftManager } from './aircraft.js';

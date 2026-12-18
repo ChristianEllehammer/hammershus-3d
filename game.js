@@ -4,7 +4,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { SoundEngine } from './audio.js';
+import { SoundEngine } from './audio.js?v=6';
 import { createWorld, getTerrainHeight } from './world.js';
 import { createHammershus } from './castle.js';
 import { createAircraftManager } from './aircraft.js';
@@ -257,7 +257,7 @@ const aircraft = createAircraftManager(scene);
 const sound = new SoundEngine();
 
 // Unlock Web Audio reliably on the very first user gesture across Chrome, Safari, iOS & Android
-['pointerdown', 'touchstart', 'keydown', 'click'].forEach((evt) => {
+['pointerdown', 'touchstart', 'touchend', 'keydown', 'click'].forEach((evt) => {
   window.addEventListener(evt, () => sound.init(), { passive: true });
 });
 
@@ -818,6 +818,7 @@ document.querySelectorAll('.w-pill').forEach((btn) => {
 });
 document.getElementById('btn-start').addEventListener('click', () => {
   sound.init();
+  sound.playLaunchRoar();
   resetFlight(true);
 });
 document.getElementById('btn-rebuild').addEventListener('click', () => {

@@ -4,7 +4,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { SoundEngine } from './audio.js';
+import { SoundEngine } from './audio.js?v=6';
 import { createWorld, getTerrainHeight } from './world.js';
 import { createHammershus } from './castle.js';
 import { createAircraftManager } from './aircraft.js';

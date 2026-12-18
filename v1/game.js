@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { SoundEngine } from './audio.js';
+import { SoundEngine } from './audio.js?v=6';
 
 // ============================================================================
 // Localization (DA / EN)
