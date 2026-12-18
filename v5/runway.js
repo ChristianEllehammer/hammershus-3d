@@ -61,13 +61,20 @@ function makeRunwayTexture() {
   c.width = 512; c.height = 1024;
   const ctx = c.getContext('2d');
 
-  // Dark weathered coastal asphalt
-  ctx.fillStyle = '#272b33';
+  // Weathered coastal asphalt with subtle wet sheen & tire skid marks!
+  ctx.fillStyle = '#3d4450';
   ctx.fillRect(0, 0, 512, 1024);
-  for (let i = 0; i < 6000; i++) {
-    ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.035)' : 'rgba(0,0,0,0.08)';
+  for (let i = 0; i < 9000; i++) {
+    ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.09)';
     ctx.fillRect(Math.random() * 512, Math.random() * 1024, 3, 3);
   }
+  // Concrete slab expansion joints
+  ctx.fillStyle = 'rgba(15, 20, 28, 0.35)';
+  for (let y = 0; y < 1024; y += 128) ctx.fillRect(0, y, 512, 3);
+  // Subtle rubber tire touchdown skid marks
+  ctx.fillStyle = 'rgba(18, 22, 28, 0.28)';
+  ctx.fillRect(190, 120, 22, 580);
+  ctx.fillRect(300, 120, 22, 580);
 
   // Side white edge lines
   ctx.fillStyle = '#e2e8f0';
@@ -124,7 +131,7 @@ export function createRunwayPreFlight(scene) {
   const runwayTex = makeRunwayTexture();
   const tarmac = new THREE.Mesh(
     new THREE.PlaneGeometry(STRIP_W, STRIP_LEN),
-    new THREE.MeshStandardMaterial({ map: runwayTex, roughness: 0.85, metalness: 0.05 })
+    new THREE.MeshStandardMaterial({ map: runwayTex, roughness: 0.46, metalness: 0.14, envMapIntensity: 1.35 })
   );
   tarmac.rotation.x = -Math.PI / 2;
   tarmac.position.y = 0.04;

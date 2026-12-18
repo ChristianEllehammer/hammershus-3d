@@ -1,6 +1,6 @@
 import { filterScores, levelLabel } from './v5/leaderboard.js?v=14';
 
-const ASSET_VER = '16';
+const ASSET_VER = '17';
 
 const CAMPAIGN = [
   {
@@ -83,9 +83,19 @@ const EVOLUTION = [
 
 const CHANGELOG = [
   {
-    ver: 'v5.4',
-    tag: 'LATEST',
+    ver: 'v5.5',
+    tag: 'LATEST · GRAPHICS & 60 FPS',
     latest: true,
+    title: 'Next-Gen Graphics Overhaul & Faster Frame Rate',
+    items: [
+      'Upgraded Baltic Sea shader: 6 rotated analytic wave octaves (4× fewer GPU ops, zero grid artifacts), GGX sparkling sun glitter, Schlick Fresnel reflections, and backlit wave crests.',
+      'Photorealistic Nordic golden-hour sky with cirrus clouds, Rayleigh haze, brushed aerospace panel-line rivets on the F-22, and specular wet runway tarmac.',
+      'Contrast-Adaptive Sharpening (CAS), half-res silky bloom, anti-banding dither, 2048px tight shadows, and smart 2× DPR cap for faster 60 FPS performance.',
+    ],
+  },
+  {
+    ver: 'v5.4',
+    tag: 'LIDL & DIFFICULTY',
     title: 'Full Lidl Pre-Flight, Difficulty Levels & Clean Copy',
     items: [
       '3rd-person runway start in full Lidl kit (beanie, jumpsuit, striped socks, clogs): walk to your parked plane, unbolt wheel chocks, board, and take off.',

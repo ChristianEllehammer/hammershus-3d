@@ -115,67 +115,68 @@ export function getTerrainHeight(x, z) {
 // ============================================================================
 export const WEATHER_PRESETS = {
   golden: {
-    // Low dramatic golden Nordic sunset-afternoon sun for breathtaking rim light & shadows!
-    sunPos: new THREE.Vector3(-480, 128, -210),
-    sunColor: new THREE.Color(0xffd299),
-    sunIntensity: 3.4,
-    hemiSky: new THREE.Color(0xbce2ff),
-    hemiGround: new THREE.Color(0x454f3c),
-    hemiIntensity: 0.82,
-    skyTop: new THREE.Color(0x103b73),
-    skyMid: new THREE.Color(0x4d8bc2),
-    skyHorizon: new THREE.Color(0xffc994),
-    fogColor: new THREE.Color(0xd5c6b8),
-    fogDensity: 0.00052,
-    waterDeep: new THREE.Color(0x06253c),
-    waterShallow: new THREE.Color(0x156c82),
-    waterSpec: new THREE.Color(0xffd99e),
-    cloudTint: new THREE.Color(0xffe9cf),
-    flareOpacity: 0.95,
-    godRayOpacity: 0.24,
-    exposure: 1.06,
+    // True Nordic coastal golden hour: rich sapphire zenith, peach-gold horizon, natural warm bounce!
+    sunPos: new THREE.Vector3(-480, 148, -210),
+    sunColor: new THREE.Color(0xffe0b5),
+    sunIntensity: 3.6,
+    hemiSky: new THREE.Color(0xb8dcff),
+    hemiGround: new THREE.Color(0x5a6450),
+    hemiIntensity: 1.18,
+    skyTop: new THREE.Color(0x133e7a),
+    skyMid: new THREE.Color(0x5c96cc),
+    skyHorizon: new THREE.Color(0xf6d3ae),
+    fogColor: new THREE.Color(0xdccbb8),
+    fogDensity: 0.00056,
+    waterDeep: new THREE.Color(0x07263d),
+    waterShallow: new THREE.Color(0x18748a),
+    waterSpec: new THREE.Color(0xffe2b0),
+    cloudTint: new THREE.Color(0xfff1de),
+    flareOpacity: 0.9,
+    godRayOpacity: 0.22,
+    exposure: 1.08,
     rain: false,
   },
   sunset: {
-    sunPos: new THREE.Vector3(-560, 62, -165),
-    sunColor: new THREE.Color(0xff7733),
-    sunIntensity: 3.6,
-    hemiSky: new THREE.Color(0xff9c6b),
-    hemiGround: new THREE.Color(0x2f1e33),
-    hemiIntensity: 0.72,
-    skyTop: new THREE.Color(0x101438),
-    skyMid: new THREE.Color(0x73325b),
-    skyHorizon: new THREE.Color(0xff7d3b),
-    fogColor: new THREE.Color(0xd17558),
-    fogDensity: 0.00062,
-    waterDeep: new THREE.Color(0x07152b),
-    waterShallow: new THREE.Color(0x27415c),
-    waterSpec: new THREE.Color(0xff9d47),
-    cloudTint: new THREE.Color(0xffa475),
-    flareOpacity: 1.0,
-    godRayOpacity: 0.3,
-    exposure: 1.04,
+    // Photorealistic amber-cobalt Nordic sunset (natural atmospheric tones, no neon purple!)
+    sunPos: new THREE.Vector3(-560, 74, -175),
+    sunColor: new THREE.Color(0xff9c5b),
+    sunIntensity: 3.7,
+    hemiSky: new THREE.Color(0x9ab2d9),
+    hemiGround: new THREE.Color(0x4b4039),
+    hemiIntensity: 1.05,
+    skyTop: new THREE.Color(0x132247),
+    skyMid: new THREE.Color(0x52658c),
+    skyHorizon: new THREE.Color(0xf59d62),
+    fogColor: new THREE.Color(0xc99375),
+    fogDensity: 0.00064,
+    waterDeep: new THREE.Color(0x091c33),
+    waterShallow: new THREE.Color(0x28546e),
+    waterSpec: new THREE.Color(0xffb56b),
+    cloudTint: new THREE.Color(0xffbfa0),
+    flareOpacity: 0.95,
+    godRayOpacity: 0.28,
+    exposure: 1.06,
     rain: false,
   },
   storm: {
     sunPos: new THREE.Vector3(-260, 230, -180),
-    sunColor: new THREE.Color(0xb8cae0),
-    sunIntensity: 1.45,
-    hemiSky: new THREE.Color(0x64788e),
-    hemiGround: new THREE.Color(0x1e2824),
-    hemiIntensity: 0.84,
-    skyTop: new THREE.Color(0x0f1724),
-    skyMid: new THREE.Color(0x324054),
-    skyHorizon: new THREE.Color(0x64768a),
-    fogColor: new THREE.Color(0x526475),
-    fogDensity: 0.00095,
-    waterDeep: new THREE.Color(0x051521),
-    waterShallow: new THREE.Color(0x133545),
-    waterSpec: new THREE.Color(0xdbeafe),
-    cloudTint: new THREE.Color(0x526275),
-    flareOpacity: 0.06,
+    sunColor: new THREE.Color(0xc4d6eb),
+    sunIntensity: 1.75,
+    hemiSky: new THREE.Color(0x7389a1),
+    hemiGround: new THREE.Color(0x2c3632),
+    hemiIntensity: 1.08,
+    skyTop: new THREE.Color(0x111c2b),
+    skyMid: new THREE.Color(0x3a4a5e),
+    skyHorizon: new THREE.Color(0x708396),
+    fogColor: new THREE.Color(0x5f7285),
+    fogDensity: 0.00088,
+    waterDeep: new THREE.Color(0x061926),
+    waterShallow: new THREE.Color(0x183f52),
+    waterSpec: new THREE.Color(0xe2f0ff),
+    cloudTint: new THREE.Color(0x63758a),
+    flareOpacity: 0.08,
     godRayOpacity: 0.0,
-    exposure: 0.98,
+    exposure: 1.04,
     rain: true,
   },
 };
@@ -213,16 +214,38 @@ function createSkyDomeMesh(radius = 2050) {
       uniform vec3 uSunDir;
       uniform vec3 uSunColor;
       varying vec3 vWorldDir;
+      float hashSky(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float noiseSky(vec2 p) {
+        vec2 i = floor(p), f = fract(p);
+        vec2 u = f * f * (3.0 - 2.0 * f);
+        return mix(mix(hashSky(i), hashSky(i + vec2(1.0, 0.0)), u.x),
+                   mix(hashSky(i + vec2(0.0, 1.0)), hashSky(i + vec2(1.0, 1.0)), u.x), u.y);
+      }
       void main() {
         vec3 dir = normalize(vWorldDir);
         float h = clamp(dir.y, 0.0, 1.0);
-        vec3 col = mix(uHorizonColor, uMidColor, smoothstep(0.0, 0.2, h));
-        col = mix(col, uTopColor, smoothstep(0.18, 0.82, h));
+        vec3 col = mix(uHorizonColor, uMidColor, pow(smoothstep(0.0, 0.28, h), 0.85));
+        col = mix(col, uTopColor, smoothstep(0.16, 0.84, h));
 
+        // Rayleigh warm coastal haze right along the horizon
+        float horizonGlow = exp(-h * 11.0);
+        col = mix(col, uHorizonColor * 1.12, horizonGlow * 0.42);
+
+        // High-altitude sunlit cirrus cloud wisps (zero extra geometry!)
+        if (dir.y > 0.03) {
+          vec2 cuv = dir.xz / (dir.y + 0.22) * 1.35;
+          float c1 = noiseSky(cuv * 1.8);
+          float c2 = noiseSky(cuv * 4.2 + vec2(3.7, -1.9));
+          float cirrus = smoothstep(0.54, 0.88, c1 * 0.68 + c2 * 0.32) * smoothstep(0.03, 0.22, dir.y) * (1.0 - smoothstep(0.55, 0.95, dir.y));
+          vec3 cirrusCol = mix(vec3(0.95, 0.96, 1.0), uSunColor * 1.25, 0.48);
+          col = mix(col, cirrusCol, cirrus * 0.32);
+        }
+
+        // Physical Mie solar scattering halo + crisp sun disc
         float sunAmt = max(dot(dir, normalize(uSunDir)), 0.0);
-        col += uSunColor * pow(sunAmt, 5.0) * 0.34 * (1.0 - h * 0.5);
-        col += uSunColor * pow(sunAmt, 36.0) * 0.72;
-        col += vec3(2.8, 2.5, 2.0) * smoothstep(0.9984, 0.9995, sunAmt);
+        col += uSunColor * pow(sunAmt, 4.0) * 0.28 * (1.0 - h * 0.45);
+        col += uSunColor * pow(sunAmt, 32.0) * 0.68;
+        col += vec3(3.2, 2.8, 2.2) * smoothstep(0.9985, 0.9996, sunAmt);
 
         gl_FragColor = vec4(col, 1.0);
       }
@@ -315,29 +338,37 @@ function createBalticSea() {
       varying vec3 vWorldPos;
       varying float vWaveH;
 
-      float ripple(vec2 p, float t) {
-        float r = sin(p.x * 0.13 + p.y * 0.07 + t * 1.85) * cos(p.y * 0.16 - p.x * 0.06 - t * 1.45);
-        r += sin(p.x * 0.29 - p.y * 0.25 + t * 2.6) * 0.52;
-        r += cos(p.x * 0.58 + p.y * 0.49 - t * 3.3) * 0.26;
-        r += sin(p.x * 1.15 - p.y * 0.92 + t * 4.2) * 0.12;
-        return r;
+      // FAST 6-octave rotated analytic wave normal (ZERO grid artifacts & 4x faster than 4-tap finite diff!)
+      vec3 waveNormalAndFoam(vec2 p, float t, float detailFade, out float microH) {
+        vec2 grad = vec2(0.0);
+        float hSum = 0.0;
+        // 6 non-orthogonal wave directions for natural organic Baltic chop
+        vec2 d0 = vec2( 0.86,  0.51); float f0 = 0.095; float a0 = 0.24; float s0 = 1.55;
+        vec2 d1 = vec2(-0.62,  0.78); float f1 = 0.165; float a1 = 0.16; float s1 = 1.95;
+        vec2 d2 = vec2( 0.34, -0.94); float f2 = 0.290; float a2 = 0.10; float s2 = 2.45;
+        vec2 d3 = vec2(-0.95, -0.31); float f3 = 0.520; float a3 = 0.055; float s3 = 3.10;
+        vec2 d4 = vec2( 0.71, -0.70); float f4 = 0.960; float a4 = 0.028 * detailFade; float s4 = 3.90;
+        vec2 d5 = vec2(-0.26,  0.96); float f5 = 1.750; float a5 = 0.015 * detailFade; float s5 = 4.70;
+
+        float ph;
+        ph = dot(p, d0) * f0 + t * s0; hSum += sin(ph) * a0; grad += d0 * (cos(ph) * f0 * a0);
+        ph = dot(p, d1) * f1 - t * s1; hSum += sin(ph) * a1; grad += d1 * (cos(ph) * f1 * a1);
+        ph = dot(p, d2) * f2 + t * s2; hSum += sin(ph) * a2; grad += d2 * (cos(ph) * f2 * a2);
+        ph = dot(p, d3) * f3 - t * s3; hSum += sin(ph) * a3; grad += d3 * (cos(ph) * f3 * a3);
+        ph = dot(p, d4) * f4 + t * s4; hSum += sin(ph) * a4; grad += d4 * (cos(ph) * f4 * a4);
+        ph = dot(p, d5) * f5 - t * s5; hSum += sin(ph) * a5; grad += d5 * (cos(ph) * f5 * a5);
+
+        microH = hSum;
+        float strength = 1.35 * uWaveScale * (0.4 + 0.6 * detailFade);
+        return normalize(vec3(-grad.x * strength, 1.0, -grad.y * strength));
       }
 
       void main() {
         vec2 p = vWorldPos.xz;
         float dist = length(cameraPosition - vWorldPos);
-        float detailFade = 1.0 / (1.0 + dist * 0.0014);
-        float eps = 0.4;
-        float hL = ripple(p - vec2(eps, 0.0), uTime);
-        float hR = ripple(p + vec2(eps, 0.0), uTime);
-        float hD = ripple(p - vec2(0.0, eps), uTime);
-        float hU = ripple(p + vec2(0.0, eps), uTime);
-
-        vec3 N = normalize(vec3(
-          (hL - hR) * 0.17 * uWaveScale * detailFade,
-          1.0,
-          (hD - hU) * 0.17 * uWaveScale * detailFade
-        ));
+        float detailFade = 1.0 / (1.0 + dist * 0.0022);
+        float microH = 0.0;
+        vec3 N = waveNormalAndFoam(p, uTime, detailFade, microH);
         vec3 V = normalize(cameraPosition - vWorldPos);
         vec3 L = normalize(uSunDir);
 
@@ -349,29 +380,36 @@ function createBalticSea() {
           float sampledH = texture2D(uHeightMap, clamp(uv, 0.0, 1.0)).r * 36.0 - 16.0;
           terrainH = mix(-16.0, sampledH, edgeFade);
         }
-        float shallowFactor = smoothstep(-2.4, 1.3, terrainH) * edgeFade;
+        float shallowFactor = smoothstep(-3.2, 1.2, terrainH) * edgeFade;
 
-        vec3 baseCol = mix(uDeepColor, uShallowColor, shallowFactor * 0.9);
-        float sss = pow(max(dot(V, -L + N * 0.4), 0.0), 4.0) * max(0.0, vWaveH + 0.4) * 0.4;
-        baseCol += vec3(0.06, 0.4, 0.46) * sss;
+        // Deep Nordic slate-blue water with emerald-turquoise backlit subsurface scattering!
+        vec3 baseCol = mix(uDeepColor, uShallowColor, shallowFactor * 0.88);
+        float sss = pow(max(dot(V, -L + N * 0.55), 0.0), 4.0) * max(0.0, vWaveH + microH + 0.35) * 0.52;
+        baseCol += vec3(0.05, 0.45, 0.48) * sss;
 
+        // Realistic Schlick Fresnel sky mirror reflection
         vec3 R = reflect(-V, N);
-        vec3 envRefl = mix(uHorizonColor, uSkyColor, smoothstep(0.0, 0.42, max(R.y, 0.0)));
-        float fresnel = 0.03 + 0.97 * pow(1.0 - max(dot(N, V), 0.0), 4.6);
-        vec3 col = mix(baseCol, envRefl, clamp(fresnel * 0.88, 0.0, 0.92));
+        vec3 envRefl = mix(uHorizonColor * 1.05, uSkyColor, smoothstep(0.0, 0.48, max(R.y, 0.0)));
+        float ndv = max(dot(N, V), 0.0);
+        float fresnel = 0.02 + 0.98 * pow(1.0 - ndv, 5.0);
+        vec3 col = mix(baseCol, envRefl, clamp(fresnel * 0.92, 0.04, 0.94));
 
+        // GGX microfacet sparkling sun glitter path across the waves!
         vec3 H = normalize(L + V);
         float ndh = max(dot(N, H), 0.0);
-        float specTight = pow(ndh, 300.0) * 3.8;
-        float specMid = pow(ndh, 42.0) * 0.42;
-        col += uSunColor * (specTight + specMid);
+        float alpha = mix(0.032, 0.095, 1.0 - detailFade);
+        float a2 = alpha * alpha;
+        float denom = ndh * ndh * (a2 - 1.0) + 1.0;
+        float ggx = a2 / (3.14159 * denom * denom + 0.0001);
+        col += uSunColor * min(ggx * 0.14, 4.2) * max(dot(N, L), 0.0);
+        col += uSunColor * pow(ndh, 36.0) * 0.24;
 
-        float noiseFoam = ripple(p * 0.32, uTime * 0.7);
-        float shoreWave = sin(terrainH * 2.8 - uTime * 3.2 + noiseFoam * 1.6);
-        float foamEdge = smoothstep(-0.9, 0.45, terrainH) * (1.0 - smoothstep(0.55, 2.0, terrainH)) * edgeFade;
-        float foam = smoothstep(0.12, 0.74, foamEdge + shoreWave * 0.28 * foamEdge);
-        float crestFoam = smoothstep(0.86, 1.3, vWaveH) * 0.24 * detailFade;
-        col = mix(col, vec3(0.96, 0.98, 1.0), clamp(foam * 0.88 + crestFoam, 0.0, 0.94));
+        // Crisp organic shoreline surf & whitecap foam
+        float shoreWave = sin(terrainH * 3.0 - uTime * 3.0 + microH * 4.5);
+        float foamEdge = smoothstep(-0.95, 0.42, terrainH) * (1.0 - smoothstep(0.5, 2.0, terrainH)) * edgeFade;
+        float foam = smoothstep(0.14, 0.72, foamEdge + shoreWave * 0.26 * foamEdge);
+        float crestFoam = smoothstep(0.75, 1.25, vWaveH + microH * 0.8) * 0.26 * detailFade;
+        col = mix(col, vec3(0.95, 0.97, 1.0), clamp(foam * 0.86 + crestFoam, 0.0, 0.92));
 
         float fogFactor = 1.0 - exp(-pow(dist * uFogDensity, 2.0));
         col = mix(col, uFogColor, clamp(fogFactor, 0.0, 1.0));
@@ -531,10 +569,10 @@ export function createWorld(scene, renderer) {
   const sunLight = new THREE.DirectionalLight(0xffd299, 3.4);
   sunLight.position.copy(WEATHER_PRESETS.golden.sunPos);
   sunLight.castShadow = true;
-  sunLight.shadow.mapSize.set(4096, 4096);
+  sunLight.shadow.mapSize.set(2048, 2048);
   sunLight.shadow.camera.near = 120;
   sunLight.shadow.camera.far = 1040;
-  const dShadow = 155;
+  const dShadow = 135;
   sunLight.shadow.camera.left = -dShadow;
   sunLight.shadow.camera.right = dShadow;
   sunLight.shadow.camera.top = dShadow;

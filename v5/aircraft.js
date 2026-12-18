@@ -65,36 +65,77 @@ export function createAircraftManager(scene) {
   let machCone = null;
   const wreckageTemplates = {};
 
+  // Procedural 512x512 Brushed Aerospace Panel-Line & Rivet Bump Map (zero runtime cost!)
+  function createAerospacePanelBump() {
+    const c = document.createElement('canvas'); c.width = 512; c.height = 512;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#808080'; ctx.fillRect(0, 0, 512, 512);
+    // Subtle brushed titanium sheen
+    for (let y = 0; y < 512; y += 2) {
+      const v = 122 + Math.floor(Math.random() * 14);
+      ctx.fillStyle = `rgb(${v},${v},${v})`;
+      ctx.fillRect(0, y, 512, 1);
+    }
+    // Recessed aerospace panel seams
+    ctx.strokeStyle = '#3a3a3a'; ctx.lineWidth = 2;
+    for (let i = 64; i < 512; i += 64) {
+      ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(512, i); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, 512); ctx.stroke();
+    }
+    // Micro rivets along seams
+    ctx.fillStyle = '#a8a8a8';
+    for (let y = 64; y < 512; y += 64) {
+      for (let x = 8; x < 512; x += 16) {
+        ctx.fillRect(x, y - 5, 2, 2);
+        ctx.fillRect(x, y + 4, 2, 2);
+      }
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(2, 2);
+    return tex;
+  }
+  const panelBump = createAerospacePanelBump();
+
   const redPaint = new THREE.MeshPhysicalMaterial({
     color: 0xd92d20,
-    roughness: 0.18,
-    metalness: 0.25,
+    roughness: 0.16,
+    metalness: 0.28,
+    bumpMap: panelBump,
+    bumpScale: 0.04,
     clearcoat: 1.0,
-    clearcoatRoughness: 0.08,
-    envMapIntensity: 1.5,
+    clearcoatRoughness: 0.06,
+    envMapIntensity: 1.75,
   });
   const creamPaint = new THREE.MeshPhysicalMaterial({
     color: 0xf8f3eb,
-    roughness: 0.22,
-    metalness: 0.12,
+    roughness: 0.2,
+    metalness: 0.14,
+    bumpMap: panelBump,
+    bumpScale: 0.03,
     clearcoat: 0.95,
-    clearcoatRoughness: 0.1,
-    envMapIntensity: 1.3,
+    clearcoatRoughness: 0.08,
+    envMapIntensity: 1.5,
   });
   const stealthTitanium = new THREE.MeshPhysicalMaterial({
-    color: 0x6b7c91,
-    roughness: 0.24,
-    metalness: 0.85,
-    clearcoat: 0.65,
-    clearcoatRoughness: 0.18,
-    envMapIntensity: 1.85,
+    color: 0x73859c,
+    roughness: 0.22,
+    metalness: 0.88,
+    bumpMap: panelBump,
+    bumpScale: 0.08,
+    clearcoat: 0.72,
+    clearcoatRoughness: 0.14,
+    envMapIntensity: 2.15,
   });
   const stealthDark = new THREE.MeshPhysicalMaterial({
-    color: 0x2c3747,
-    roughness: 0.28,
-    metalness: 0.82,
-    clearcoat: 0.5,
-    envMapIntensity: 1.6,
+    color: 0x334154,
+    roughness: 0.26,
+    metalness: 0.84,
+    bumpMap: panelBump,
+    bumpScale: 0.07,
+    clearcoat: 0.55,
+    clearcoatRoughness: 0.16,
+    envMapIntensity: 1.85,
   });
   const goldCanopy = new THREE.MeshPhysicalMaterial({
     color: 0xfde68a,
