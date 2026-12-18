@@ -156,6 +156,26 @@ export function createFolkemodet(scene) {
   addPart(new THREE.IcosahedronGeometry(0.55, 1), domeX, domeY + 12.6, domeZ, 10.5, 6.2, 10.5, 0, mats.domeWood, 'domen', 1800000);
 
   // =========================================================================
+  // 1B. GIANT GLOWING "FOLKEMØDET" HARBOUR ARCH + FESTIVE BUNTING STRINGS!
+  // =========================================================================
+  const archMat = new THREE.MeshStandardMaterial({ color: 0xe11d48, emissive: 0x9f1239, emissiveIntensity: 0.65, roughness: 0.4 });
+  const archGold = new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xca8a04, emissiveIntensity: 1.4, roughness: 0.3 });
+  // Twin tall crimson harbour entrance towers + overhead banner span
+  addPart(unitBox, -16, 13.5, 10, 2.2, 18, 2.2, 0.2, archMat, 'stage', 450000);
+  addPart(unitBox, 10, 13.5, 16, 2.2, 18, 2.2, 0.2, archMat, 'stage', 450000);
+  addPart(unitBox, -3, 21.5, 13, 28, 3.6, 2.4, -0.22, archGold, 'stage', 950000);
+
+  // Festive colored pennant bunting flags strung across the harbour promenade
+  const buntingCols = [mats.tentRed, mats.tentBlue, mats.tentGold, mats.tentGreen, mats.tentWhite];
+  for (let i = 0; i < 16; i++) {
+    const t = i / 15;
+    const bx = -44 + t * 52;
+    const bz = -16 + Math.sin(t * Math.PI) * 14;
+    const sag = Math.sin(t * Math.PI) * 3.2;
+    addPart(pyramidGeo, bx, 15.5 - sag, bz, 1.8, 2.2, 1.8, 0, buntingCols[i % buntingCols.length], 'tent', 120000);
+  }
+
+  // =========================================================================
   // 2. HOVEDSCENEN — Main Festival Concert & Debate Stage (Kæmpestranden)
   // =========================================================================
   const stX = -46, stZ = 24, stY = Math.max(5.2, getFolkemodetTerrainHeight(stX, stZ));
@@ -292,17 +312,18 @@ export function createFolkemodet(scene) {
   // =========================================================================
   // 7. FLOATING FESTIVAL SKY BALLOONS (Fly through or Snipe for Bonus Points!)
   // =========================================================================
-  const balGeo = new THREE.SphereGeometry(5.5, 16, 12);
+  // Giant Festival Sky Balloons (easier to see & super fun to pop!)
+  const balGeo = new THREE.SphereGeometry(7.2, 18, 14);
   const balCols = [0xef4444, 0x3b82f6, 0xf59e0b, 0x10b981, 0xec4899, 0x06b6d4];
   const balSpots = [
-    [-26, 48, -18], [-46, 56, 24], [14, 44, -16], [-10, 52, 26], [30, 50, 8], [-35, 62, -40],
+    [-26, 44, -18], [-46, 50, 24], [14, 40, -16], [-10, 48, 26], [30, 46, 8], [-35, 56, -40],
   ];
   balSpots.forEach(([bx, by, bz], i) => {
     const m = new THREE.Mesh(balGeo, new THREE.MeshStandardMaterial({
       color: balCols[i % balCols.length],
       emissive: balCols[i % balCols.length],
-      emissiveIntensity: 0.25,
-      roughness: 0.35,
+      emissiveIntensity: 0.55,
+      roughness: 0.3,
     }));
     m.position.set(bx, by, bz);
     root.add(m);

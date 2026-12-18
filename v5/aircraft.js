@@ -3,8 +3,8 @@ import * as THREE from 'three';
 export const AIRCRAFT_SPECS = {
   jet: {
     id: 'jet',
-    cruiseSpeed: 105,
-    boostSpeed: 215, // Mach 1+ capable!
+    cruiseSpeed: 68,
+    boostSpeed: 152, // Mach 1+ capable on boost!
     turnRate: 1.9,
     pitchRate: 1.65,
     blastMult: 1.55,
@@ -17,8 +17,8 @@ export const AIRCRAFT_SPECS = {
   },
   prop: {
     id: 'prop',
-    cruiseSpeed: 64,
-    boostSpeed: 104,
+    cruiseSpeed: 48,
+    boostSpeed: 88,
     turnRate: 1.65,
     pitchRate: 1.45,
     blastMult: 1.05,
@@ -31,8 +31,8 @@ export const AIRCRAFT_SPECS = {
   },
   heavy: {
     id: 'heavy',
-    cruiseSpeed: 56,
-    boostSpeed: 92,
+    cruiseSpeed: 42,
+    boostSpeed: 76,
     turnRate: 1.15,
     pitchRate: 1.05,
     blastMult: 2.0,

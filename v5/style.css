@@ -1050,32 +1050,82 @@ body.skin-quake .action-dock { bottom: 62px; }
   transition: opacity 0.12s ease-out;
 }
 
-/* Secret Boss HP Bar */
+/* Secret Boss HP Bar — cleanly BELOW top-row buttons, NEVER overlaps! */
 .boss-bar {
-  position: fixed; top: max(14px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%);
-  z-index: 25; width: min(360px, 62vw);
-  background: rgba(15, 10, 26, 0.84); border: 1px solid rgba(245, 158, 11, 0.55);
-  border-radius: 12px; padding: 7px 12px; backdrop-filter: blur(8px);
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+  position: fixed;
+  top: calc(max(12px, env(safe-area-inset-top)) + 44px);
+  left: 50%; transform: translateX(-50%);
+  z-index: 22; width: min(310px, 84vw);
+  background: rgba(15, 10, 26, 0.76); border: 1px solid rgba(245, 158, 11, 0.5);
+  border-radius: 10px; padding: 5px 10px; backdrop-filter: blur(8px);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+  pointer-events: none;
 }
 .boss-bar-head {
-  display: flex; justify-content: space-between; font-size: 11px; font-weight: 800;
-  letter-spacing: 0.08em; color: #fde68a; margin-bottom: 5px;
+  display: flex; justify-content: space-between; font-size: 10px; font-weight: 800;
+  letter-spacing: 0.06em; color: #fde68a; margin-bottom: 4px; white-space: nowrap;
 }
-.boss-bar-track { height: 8px; background: rgba(255,255,255,0.12); border-radius: 999px; overflow: hidden; }
+.boss-bar-track { height: 6px; background: rgba(255,255,255,0.12); border-radius: 999px; overflow: hidden; }
 .boss-bar-fill {
   height: 100%; width: 100%;
   background: linear-gradient(90deg, #dc2626, #f59e0b, #fde047);
   transition: width 0.15s ease-out;
 }
 
-/* Fighter-Jet Pitch Ladder HUD */
+/* Slim non-overlapping Stunt Toast positioned cleanly below Boss Bar */
+.stunt-feed {
+  top: calc(max(12px, env(safe-area-inset-top)) + 86px) !important;
+  gap: 4px !important;
+}
+.stunt-toast {
+  padding: 5px 12px !important;
+  font-size: 11px !important;
+  font-weight: 800 !important;
+  border-radius: 999px !important;
+  background: rgba(15, 23, 42, 0.78) !important;
+  border: 1px solid rgba(251, 146, 60, 0.65) !important;
+  box-shadow: 0 4px 14px rgba(0,0,0,0.4) !important;
+}
+
+/* Compact Reticle Label (never spans across screen!) */
+.reticle-diamond { width: 18px !important; height: 18px !important; }
+.reticle-label {
+  padding: 2px 7px !important;
+  font-size: 9.5px !important;
+  border-radius: 5px !important;
+  max-width: 150px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Multi-Enemy Screen-Space Tactical Beacons */
+.enemy-markers { position: fixed; inset: 0; pointer-events: none; z-index: 14; }
+.e-pin {
+  position: fixed; transform: translate(-50%, -50%);
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.e-dot {
+  width: 10px; height: 10px; transform: rotate(45deg);
+  border: 2px solid #fff; box-shadow: 0 0 10px currentColor;
+}
+.e-tag {
+  font-size: 8.5px; font-weight: 800; letter-spacing: 0.04em;
+  padding: 1px 5px; border-radius: 4px;
+  background: rgba(8, 13, 22, 0.78); color: #f8fafc; white-space: nowrap;
+}
+.e-pin.t-flak { color: #ef4444; } .e-pin.t-flak .e-dot { background: #ef4444; border-color: #fecaca; }
+.e-pin.t-ferry { color: #38bdf8; } .e-pin.t-ferry .e-dot { background: #0284c7; border-color: #bae6fd; }
+.e-pin.t-pottery { color: #f59e0b; } .e-pin.t-pottery .e-dot { background: #d97706; border-color: #fde68a; }
+.e-pin.t-balloon { color: #34d399; } .e-pin.t-balloon .e-dot { background: #10b981; border-color: #a7f3d0; }
+
+/* True-Horizon Fighter-Jet Pitch Ladder HUD (spans 72dvh so 0° stays locked to real horizon!) */
 .pitch-mask {
   position: relative;
-  width: 210px; height: 150px;
+  width: 220px; height: 72dvh;
   overflow: hidden;
-  -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 18%, #000 82%, transparent 100%);
-  mask-image: linear-gradient(180deg, transparent 0%, #000 18%, #000 82%, transparent 100%);
+  -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 14%, #000 86%, transparent 100%);
+  mask-image: linear-gradient(180deg, transparent 0%, #000 14%, #000 86%, transparent 100%);
   pointer-events: none;
 }
 .pitch-ladder {
@@ -1198,6 +1248,61 @@ body.skin-quake .action-dock { bottom: 62px; }
   font-size: 12px; font-weight: 700; color: #fde68a; text-align: center;
 }
 
+/* Score Name Entry + Inline High Score Leaderboard */
+.score-submit-box {
+  display: flex; align-items: center; gap: 7px; margin-top: 10px;
+  padding: 8px; border-radius: 10px;
+  background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.12);
+}
+.score-grade {
+  width: 34px; height: 34px; border-radius: 8px; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+  font-weight: 900; font-size: 18px; color: #0b111b;
+  background: linear-gradient(135deg, #fde047, #f59e0b);
+}
+.name-input {
+  flex: 1; min-width: 0; height: 34px; padding: 0 10px; border-radius: 8px;
+  border: 1px solid rgba(255,255,255,0.2); background: rgba(9, 13, 20, 0.85);
+  color: #fff; font-size: 13px; font-weight: 600; outline: none;
+  user-select: text; -webkit-user-select: text;
+}
+.name-input:focus { border-color: #ff7338; }
+.btn-save-score {
+  height: 34px; padding: 0 12px; border-radius: 8px; border: none;
+  background: #e85d26; color: #fff; font-weight: 800; font-size: 12px; cursor: pointer;
+}
+.btn-skip-score {
+  height: 34px; padding: 0 9px; border-radius: 8px;
+  border: 1px solid rgba(255,255,255,0.18); background: transparent;
+  color: #94a3b8; font-weight: 600; font-size: 11.5px; cursor: pointer;
+}
+.result-lb {
+  margin-top: 10px; padding: 9px; border-radius: 10px;
+  background: rgba(9, 13, 20, 0.72); border: 1px solid rgba(255,255,255,0.1);
+}
+.lb-tabs { display: flex; gap: 5px; margin-bottom: 8px; }
+.lb-tab {
+  flex: 1; padding: 5px 6px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.12);
+  background: transparent; color: #94a3b8; font-size: 11px; font-weight: 700; cursor: pointer;
+}
+.lb-tab.active { background: #f3f0ea; color: #090d14; border-color: #f3f0ea; }
+.lb-rows { display: flex; flex-direction: column; gap: 4px; max-height: 140px; overflow-y: auto; }
+.lb-row {
+  display: grid; grid-template-columns: 24px 1fr auto auto; gap: 8px; align-items: center;
+  padding: 4px 7px; border-radius: 6px; font-size: 12px;
+  background: rgba(255,255,255,0.03);
+}
+.lb-row.me { background: rgba(232, 93, 38, 0.22); border: 1px solid rgba(255, 115, 56, 0.5); }
+.lb-rank { font-family: ui-monospace, monospace; font-weight: 800; color: #fbbf24; }
+.lb-name { font-weight: 700; color: #f8fafc; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lb-lvl { font-size: 10px; color: #94a3b8; }
+.lb-pts { font-family: ui-monospace, monospace; font-weight: 800; color: #38f8ff; }
+
+/* Cinema Fullscreen mode fallback (for iOS Safari where Fullscreen API is unavailable) */
+body.cinema-mode .back-pill,
+body.cinema-mode .hud-left,
+body.cinema-mode .boss-bar { opacity: 0.28; transition: opacity 0.2s; }
+
 @media (max-width: 760px) {
   .action-dock, .wolf-bar, .quake-bar, .cs16-bottom, .mc-hud, .ruin-bar {
     display: none !important;
@@ -1205,8 +1310,14 @@ body.skin-quake .action-dock { bottom: 62px; }
   .hud-right { gap: 5px; }
   .circle-btn { width: 34px; height: 34px; font-size: 14px; }
   .circle-btn svg { width: 16px; height: 16px; }
+  .back-pill { padding: 7px 10px 7px 7px; font-size: 12px; }
+  #ver-active-pill { display: none; }
   .map-picker-3 { grid-template-columns: 1fr; }
   .result-grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .result-card { max-height: 92dvh; overflow-y: auto; padding: 16px; }
+  .primary-missile { width: 68px !important; height: 68px !important; }
+  .sec-round { width: 40px !important; height: 40px !important; font-size: 15px !important; }
+  .mini-act { width: 38px !important; height: 38px !important; }
 }
 
 @media (max-height: 480px) {

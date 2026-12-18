@@ -3,12 +3,12 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>Hammershus 3D — 12 Playable Demolition Editions</title>
-  <meta name="description" content="Fly into Bornholm's iconic Hammershus castle ruin with zero minimum altitude — across 7 standalone classic game engines and 5 3D flight evolution builds." />
+  <title>Hammershus 3D — Bornholm Flight &amp; Demolition</title>
+  <meta name="description" content="3-level Bornholm flight campaign (Hammershus, Folkemødet Allinge Harbour, Secret Boss Krøllebølle), live High Score Leaderboard, and standout retro/voxel bonus modes." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./launcher.css?v=13" />
+  <link rel="stylesheet" href="./launcher.css?v=14" />
 </head>
 <body>
   <div class="ambient-bg" aria-hidden="true"></div>
@@ -21,11 +21,11 @@
       </a>
 
       <nav class="header-nav" aria-label="Primary">
-        <a class="nav-link" href="#editions">Game Editions</a>
-        <a class="nav-link" href="#evolution">Campaign &amp; V1–V5</a>
+        <a class="nav-link" href="#campaign">Campaign</a>
+        <a class="nav-link" href="#leaderboard">High Scores</a>
+        <a class="nav-link" href="#bonus">Bonus Modes</a>
         <a class="nav-link" href="#changelog">Changelog</a>
-        <button id="btn-random" class="nav-pill" type="button" title="Launch a random edition">🎲 Random</button>
-        <button id="global-invert-y" class="y-toggle" type="button" title="Toggle Y-axis inversion across all games (default: Inverted)">
+        <button id="global-invert-y" class="y-toggle" type="button" title="Toggle Y-axis inversion across all games">
           <span class="y-dot" aria-hidden="true"></span>
           <span id="global-invert-label">Y-Axis: Inverted</span>
         </button>
@@ -34,86 +34,104 @@
   </header>
 
   <main class="shell">
-    <!-- Full-Bleed Cinematic Autoplaying Video Hero (V5 Flagship) -->
-    <section class="hero" aria-label="Featured edition">
+    <!-- Clean Cinematic Hero -->
+    <section class="hero" aria-label="Featured campaign">
       <div class="hero-media" id="hero-media"></div>
       <div class="hero-scrim" aria-hidden="true"></div>
 
       <div class="hero-content">
         <div class="hero-eyebrow">
           <span class="live-dot" aria-hidden="true"></span>
-          3-LEVEL CAMPAIGN · HAMMERSHUS → FOLKEMØDET → 👑 SECRET BOSS: KRØLLEBØLLE
+          BORNHOLM 3-LEVEL CAMPAIGN · ZERO ALTITUDE FLOOR
         </div>
         <h1 class="hero-title">Demolish Bornholm.<br /><span>No altitude floor.</span></h1>
         <p class="hero-desc">
-          Start at <strong>Level 1: Hammershus</strong> with Pitch Ladder HUD, 6-missile salvo cooldown, <strong>Færgen</strong> &amp; <strong>Keramikerne</strong>, and active <strong>Antiluftskyts</strong> — advance to <strong>Level 2: Folkemødet</strong> and unlock the giant <strong>Secret Boss: Krøllebølle</strong>.
+          Fly into <strong>Hammershus</strong>, dodge active <strong>Antiluftskyts</strong>, blast <strong>Folkemødet</strong> in Allinge Harbour, and face the giant <strong>Secret Boss: Krøllebølle</strong>.
         </p>
         <div class="hero-actions">
           <a class="btn-primary" href="./v5/">
             <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M3.5 2.3a.8.8 0 0 1 1.2-.7l9 5.7a.8.8 0 0 1 0 1.4l-9 5.7a.8.8 0 0 1-1.2-.7V2.3Z"/></svg>
-            Play Level 1: Hammershus
+            Play Campaign (Level 1)
           </a>
-          <a class="btn-ghost" href="./v5/?map=folkemodet">⛵ Level 2: Folkemødet</a>
-          <a class="btn-ghost btn-boss-ghost" href="./v5/?map=boss">👑 Secret Boss: Krøllebølle</a>
+          <a class="btn-ghost" href="#leaderboard">🏆 High Scores</a>
         </div>
       </div>
     </section>
 
-    <!-- Live Arcade Stats & Quick Filter Bar -->
-    <section class="arcade-bar" aria-label="Progress and filters">
-      <div class="arcade-metrics">
-        <div class="metric">
-          <span class="metric-lbl">EDITIONS PLAYED</span>
-          <strong class="metric-val" id="stat-played">0 / 12</strong>
-        </div>
-        <div class="metric-sep" aria-hidden="true"></div>
-        <div class="metric">
-          <span class="metric-lbl">PEAK DESTRUCTION</span>
-          <strong class="metric-val accent" id="stat-peak">0%</strong>
-        </div>
-        <div class="metric-sep" aria-hidden="true"></div>
-        <div class="metric">
-          <span class="metric-lbl">EST. RUIN DAMAGE</span>
-          <strong class="metric-val" id="stat-dkk">0 KR.</strong>
-        </div>
-      </div>
-
-      <div class="filter-pills" role="tablist" aria-label="Filter editions">
-        <button class="f-pill active" data-filter="all" type="button">All (14)</button>
-        <button class="f-pill" data-filter="games" type="button">Game Engines (7)</button>
-        <button class="f-pill" data-filter="evo" type="button">Campaign &amp; V1–V5 (7)</button>
-      </div>
-    </section>
-
-    <!-- Section 1: 7 Genuine Standalone Game Engines -->
-    <section class="section" id="editions" aria-labelledby="editions-heading">
+    <!-- Section 1: 3-Level Bornholm Campaign -->
+    <section class="section" id="campaign" aria-labelledby="campaign-heading">
       <div class="section-head">
         <div>
-          <p class="section-kicker">STANDALONE ENGINES</p>
-          <h2 class="section-title" id="editions-heading">7 Real Game Editions</h2>
+          <p class="section-kicker">MAIN GAME · V5 NEXT-GEN</p>
+          <h2 class="section-title" id="campaign-heading">3-Level Bornholm Campaign</h2>
         </div>
         <p class="section-sub">
-          Not post-processing filters. Every card launches its own dedicated engine, weapons, HUD, killstreaks, and synthesized audio.
+          True 3D horizon Pitch Ladder, 6-missile salvo cooldown, Bornholmslinjen Ferry, Ceramics Studio, and active AA Flak.
         </p>
       </div>
-      <div class="card-grid" id="grid-games"></div>
+      <div class="card-grid" id="grid-campaign"></div>
     </section>
 
-    <!-- Section 2: V1 -> V5 Flight Evolution Benchmark -->
+    <!-- Section 2: Live High Score Leaderboard (Today / Week / Month / All Time) -->
+    <section class="section" id="leaderboard" aria-labelledby="lb-heading">
+      <div class="section-head">
+        <div>
+          <p class="section-kicker">HALL OF FAME</p>
+          <h2 class="section-title" id="lb-heading">High Score Leaderboard</h2>
+        </div>
+        <p class="section-sub">
+          Save your name at the end of any mission and climb the Bornholm rankings across Today, This Week, This Month, and All Time.
+        </p>
+      </div>
+
+      <div class="lb-card">
+        <div class="lb-controls">
+          <div class="lb-tab-group" id="home-lb-period">
+            <button class="f-pill active" data-period="today" type="button">Today</button>
+            <button class="f-pill" data-period="week" type="button">This Week</button>
+            <button class="f-pill" data-period="month" type="button">This Month</button>
+            <button class="f-pill" data-period="all" type="button">All Time</button>
+          </div>
+          <div class="lb-tab-group" id="home-lb-level">
+            <button class="f-pill active" data-lvl="all" type="button">All Maps</button>
+            <button class="f-pill" data-lvl="1" type="button">Hammershus</button>
+            <button class="f-pill" data-lvl="2" type="button">Folkemødet</button>
+            <button class="f-pill" data-lvl="3" type="button">Krøllebølle</button>
+          </div>
+        </div>
+        <div class="home-lb-table" id="home-lb-rows"></div>
+      </div>
+    </section>
+
+    <!-- Section 3: 3 Standout Bonus Modes (Only the truly unique, authentic engines!) -->
+    <section class="section" id="bonus" aria-labelledby="bonus-heading">
+      <div class="section-head">
+        <div>
+          <p class="section-kicker">CURATED BONUS MODES</p>
+          <h2 class="section-title" id="bonus-heading">3 Standalone Editions</h2>
+        </div>
+        <p class="section-sub">
+          Trimmed to only the most distinct, genuinely unique engines — each built from scratch with its own controls and audio.
+        </p>
+      </div>
+      <div class="card-grid" id="grid-bonus"></div>
+    </section>
+
+    <!-- Section 4: Flight Evolution Archive (V1 -> V4) -->
     <section class="section" id="evolution" aria-labelledby="evolution-heading">
       <div class="section-head">
         <div>
           <p class="section-kicker">MODEL BENCHMARK ARCHIVE</p>
-          <h2 class="section-title" id="evolution-heading">Flight Evolution · V1 to V5</h2>
+          <h2 class="section-title" id="evolution-heading">Early Versions · V1 to V4</h2>
         </div>
         <p class="section-sub">
-          Every major generation preserved side-by-side — from the first prototype to V5 Next-Gen Sunset with homing missiles, carpet bombs, and powder-keg chain blasts.
+          Every earlier generation preserved so you can compare the progression from the first prototype to V5.
         </p>
       </div>
-      <div class="evo-grid" id="grid-evolution"></div>
+      <div class="evo-grid-4" id="grid-evolution"></div>
     </section>
 
-    <!-- Section 3: Release Changelog -->
+    <!-- Section 5: Release Changelog -->
     <section class="section changelog-sec" id="changelog" aria-labelledby="changelog-heading">
       <div class="section-head">
         <div>
@@ -121,7 +139,7 @@
           <h2 class="section-title" id="changelog-heading">Changelog</h2>
         </div>
         <p class="section-sub">
-          Every upgrade from the original zero-altitude Hammershus prototype to Bornholm's 3-level campaign, AA flak, and Secret Boss Krøllebølle.
+          Full evolution from the original zero-altitude prototype to true-horizon HUD, AA Flak, Leaderboard, and Krøllebølle.
         </p>
       </div>
       <div class="changelog-list" id="changelog-list"></div>
@@ -131,10 +149,10 @@
   <footer class="site-footer">
     <div class="shell footer-inner">
       <span>Hammershus 3D · 100% original procedural WebGL &amp; Canvas engines</span>
-      <span>Tip: Press <kbd>I</kbd> in any game to toggle Y-axis invert</span>
+      <span>Tip: Press <kbd>I</kbd> to flip Y-axis · <kbd>V</kbd> for Fullscreen</span>
     </div>
   </footer>
 
-  <script src="./launcher.js?v=13"></script>
+  <script type="module" src="./launcher.js?v=14"></script>
 </body>
 </html>

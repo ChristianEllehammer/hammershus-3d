@@ -10,6 +10,7 @@ import { createHammershus } from './castle.js';
 import { createFolkemodet, getFolkemodetTerrainHeight } from './folkemodet.js';
 import { createKrollebolleBoss, getBossTerrainHeight } from './krollebolle.js';
 import { createBornholmExtras } from './extras.js';
+import { saveScore, filterScores, getSavedPlayerName, levelLabel, computeGrade } from './leaderboard.js';
 import { createAircraftManager } from './aircraft.js';
 import { createSmokeFireTexture } from './pbr.js';
 import { getActiveStyleId, applyStyleToWorld, initStyleHUD, GAME_STYLES } from './styles.js?v=7';
@@ -182,12 +183,12 @@ function formatDKK(val) {
 
 function showStuntToast(text) {
   const feed = document.getElementById('stunt-feed');
-  while (feed.children.length >= 2) feed.firstElementChild.remove();
+  while (feed.children.length >= 1) feed.firstElementChild.remove();
   const el = document.createElement('div');
   el.className = 'stunt-toast';
   el.textContent = text;
   feed.appendChild(el);
-  setTimeout(() => el.remove(), 2200);
+  setTimeout(() => el.remove(), 1700);
 }
 
 // ============================================================================
@@ -409,13 +410,13 @@ function triggerFlakIfReady() {
 function addArcadePoints(basePts, label) {
   comboCount = Math.min(5, comboCount + 1);
   maxCombo = Math.max(maxCombo, comboCount);
-  comboTimer = 4.2;
-  const pts = Math.round(basePts * comboCount);
+  comboTimer = 5.0;
+  // Clean skill-based multiplier: x1.0, x1.5, x2.0, x2.5, x3.0
+  const mult = 1 + (comboCount - 1) * 0.5;
+  const pts = Math.round(basePts * mult);
   arcadeScore += pts;
-  const elS = document.getElementById('val-score');
-  if (elS) elS.textContent = arcadeScore.toLocaleString();
   if (label && comboCount >= 2) {
-    showStuntToast(`+${pts.toLocaleString()} PTS (×${comboCount}) · ${label}`);
+    showStuntToast(`+${pts.toLocaleString()} (×${mult.toFixed(1)}) · ${label}`);
   }
   checkLevelAdvanceUnlock();
 }
@@ -453,7 +454,9 @@ function selectLevel(lvl, restartIfFlying = false) {
 
   if (currentLevel === 3) {
     world.applyWeather('storm');
-  } else if (world.weather === 'storm' && STATE.mode === 'menu') {
+  } else if (currentLevel === 2) {
+    world.applyWeather('golden'); // Bright, sunny June Folkemødet in Allinge!
+  } else {
     world.applyWeather('sunset');
   }
 
@@ -1036,6 +1039,7 @@ function resetFlight(rebuild = true) {
   document.getElementById('result-overlay').classList.add('hidden');
   document.getElementById('hud').classList.remove('hidden');
   document.getElementById('reticle').classList.remove('hidden');
+  document.getElementById('enemy-markers')?.classList.remove('hidden');
   document.getElementById('flight-hud-center').classList.remove('hidden');
   document.getElementById('btn-autodive')?.classList.remove('active');
   ['btn-slomo-hud', 'btn-slomo-top', 'btn-slomo-dock', 'btn-slomo-touch'].forEach((id) => {
@@ -1071,6 +1075,7 @@ const keys = {};
 const touchInput = { x: 0, y: 0, boost: false };
 
 window.addEventListener('keydown', (e) => {
+  if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
   keys[e.code] = true;
   if (e.code === 'KeyR' && STATE.mode !== 'menu') resetFlight(true);
   if (e.code === 'KeyC' && STATE.mode === 'flying') {
@@ -1282,10 +1287,19 @@ function toggleSlomo() {
 
 function toggleFullscreen() {
   const docEl = document.documentElement;
-  if (!document.fullscreenElement && !document.webkitFullscreenElement) {
-    (docEl.requestFullscreen || docEl.webkitRequestFullscreen)?.call(docEl)?.catch?.(() => {});
+  const canFS = !!(docEl.requestFullscreen || docEl.webkitRequestFullscreen);
+  if (canFS) {
+    if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+      const p = (docEl.requestFullscreen || docEl.webkitRequestFullscreen).call(docEl);
+      if (p && p.catch) p.catch(() => { document.body.classList.toggle('cinema-mode'); });
+    } else {
+      (document.exitFullscreen || document.webkitExitFullscreen)?.call(document)?.catch?.(() => {});
+    }
   } else {
-    (document.exitFullscreen || document.webkitExitFullscreen)?.call(document)?.catch?.(() => {});
+    // Graceful iOS Safari fallback: toggle clean Cinema Fullscreen HUD mode + scroll-hide address bar
+    const on = document.body.classList.toggle('cinema-mode');
+    window.scrollTo(0, 1);
+    showStuntToast(on ? '⛶ CINEMA FULLSCREEN ON' : '⛶ FULLSCREEN OFF');
   }
 }
 
@@ -1382,6 +1396,7 @@ function triggerCrash(point, kind, zone) {
   STATE.manualSlomo = false;
 
   document.getElementById('reticle').classList.add('hidden');
+  document.getElementById('enemy-markers')?.classList.add('hidden');
   document.getElementById('flight-hud-center').classList.add('hidden');
   document.getElementById('speed-vignette').style.opacity = '0';
   document.getElementById('btn-autodive')?.classList.remove('active');
@@ -1493,19 +1508,79 @@ function showResultOverlay() {
     desc.textContent = t('seaDesc');
   }
 
+  // Final structured score: Destruction (100/%) + Combat Score + Shield Survival Bonus + Clear Bonus
+  const destructionPts = destroyed * 100;
+  const shieldBonus = Math.round(jetArmor * 25);
+  const clearBonus = (currentLevel === 3 && krollebolleMap.isDefeated()) ? 15000 : destroyed >= 35 ? 2000 : 0;
+  const finalScore = destructionPts + arcadeScore + shieldBonus + clearBonus;
+  const grade = computeGrade(finalScore, destroyed, currentLevel);
+
   const elSpd = document.getElementById('res-speed'); if (elSpd) elSpd.textContent = `${STATE.lastImpactSpeed} ${t('speedUnit')}`;
   const elDmg = document.getElementById('res-dmg'); if (elDmg) elDmg.textContent = `${destroyed}%`;
-  const elScr = document.getElementById('res-score'); if (elScr) elScr.textContent = `${arcadeScore.toLocaleString()} (×${maxCombo})`;
+  const elScr = document.getElementById('res-score'); if (elScr) elScr.textContent = finalScore.toLocaleString();
   const elDkk = document.getElementById('res-dkk'); if (elDkk) elDkk.textContent = formatDKK(castle.getTotalDamageDKK());
+  const elGrade = document.getElementById('res-grade'); if (elGrade) elGrade.textContent = grade;
   const elBon = document.getElementById('res-bonuses');
   if (elBon) {
-    if (bonusKills.size > 0) {
-      elBon.classList.remove('hidden');
-      elBon.textContent = `Bonusmål ramt: ${Array.from(bonusKills).join(' · ')}`;
-    } else {
-      elBon.classList.add('hidden');
-    }
+    const parts = [];
+    if (clearBonus > 0) parts.push(`Clear +${clearBonus.toLocaleString()}`);
+    if (shieldBonus > 0) parts.push(`Skjold +${shieldBonus.toLocaleString()}`);
+    if (bonusKills.size > 0) parts.push(...Array.from(bonusKills));
+    elBon.classList.toggle('hidden', parts.length === 0);
+    elBon.textContent = parts.join(' · ');
   }
+
+  // Name entry / Skip + Inline Leaderboard
+  const subBox = document.getElementById('score-submit-box');
+  const lbBox = document.getElementById('result-lb');
+  const nameInp = document.getElementById('player-name-input');
+  let savedEntryId = null;
+  let activePeriod = 'today';
+
+  function renderResultLB() {
+    const rowsEl = document.getElementById('res-lb-rows');
+    if (!rowsEl) return;
+    const rows = filterScores(activePeriod, 'all');
+    if (!rows.length) {
+      rowsEl.innerHTML = `<div class="lb-row"><span class="lb-rank">-</span><span class="lb-name">Ingen scores endnu</span><span></span><span></span></div>`;
+      return;
+    }
+    rowsEl.innerHTML = rows.map((r, i) => `
+      <div class="lb-row ${r.id === savedEntryId ? 'me' : ''}">
+        <span class="lb-rank">#${i + 1}</span>
+        <span class="lb-name">${r.name}</span>
+        <span class="lb-lvl">${levelLabel(r.level)} · ${r.grade}</span>
+        <span class="lb-pts">${r.score.toLocaleString()}</span>
+      </div>
+    `).join('');
+  }
+
+  if (subBox && lbBox && nameInp) {
+    subBox.classList.remove('hidden');
+    lbBox.classList.add('hidden');
+    nameInp.value = getSavedPlayerName();
+    document.getElementById('btn-save-score').onclick = () => {
+      const saved = saveScore({ name: nameInp.value, score: finalScore, level: currentLevel, destruction: destroyed, grade });
+      savedEntryId = saved.id;
+      subBox.classList.add('hidden');
+      lbBox.classList.remove('hidden');
+      renderResultLB();
+    };
+    document.getElementById('btn-skip-score').onclick = () => {
+      subBox.classList.add('hidden');
+      lbBox.classList.remove('hidden');
+      renderResultLB();
+    };
+    document.querySelectorAll('#res-lb-tabs .lb-tab').forEach((tb) => {
+      tb.onclick = () => {
+        document.querySelectorAll('#res-lb-tabs .lb-tab').forEach((b) => b.classList.remove('active'));
+        tb.classList.add('active');
+        activePeriod = tb.dataset.period;
+        renderResultLB();
+      };
+    });
+  }
+
   document.getElementById('result-overlay').classList.remove('hidden');
 }
 
@@ -1789,10 +1864,28 @@ function updateFlying(dt, rawDt) {
   }
 
   vignetteEl.style.opacity = STATE.boosting ? '0.88' : '0';
-  const rollDeg = THREE.MathUtils.radToDeg(STATE.roll);
+
+  // TRUE 3D HORIZON PROJECTION! Locks the cyan 0° line DEAD ONTO the real 3D horizon!
+  const camFwd = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+  const camRight = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
+  const camUp = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion);
+  const camPitchRad = Math.asin(THREE.MathUtils.clamp(camFwd.y, -0.995, 0.995));
+  const camRollDeg = THREE.MathUtils.radToDeg(Math.atan2(camRight.y, camUp.y));
+  const vFovRad = THREE.MathUtils.degToRad(camera.fov);
+  const viewH = window.visualViewport?.height || window.innerHeight;
+  const focalPx = (viewH * 0.5) / Math.tan(vFovRad * 0.5);
+  const horizonPx = Math.tan(camPitchRad) * focalPx;
+
+  // Position every rung to its exact perspective-projected angular spacing
+  if (horizonEl) {
+    horizonEl.querySelectorAll('[data-deg]').forEach((el) => {
+      const deg = Number(el.dataset.deg);
+      const offPx = Math.tan(THREE.MathUtils.degToRad(deg)) * focalPx;
+      el.style.top = `calc(50% - ${offPx.toFixed(1)}px)`;
+    });
+    horizonEl.style.transform = `rotate(${camRollDeg.toFixed(2)}deg) translateY(${horizonPx.toFixed(1)}px)`;
+  }
   const pitchDeg = THREE.MathUtils.radToDeg(STATE.pitch);
-  const pitchPx = THREE.MathUtils.clamp(pitchDeg * 3.4, -108, 108);
-  horizonEl.style.transform = `rotate(${rollDeg}deg) translateY(${pitchPx}px)`;
   const pRead = document.getElementById('pitch-readout');
   if (pRead) pRead.textContent = `${pitchDeg >= 0 ? '+' : ''}${Math.round(pitchDeg)}°`;
 
@@ -1835,29 +1928,53 @@ function updateFlying(dt, rawDt) {
 
 function updateReticle() {
   const ret = document.getElementById('reticle');
-  const kegs = [...(castle.getStrategicTargets ? castle.getStrategicTargets() : []), ...extras.getExtraTargets()];
+  const stratTargets = castle.getStrategicTargets ? castle.getStrategicTargets() : [];
+  const extraTargets = extras.getExtraTargets();
+  const allTargets = [...stratTargets, ...extraTargets];
   let best = { pos: TARGET_KEEP, label: currentLevel === 3 ? 'KRØLLEBØLLE' : currentLevel === 2 ? 'DOMEN' : 'MANTELTÅRNET', isKeg: false };
   let bestDist = STATE.pos.distanceTo(TARGET_KEEP);
-  for (const k of kegs) {
+  for (const k of allTargets) {
     const d = STATE.pos.distanceTo(k.pos);
     if (d < bestDist + 35) { bestDist = d; best = k; }
   }
   lockedTarget = best;
 
   const dist = Math.round(STATE.pos.distanceTo(best.pos));
-  document.getElementById('reticle-dist').textContent = best.isKeg ? `🔥 ${best.label} · ${dist} m` : `${dist} m`;
+  const shortLbl = best.label.replace(/\(2× CRIT\)/g, '2×').replace(/BORNHOLMS/g, '').trim();
+  document.getElementById('reticle-dist').textContent = `${shortLbl} · ${dist}m`;
+
+  const vw = window.visualViewport?.width || window.innerWidth;
+  const vh = window.visualViewport?.height || window.innerHeight;
 
   projVec.copy(best.pos).project(camera);
   if (projVec.z > 1) {
     ret.style.opacity = '0.2';
-    return;
+  } else {
+    const x = (projVec.x * 0.5 + 0.5) * vw;
+    const y = (-projVec.y * 0.5 + 0.5) * vh;
+    const pad = 42;
+    ret.style.opacity = '1';
+    ret.style.left = `${Math.max(pad, Math.min(vw - pad, x))}px`;
+    ret.style.top = `${Math.max(pad + 54, Math.min(vh - pad, y))}px`;
   }
-  const x = (projVec.x * 0.5 + 0.5) * window.innerWidth;
-  const y = (-projVec.y * 0.5 + 0.5) * window.innerHeight;
-  const pad = 42;
-  ret.style.opacity = '1';
-  ret.style.left = `${Math.max(pad, Math.min(window.innerWidth - pad, x))}px`;
-  ret.style.top = `${Math.max(pad + 50, Math.min(window.innerHeight - pad, y))}px`;
+
+  // Render crisp multi-enemy tactical beacons so adversaries (Færgen, Keramikerne, Antiluftskyts) are ALWAYS visible!
+  const markersEl = document.getElementById('enemy-markers');
+  if (markersEl) {
+    let html = '';
+    for (const t of extraTargets) {
+      if (t === best) continue;
+      projVec.copy(t.pos).project(camera);
+      if (projVec.z > 1) continue;
+      const mx = (projVec.x * 0.5 + 0.5) * vw;
+      const my = (-projVec.y * 0.5 + 0.5) * vh;
+      if (mx < 18 || mx > vw - 18 || my < 54 || my > vh - 80) continue;
+      const d = Math.round(STATE.pos.distanceTo(t.pos));
+      const cls = t.label.includes('ANTI') ? 't-flak' : t.label.includes('FÆRG') ? 't-ferry' : 't-pottery';
+      html += `<div class="e-pin ${cls}" style="left:${mx.toFixed(0)}px;top:${my.toFixed(0)}px"><span class="e-dot"></span><span class="e-tag">${t.label} ${d}m</span></div>`;
+    }
+    markersEl.innerHTML = html;
+  }
 }
 
 function updateFX(dt, rawDt) {

@@ -85,9 +85,11 @@ export function createBornholmExtras(scene) {
   const barrelMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.4, metalness: 0.7 });
   const radarMat = new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xdc2626, emissiveIntensity: 2.2 });
 
-  const shellGeo = new THREE.SphereGeometry(0.95, 6, 6);
-  const shellMat = new THREE.MeshBasicMaterial({ color: 0xff5522 });
-  const puffGeo = new THREE.DodecahedronGeometry(3.8, 0);
+  const shellGeo = new THREE.SphereGeometry(1.75, 8, 8);
+  const shellMat = new THREE.MeshBasicMaterial({ color: 0xff3b1f });
+  const puffGeo = new THREE.DodecahedronGeometry(4.6, 0);
+  const beaconBeamGeo = new THREE.CylinderGeometry(0.45, 1.3, 42, 8, 1, true);
+  const beaconBeamMat = new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.32, side: THREE.DoubleSide, depthWrite: false });
 
   function buildTurretsForLevel(level, terrainHeightFn) {
     turrets.forEach((t) => root.remove(t.group));
@@ -126,12 +128,15 @@ export function createBornholmExtras(scene) {
       const b1 = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.4, 6.5, 6), barrelMat);
       b1.rotation.x = -Math.PI / 3; b1.position.set(-0.9, 2.2, 2.2);
       const b2 = b1.clone(); b2.position.x = 0.9;
-      const radar = new THREE.Mesh(new THREE.SphereGeometry(0.95, 8, 8), radarMat);
+      const radar = new THREE.Mesh(new THREE.SphereGeometry(1.2, 8, 8), radarMat);
       radar.position.set(0, 2.2, -1.2);
+      const beam = new THREE.Mesh(beaconBeamGeo, beaconBeamMat.clone());
+      beam.position.y = 22;
+      beam.visible = false;
       head.add(b1, b2, radar);
-      g.add(base, head);
+      g.add(base, head, beam);
       root.add(g);
-      turrets.push({ group: g, head, radar, pos: g.position, alive: true, cd: 1.6 + idx * 0.9 });
+      turrets.push({ group: g, head, radar, beam, pos: g.position, alive: true, cd: 1.6 + idx * 0.9 });
     });
   }
 
@@ -158,7 +163,7 @@ export function createBornholmExtras(scene) {
     // 1. Ferry
     if (ferry.visible && ferryState.alive && ferry.position.distanceTo(origin) < rad + 16) {
       ferryState.alive = false;
-      if (onEvent) onEvent({ kind: 'ferry', pos: ferry.position.clone(), pts: 10000, label: '⛴️ BORNHOLMSFÆRGEN SÆNKET!' });
+      if (onEvent) onEvent({ kind: 'ferry', pos: ferry.position.clone(), pts: 3000, label: '⛴️ FÆRGEN SÆNKET' });
     }
     // 2. Ceramics Studio ("Keramikerne")
     if (pottery.visible && potteryState.alive && pottery.position.distanceTo(origin) < rad + 12) {
@@ -168,14 +173,14 @@ export function createBornholmExtras(scene) {
         v.dynamic = true;
         v.vel.set((Math.random() - 0.5) * 32, 18 + Math.random() * 24, (Math.random() - 0.5) * 32);
       });
-      if (onEvent) onEvent({ kind: 'pottery', pos: pottery.position.clone().add(new THREE.Vector3(0, 4, 0)), pts: 8000, label: '🏺 KERAMIKVÆRKSTED SMADRET!' });
+      if (onEvent) onEvent({ kind: 'pottery', pos: pottery.position.clone().add(new THREE.Vector3(0, 4, 0)), pts: 2000, label: '🏺 KERAMIKERNE' });
     }
     // 3. AA Flak Turrets
     for (const t of turrets) {
       if (t.alive && t.pos.distanceTo(origin) < rad + 6) {
         t.alive = false;
         t.group.visible = false;
-        if (onEvent) onEvent({ kind: 'flak', pos: t.pos.clone(), pts: 5000, label: '🎯 ANTILUFTSKYTS NEDKÆMPET!' });
+        if (onEvent) onEvent({ kind: 'flak', pos: t.pos.clone(), pts: 1500, label: '🎯 ANTILUFTSKYTS' });
       }
     }
   }
@@ -222,17 +227,20 @@ export function createBornholmExtras(scene) {
     for (const t of turrets) {
       if (!t.alive) continue;
       t.radar.visible = flakActive && (Math.floor(elapsed * 6) % 2 === 0);
+      if (t.beam) {
+        t.beam.visible = flakActive;
+        t.beam.material.opacity = 0.2 + Math.sin(elapsed * 5) * 0.12;
+      }
       if (!flakActive || !isFlying || !playerPos) continue;
 
       t.head.lookAt(playerPos);
       t.cd -= dt;
       const dist = t.pos.distanceTo(playerPos);
-      if (t.cd <= 0 && dist < 360 && dist > 28) {
-        t.cd = 1.95 + Math.random() * 1.1;
+      if (t.cd <= 0 && dist < 380 && dist > 28) {
+        t.cd = 2.2 + Math.random() * 1.1;
         const start = t.pos.clone().add(new THREE.Vector3(0, 5, 0));
-        // Slight scatter so flak feels tense & dramatic yet dodgeable!
-        const aimPt = playerPos.clone().add(new THREE.Vector3((Math.random() - 0.5) * 26, (Math.random() - 0.5) * 16, (Math.random() - 0.5) * 26));
-        const vel = aimPt.clone().sub(start).normalize().multiplyScalar(175);
+        const aimPt = playerPos.clone().add(new THREE.Vector3((Math.random() - 0.5) * 24, (Math.random() - 0.5) * 14, (Math.random() - 0.5) * 24));
+        const vel = aimPt.clone().sub(start).normalize().multiplyScalar(125);
         const m = new THREE.Mesh(shellGeo, shellMat);
         m.position.copy(start);
         root.add(m);
