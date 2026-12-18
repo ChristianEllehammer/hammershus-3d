@@ -1,8 +1,14 @@
 import * as THREE from 'three';
-import { createTerrainDetailPBR, createCloudSpriteTexture, createSunFlareTexture } from './pbr.js';
+import {
+  createGraniteCliffTexture,
+  createMeadowTexture,
+  createCloudSpriteTexture,
+  createSunFlareTexture,
+  createGodRayTexture,
+} from './pbr.js';
 
 // ============================================================================
-// Deterministic Noise & Northern Bornholm Coastal Terrain
+// Deterministic Northern Bornholm Topography
 // ============================================================================
 export function hash2(x, z) {
   const n = Math.sin(x * 127.1 + z * 311.7) * 43758.5453123;
@@ -41,22 +47,24 @@ function smoothstep(edge0, edge1, x) {
 }
 
 export function getTerrainHeight(x, z) {
-  // 1. Main Hammershus 74m granite promontory centered around (0, 0)
+  // 1. Dramatic 74m Hammershus granite cliff promontory
   const dx = x * 0.94;
   const dz = z * 0.9;
   const rCastle = Math.hypot(dx, dz);
-  const castleMesa = (1 - smoothstep(34, 58, rCastle)) * 71;
-  const crags =
-    (fbm(x * 0.036, z * 0.036, 4) * 7.5 + fbm(x * 0.095, z * 0.095, 2) * 2.4) *
-    smoothstep(20, 48, rCastle) *
-    (1 - smoothstep(50, 84, rCastle));
+  const castleMesa = (1 - smoothstep(35, 59, rCastle)) * 71.5;
 
-  // 2. Mainland Bornholm rolling heathland & Slotslyngen ridge (East & South)
+  // Rugged faceted Bornholm cliff ribs & shelves
+  const cragNoise =
+    fbm(x * 0.038, z * 0.038, 4) * 8.5 +
+    fbm(x * 0.11, z * 0.11, 2) * 2.8;
+  const crags = cragNoise * smoothstep(22, 48, rCastle) * (1 - smoothstep(50, 86, rCastle));
+
+  // 2. Mainland Bornholm rolling heathland & Slotslyngen ridge
   const eastMask =
     smoothstep(54, 86, x) *
     smoothstep(-135, -35, z) *
-    (1 - smoothstep(280, 520, z)) *
-    (1 - smoothstep(360, 620, x));
+    (1 - smoothstep(285, 530, z)) *
+    (1 - smoothstep(370, 630, x));
   const southCoast =
     smoothstep(-18, 68, z) *
     smoothstep(-38, 36, x) *
@@ -67,33 +75,33 @@ export function getTerrainHeight(x, z) {
     (56 + fbm(x * 0.008 + 3.1, z * 0.008 - 1.7, 4) * 25 + fbm(x * 0.028, z * 0.028, 3) * 5.2) *
     mainlandFactor;
 
-  // 3. Dramatic ravine under Slotsbroen (x ~ 44..60)
-  const ravineDx = (x - 50.5) / 13.5;
-  const ravineDz = (z - 4.5) / 38;
-  const ravineCarve = Math.exp(-(ravineDx * ravineDx + ravineDz * ravineDz)) * 25;
+  // 3. Deep atmospheric ravine under Slotsbroen (wide enough to fly UNDER the arches!)
+  const ravineDx = (x - 51.5) / 14.5;
+  const ravineDz = (z - 4.8) / 42;
+  const ravineCarve = Math.exp(-(ravineDx * ravineDx + ravineDz * ravineDz)) * 34;
 
-  // 4. Hammerhavn small bay indentation north-east of Hammershus
-  const bayDx = (x - 95) / 42;
-  const bayDz = (z + 115) / 48;
-  const bayCarve = Math.exp(-(bayDx * bayDx + bayDz * bayDz)) * 34;
+  // 4. Sheltered Hammerhavn cove north-east of Hammershus
+  const bayDx = (x - 96) / 46;
+  const bayDz = (z + 115) / 52;
+  const bayCarve = Math.exp(-(bayDx * bayDx + bayDz * bayDz)) * 44;
 
   // 5. Hammerknuden / Hammerodde northern granite cape
-  const rCape = Math.hypot((x - 185) * 0.76, (z + 255) * 0.84);
-  const capeHeight = (1 - smoothstep(42, 136, rCape)) * (56 + fbm(x * 0.022, z * 0.022, 3) * 11);
+  const rCape = Math.hypot((x - 190) * 0.76, (z + 260) * 0.84);
+  const capeHeight = (1 - smoothstep(42, 138, rCape)) * (58 + fbm(x * 0.022, z * 0.022, 3) * 11);
 
-  const isthmusDx = (x - 165) / 46;
+  const isthmusDx = (x - 168) / 46;
   const isthmusDz = (z + 135) / 118;
   const isthmus = Math.exp(-(isthmusDx * isthmusDx + isthmusDz * isthmusDz)) * 27;
 
   let h = Math.max(castleMesa + crags, rollingHills, capeHeight, isthmus) - ravineCarve - bayCarve;
 
-  // Gently sculpted fortress plateau around 70.5m
-  const flatTop = 1 - smoothstep(22, 36, rCastle);
-  h = h * (1 - flatTop) + (70.5 + fbm(x * 0.045, z * 0.045, 2) * 0.85) * flatTop;
+  // Flat-ish fortified plateau on top of Hammershus
+  const flatTop = 1 - smoothstep(23, 37, rCastle);
+  h = h * (1 - flatTop) + (70.5 + fbm(x * 0.045, z * 0.045, 2) * 0.8) * flatTop;
 
-  // Approach hill landing smoothly at bridge east end (x=66..84, z=5)
-  const approachMask = Math.exp(-Math.pow((x - 74) / 14, 2) - Math.pow((z - 6) / 14, 2));
-  h = h * (1 - approachMask * 0.7) + 68.8 * (approachMask * 0.7);
+  // Approach ridge meeting the east end of Slotsbroen cleanly
+  const approachMask = Math.exp(-Math.pow((x - 76) / 14, 2) - Math.pow((z - 6) / 14, 2));
+  h = h * (1 - approachMask * 0.75) + 69.2 * (approachMask * 0.75);
 
   if (h < 1.6) {
     h = h - (1.6 - h) * 3.2;
@@ -103,66 +111,70 @@ export function getTerrainHeight(x, z) {
 }
 
 // ============================================================================
-// Weather & Time-of-Day Presets (Cinematic HDR Palette)
+// Cinematic HDR Weather & Lighting Presets (Dramatic Golden Hour Default!)
 // ============================================================================
 export const WEATHER_PRESETS = {
   golden: {
-    sunPos: new THREE.Vector3(-420, 175, -240),
-    sunColor: new THREE.Color(0xffebd0),
-    sunIntensity: 3.1,
-    hemiSky: new THREE.Color(0xd2eeff),
-    hemiGround: new THREE.Color(0x4b5c43),
-    hemiIntensity: 0.92,
-    skyTop: new THREE.Color(0x164e8c),
-    skyMid: new THREE.Color(0x5299d4),
-    skyHorizon: new THREE.Color(0xfce3c2),
-    fogColor: new THREE.Color(0xc9dfee),
+    // Low dramatic golden Nordic sunset-afternoon sun for breathtaking rim light & shadows!
+    sunPos: new THREE.Vector3(-480, 128, -210),
+    sunColor: new THREE.Color(0xffd299),
+    sunIntensity: 3.4,
+    hemiSky: new THREE.Color(0xbce2ff),
+    hemiGround: new THREE.Color(0x454f3c),
+    hemiIntensity: 0.82,
+    skyTop: new THREE.Color(0x103b73),
+    skyMid: new THREE.Color(0x4d8bc2),
+    skyHorizon: new THREE.Color(0xffc994),
+    fogColor: new THREE.Color(0xd5c6b8),
     fogDensity: 0.00052,
-    waterDeep: new THREE.Color(0x072d47),
-    waterShallow: new THREE.Color(0x18748a),
-    waterSpec: new THREE.Color(0xfff1cf),
-    cloudTint: new THREE.Color(0xfff7ed),
-    flareOpacity: 0.85,
-    exposure: 1.08,
+    waterDeep: new THREE.Color(0x06253c),
+    waterShallow: new THREE.Color(0x156c82),
+    waterSpec: new THREE.Color(0xffd99e),
+    cloudTint: new THREE.Color(0xffe9cf),
+    flareOpacity: 0.95,
+    godRayOpacity: 0.24,
+    exposure: 1.06,
     rain: false,
   },
   sunset: {
-    sunPos: new THREE.Vector3(-520, 74, -170),
-    sunColor: new THREE.Color(0xff853d),
-    sunIntensity: 3.4,
-    hemiSky: new THREE.Color(0xffaa7a),
-    hemiGround: new THREE.Color(0x362436),
-    hemiIntensity: 0.78,
-    skyTop: new THREE.Color(0x141b42),
-    skyMid: new THREE.Color(0x7c395f),
-    skyHorizon: new THREE.Color(0xff8c42),
-    fogColor: new THREE.Color(0xd87e5f),
-    fogDensity: 0.00064,
-    waterDeep: new THREE.Color(0x081a33),
-    waterShallow: new THREE.Color(0x284763),
-    waterSpec: new THREE.Color(0xffa952),
-    cloudTint: new THREE.Color(0xffb48a),
+    sunPos: new THREE.Vector3(-560, 62, -165),
+    sunColor: new THREE.Color(0xff7733),
+    sunIntensity: 3.6,
+    hemiSky: new THREE.Color(0xff9c6b),
+    hemiGround: new THREE.Color(0x2f1e33),
+    hemiIntensity: 0.72,
+    skyTop: new THREE.Color(0x101438),
+    skyMid: new THREE.Color(0x73325b),
+    skyHorizon: new THREE.Color(0xff7d3b),
+    fogColor: new THREE.Color(0xd17558),
+    fogDensity: 0.00062,
+    waterDeep: new THREE.Color(0x07152b),
+    waterShallow: new THREE.Color(0x27415c),
+    waterSpec: new THREE.Color(0xff9d47),
+    cloudTint: new THREE.Color(0xffa475),
     flareOpacity: 1.0,
+    godRayOpacity: 0.3,
     exposure: 1.04,
     rain: false,
   },
   storm: {
-    sunPos: new THREE.Vector3(-260, 240, -180),
-    sunColor: new THREE.Color(0xc2d1e0),
+    sunPos: new THREE.Vector3(-260, 230, -180),
+    sunColor: new THREE.Color(0xb8cae0),
     sunIntensity: 1.45,
-    hemiSky: new THREE.Color(0x70849b),
-    hemiGround: new THREE.Color(0x222d29),
-    hemiIntensity: 0.88,
-    skyTop: new THREE.Color(0x141d2b),
-    skyMid: new THREE.Color(0x3b4a5e),
-    skyHorizon: new THREE.Color(0x728497),
-    fogColor: new THREE.Color(0x5b6e80),
+    hemiSky: new THREE.Color(0x64788e),
+    hemiGround: new THREE.Color(0x1e2824),
+    hemiIntensity: 0.84,
+    skyTop: new THREE.Color(0x0f1724),
+    skyMid: new THREE.Color(0x324054),
+    skyHorizon: new THREE.Color(0x64768a),
+    fogColor: new THREE.Color(0x526475),
     fogDensity: 0.00095,
-    waterDeep: new THREE.Color(0x071b29),
-    waterShallow: new THREE.Color(0x173e4f),
+    waterDeep: new THREE.Color(0x051521),
+    waterShallow: new THREE.Color(0x133545),
     waterSpec: new THREE.Color(0xdbeafe),
-    cloudTint: new THREE.Color(0x64748b),
-    flareOpacity: 0.08,
+    cloudTint: new THREE.Color(0x526275),
+    flareOpacity: 0.06,
+    godRayOpacity: 0.0,
     exposure: 0.98,
     rain: true,
   },
@@ -171,7 +183,7 @@ export const WEATHER_PRESETS = {
 // ============================================================================
 // Atmospheric Rayleigh/Mie Sky Dome Shader
 // ============================================================================
-function createSkyDomeMesh(radius = 1950) {
+function createSkyDomeMesh(radius = 2050) {
   const geo = new THREE.SphereGeometry(radius, 36, 24);
   const uniforms = {
     uTopColor: { value: WEATHER_PRESETS.golden.skyTop.clone() },
@@ -204,29 +216,24 @@ function createSkyDomeMesh(radius = 1950) {
       void main() {
         vec3 dir = normalize(vWorldDir);
         float h = clamp(dir.y, 0.0, 1.0);
-        // Rich atmospheric horizon band + deep zenith
-        vec3 col = mix(uHorizonColor, uMidColor, smoothstep(0.0, 0.22, h));
-        col = mix(col, uTopColor, smoothstep(0.20, 0.82, h));
+        vec3 col = mix(uHorizonColor, uMidColor, smoothstep(0.0, 0.2, h));
+        col = mix(col, uTopColor, smoothstep(0.18, 0.82, h));
 
-        // Mie forward scattering haze around the sun
         float sunAmt = max(dot(dir, normalize(uSunDir)), 0.0);
-        col += uSunColor * pow(sunAmt, 6.0) * 0.26 * (1.0 - h * 0.55);
-        col += uSunColor * pow(sunAmt, 42.0) * 0.65;
-        // HDR solar disc (triggers subtle UnrealBloom!)
-        col += vec3(2.4, 2.25, 1.95) * smoothstep(0.9986, 0.9996, sunAmt);
+        col += uSunColor * pow(sunAmt, 5.0) * 0.34 * (1.0 - h * 0.5);
+        col += uSunColor * pow(sunAmt, 36.0) * 0.72;
+        col += vec3(2.8, 2.5, 2.0) * smoothstep(0.9984, 0.9995, sunAmt);
 
         gl_FragColor = vec4(col, 1.0);
       }
     `,
   });
 
-  const mesh = new THREE.Mesh(geo, mat);
-  return { mesh, uniforms };
+  return { mesh: new THREE.Mesh(geo, mat), uniforms };
 }
 
 // ============================================================================
 // Next-Gen GLSL Baltic Sea Water Shader
-// 5-Octave Ripples, Subsurface Scattering, HDR Solar Glitter & Organic Foam
 // ============================================================================
 function createBalticSea() {
   const texSize = 256;
@@ -250,7 +257,7 @@ function createBalticSea() {
   heightTex.minFilter = THREE.LinearFilter;
   heightTex.needsUpdate = true;
 
-  const geo = new THREE.PlaneGeometry(3800, 3800, 160, 160);
+  const geo = new THREE.PlaneGeometry(4000, 4000, 160, 160);
   geo.rotateX(-Math.PI / 2);
 
   const uniforms = {
@@ -277,9 +284,9 @@ function createBalticSea() {
 
       float wave(vec2 p, float t) {
         float w = 0.0;
-        w += sin(p.x * 0.032 + p.y * 0.012 + t * 1.45) * 0.52;
-        w += cos(p.y * 0.043 - p.x * 0.015 - t * 1.18) * 0.44;
-        w += sin((p.x * 0.062 + p.y * 0.052) + t * 2.15) * 0.24;
+        w += sin(p.x * 0.031 + p.y * 0.014 + t * 1.45) * 0.54;
+        w += cos(p.y * 0.042 - p.x * 0.017 - t * 1.2) * 0.45;
+        w += sin((p.x * 0.064 + p.y * 0.054) + t * 2.18) * 0.25;
         return w * uWaveScale;
       }
 
@@ -319,7 +326,6 @@ function createBalticSea() {
       void main() {
         vec2 p = vWorldPos.xz;
         float dist = length(cameraPosition - vWorldPos);
-        // Distance-damped micro normal detail prevents horizon aliasing shimmer
         float detailFade = 1.0 / (1.0 + dist * 0.0014);
         float eps = 0.4;
         float hL = ripple(p - vec2(eps, 0.0), uTime);
@@ -328,14 +334,13 @@ function createBalticSea() {
         float hU = ripple(p + vec2(0.0, eps), uTime);
 
         vec3 N = normalize(vec3(
-          (hL - hR) * 0.16 * uWaveScale * detailFade,
+          (hL - hR) * 0.17 * uWaveScale * detailFade,
           1.0,
-          (hD - hU) * 0.16 * uWaveScale * detailFade
+          (hD - hU) * 0.17 * uWaveScale * detailFade
         ));
         vec3 V = normalize(cameraPosition - vWorldPos);
         vec3 L = normalize(uSunDir);
 
-        // Seamless coastline depth & surf foam lookup
         vec2 uv = (p - vec2(90.0, 10.0)) / 1200.0 + 0.5;
         float terrainH = -16.0;
         float edgeFade = smoothstep(0.0, 0.08, uv.x) * smoothstep(1.0, 0.92, uv.x)
@@ -347,33 +352,27 @@ function createBalticSea() {
         float shallowFactor = smoothstep(-2.4, 1.3, terrainH) * edgeFade;
 
         vec3 baseCol = mix(uDeepColor, uShallowColor, shallowFactor * 0.9);
+        float sss = pow(max(dot(V, -L + N * 0.4), 0.0), 4.0) * max(0.0, vWaveH + 0.4) * 0.4;
+        baseCol += vec3(0.06, 0.4, 0.46) * sss;
 
-        // Subsurface turquoise glow when sunlight back-lights wave crests
-        float sss = pow(max(dot(V, -L + N * 0.4), 0.0), 4.0) * max(0.0, vWaveH + 0.4) * 0.35;
-        baseCol += vec3(0.06, 0.36, 0.42) * sss;
-
-        // Physically inspired Fresnel sky/horizon reflection
         vec3 R = reflect(-V, N);
-        vec3 envRefl = mix(uHorizonColor, uSkyColor, smoothstep(0.0, 0.45, max(R.y, 0.0)));
-        float fresnel = 0.03 + 0.97 * pow(1.0 - max(dot(N, V), 0.0), 4.8);
-        vec3 col = mix(baseCol, envRefl, clamp(fresnel * 0.88, 0.0, 0.9));
+        vec3 envRefl = mix(uHorizonColor, uSkyColor, smoothstep(0.0, 0.42, max(R.y, 0.0)));
+        float fresnel = 0.03 + 0.97 * pow(1.0 - max(dot(N, V), 0.0), 4.6);
+        vec3 col = mix(baseCol, envRefl, clamp(fresnel * 0.88, 0.0, 0.92));
 
-        // HDR Solar glitter path (bright glints bloom gently through UnrealBloom!)
         vec3 H = normalize(L + V);
         float ndh = max(dot(N, H), 0.0);
-        float specTight = pow(ndh, 320.0) * 3.4;
-        float specMid = pow(ndh, 48.0) * 0.36;
+        float specTight = pow(ndh, 300.0) * 3.8;
+        float specMid = pow(ndh, 42.0) * 0.42;
         col += uSunColor * (specTight + specMid);
 
-        // Organic fractal coastal surf foam lapping Bornholm granite cliffs
         float noiseFoam = ripple(p * 0.32, uTime * 0.7);
         float shoreWave = sin(terrainH * 2.8 - uTime * 3.2 + noiseFoam * 1.6);
         float foamEdge = smoothstep(-0.9, 0.45, terrainH) * (1.0 - smoothstep(0.55, 2.0, terrainH)) * edgeFade;
         float foam = smoothstep(0.12, 0.74, foamEdge + shoreWave * 0.28 * foamEdge);
-        float crestFoam = smoothstep(0.88, 1.32, vWaveH) * 0.24 * detailFade;
-        col = mix(col, vec3(0.95, 0.98, 1.0), clamp(foam * 0.85 + crestFoam, 0.0, 0.92));
+        float crestFoam = smoothstep(0.86, 1.3, vWaveH) * 0.24 * detailFade;
+        col = mix(col, vec3(0.96, 0.98, 1.0), clamp(foam * 0.88 + crestFoam, 0.0, 0.94));
 
-        // Atmospheric aerial perspective fog
         float fogFactor = 1.0 - exp(-pow(dist * uFogDensity, 2.0));
         col = mix(col, uFogColor, clamp(fogFactor, 0.0, 1.0));
 
@@ -382,12 +381,114 @@ function createBalticSea() {
     `,
   });
 
-  const mesh = new THREE.Mesh(geo, mat);
-  return { mesh, uniforms };
+  return { mesh: new THREE.Mesh(geo, mat), uniforms };
 }
 
 // ============================================================================
-// Build Complete Photorealistic Northern Bornholm World
+// TRUE TRIPLANAR PBR BORNHOLM TERRAIN (Zero UV Stretching on Vertical Cliffs!)
+// ============================================================================
+function buildTriplanarTerrain(scene) {
+  const size = 1200;
+  const segs = 230;
+  const geo = new THREE.PlaneGeometry(size, size, segs, segs);
+  geo.rotateX(-Math.PI / 2);
+  geo.translate(90, 0, 10);
+
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    pos.setY(i, getTerrainHeight(pos.getX(i), pos.getZ(i)));
+  }
+  geo.computeVertexNormals();
+
+  const cliffPBR = createGraniteCliffTexture();
+  const meadowPBR = createMeadowTexture();
+
+  const mat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    roughness: 0.86,
+    metalness: 0.05,
+    envMapIntensity: 0.65,
+  });
+
+  // Inject true world-space triplanar cliff strata + meadow + wet shoreline rock into PBR shader!
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uCliffMap = { value: cliffPBR.map };
+    shader.uniforms.uMeadowMap = { value: meadowPBR.map };
+
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+         varying vec3 vTriWorldPos;
+         varying vec3 vTriWorldNormal;`
+      )
+      .replace(
+        '#include <worldpos_vertex>',
+        `#include <worldpos_vertex>
+         vec4 triWp = modelMatrix * vec4(transformed, 1.0);
+         vTriWorldPos = triWp.xyz;
+         vTriWorldNormal = normalize(mat3(modelMatrix) * objectNormal);`
+      );
+
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+         uniform sampler2D uCliffMap;
+         uniform sampler2D uMeadowMap;
+         varying vec3 vTriWorldPos;
+         varying vec3 vTriWorldNormal;`
+      )
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+         vec3 wN = abs(normalize(vTriWorldNormal));
+         vec3 triW = pow(wN, vec3(4.0));
+         triW /= max(0.0001, triW.x + triW.y + triW.z);
+
+         // World-space triplanar Bornholm granite cliffs (crisp on sheer vertical walls!)
+         float rockScale = 0.034;
+         vec3 cliffX = texture2D(uCliffMap, vTriWorldPos.zy * rockScale).rgb;
+         vec3 cliffY = texture2D(uCliffMap, vTriWorldPos.xz * rockScale).rgb;
+         vec3 cliffZ = texture2D(uCliffMap, vTriWorldPos.xy * rockScale).rgb;
+         vec3 cliffCol = cliffX * triW.x + cliffY * triW.y + cliffZ * triW.z;
+
+         // Coastal meadow & heathland grass on gentle slopes
+         vec3 meadowCol = texture2D(uMeadowMap, vTriWorldPos.xz * 0.022).rgb;
+         vec3 meadowFine = texture2D(uMeadowMap, vTriWorldPos.xz * 0.09).rgb;
+         meadowCol = mix(meadowCol, meadowFine, 0.35);
+
+         // Blend meadow on flat tops vs fractured granite on steep cliff slopes
+         float slopeRock = smoothstep(0.80, 0.56, vTriWorldNormal.y);
+         // Gravel path leading east from Slotsbroen
+         float pathDist = abs(vTriWorldPos.z - 5.5 - sin((vTriWorldPos.x - 64.0) * 0.05) * 6.0);
+         float onPath = step(64.0, vTriWorldPos.x) * step(vTriWorldPos.x, 175.0) * (1.0 - smoothstep(2.2, 4.2, pathDist)) * smoothstep(38.0, 50.0, vTriWorldPos.y);
+
+         vec3 landCol = mix(meadowCol, cliffCol, slopeRock);
+         landCol = mix(landCol, vec3(0.56, 0.51, 0.42), onPath * 0.78);
+
+         // Wet dark glossy granite near Baltic Sea waterline
+         float wetBand = 1.0 - smoothstep(0.6, 5.2, vTriWorldPos.y);
+         landCol = mix(landCol, cliffCol * 0.45, wetBand);
+
+         diffuseColor.rgb *= landCol;`
+      )
+      .replace(
+        '#include <roughnessmap_fragment>',
+        `#include <roughnessmap_fragment>
+         float wetRough = 1.0 - smoothstep(0.4, 4.8, vTriWorldPos.y);
+         roughnessFactor = mix(roughnessFactor, 0.24, wetRough);`
+      );
+  };
+
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.receiveShadow = true;
+  mesh.castShadow = true;
+  scene.add(mesh);
+}
+
+// ============================================================================
+// Build Complete V4 Ultimate World
 // ============================================================================
 export function createWorld(scene, renderer) {
   const pmrem = new THREE.PMREMGenerator(renderer);
@@ -395,13 +496,11 @@ export function createWorld(scene, renderer) {
   const envScene = new THREE.Scene();
   const envSky = createSkyDomeMesh(100);
   envScene.add(envSky.mesh);
-  // Add soft dark sea hemisphere below horizon in envScene so underside reflections look authentic!
   const envSea = new THREE.Mesh(
     new THREE.SphereGeometry(95, 16, 12, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2),
-    new THREE.MeshBasicMaterial({ color: 0x0b3552, side: THREE.BackSide })
+    new THREE.MeshBasicMaterial({ color: 0x06253c, side: THREE.BackSide })
   );
   envScene.add(envSea);
-
   let currentEnvRT = null;
 
   const world = {
@@ -410,10 +509,12 @@ export function createWorld(scene, renderer) {
     sky: null,
     sea: null,
     sunFlare: null,
+    godRays: [],
     clouds: [],
     cloudSprites: [],
     seagulls: [],
     boats: [],
+    ferry: null,
     lighthouseBeam: null,
     flagMesh: null,
     flagGeo: null,
@@ -423,59 +524,75 @@ export function createWorld(scene, renderer) {
     lightningFlash: 0,
   };
 
-  // Lights
-  const hemiLight = new THREE.HemisphereLight(0xd2eeff, 0x4b5c43, 0.92);
+  const hemiLight = new THREE.HemisphereLight(0xbce2ff, 0x454f3c, 0.82);
   scene.add(hemiLight);
   world.hemiLight = hemiLight;
 
-  const sunLight = new THREE.DirectionalLight(0xffebd0, 3.1);
+  const sunLight = new THREE.DirectionalLight(0xffd299, 3.4);
   sunLight.position.copy(WEATHER_PRESETS.golden.sunPos);
   sunLight.castShadow = true;
   sunLight.shadow.mapSize.set(2048, 2048);
-  sunLight.shadow.camera.near = 110;
-  sunLight.shadow.camera.far = 980;
-  const dShadow = 150;
+  sunLight.shadow.camera.near = 120;
+  sunLight.shadow.camera.far = 1040;
+  const dShadow = 155;
   sunLight.shadow.camera.left = -dShadow;
   sunLight.shadow.camera.right = dShadow;
   sunLight.shadow.camera.top = dShadow;
   sunLight.shadow.camera.bottom = -dShadow;
-  sunLight.shadow.bias = -0.0004;
+  sunLight.shadow.bias = -0.00038;
   sunLight.shadow.normalBias = 0.04;
   scene.add(sunLight);
   world.sunLight = sunLight;
 
-  // Sky Dome & Anamorphic Sun Flare
-  world.sky = createSkyDomeMesh(1950);
+  world.sky = createSkyDomeMesh(2050);
   scene.add(world.sky.mesh);
 
+  // Anamorphic sun glare
   const flareMat = new THREE.SpriteMaterial({
     map: createSunFlareTexture(),
-    color: 0xfff0d4,
+    color: 0xffe4b5,
     transparent: true,
-    opacity: 0.85,
+    opacity: 0.95,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
     fog: false,
   });
   const sunFlare = new THREE.Sprite(flareMat);
-  sunFlare.scale.set(420, 260, 1);
+  sunFlare.scale.set(460, 280, 1);
   scene.add(sunFlare);
   world.sunFlare = sunFlare;
 
-  // Next-Gen Baltic Sea
+  // Volumetric atmospheric sun god-ray shafts slanting over Hammershus!
+  const godRayTex = createGodRayTexture();
+  const raySpots = [
+    [-65, 130, -35, 140, 240],
+    [12, 138, 18, 155, 250],
+    [-125, 118, 45, 130, 220],
+  ];
+  raySpots.forEach(([rx, ry, rz, rw, rh]) => {
+    const rMat = new THREE.MeshBasicMaterial({
+      map: godRayTex,
+      color: 0xffd9a0,
+      transparent: true,
+      opacity: 0.24,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    const rMesh = new THREE.Mesh(new THREE.PlaneGeometry(rw, rh), rMat);
+    rMesh.position.set(rx, ry, rz);
+    rMesh.rotation.set(0.18, 0.65, -0.58);
+    scene.add(rMesh);
+    world.godRays.push(rMesh);
+  });
+
   world.sea = createBalticSea();
   scene.add(world.sea.mesh);
 
-  // Smooth PBR Bornholm Terrain
-  buildTerrainMesh(scene);
-
-  // Organic Coastal Trees, Granite Boulders, Grass Tufts, Harbor Boats, Lighthouse & Dannebrog
-  buildCoastalDetails(scene, world);
-
-  // Soft Painted Volumetric Clouds & Circling Seagulls
+  buildTriplanarTerrain(scene);
+  buildSeaStacksAndHammerhavn(scene, world);
+  buildForestAndFlora(scene);
   buildVolumetricCloudsAndGulls(scene, world);
-
-  // Storm Rain
   buildRainSystem(scene, world);
 
   function rebuildEnvMap(p) {
@@ -485,7 +602,6 @@ export function createWorld(scene, renderer) {
     envSky.uniforms.uSunDir.value.copy(p.sunPos).normalize();
     envSky.uniforms.uSunColor.value.copy(p.sunColor);
     envSea.material.color.copy(p.waterDeep);
-
     if (currentEnvRT) currentEnvRT.dispose();
     currentEnvRT = pmrem.fromScene(envScene, 0.035);
     scene.environment = currentEnvRT.texture;
@@ -510,9 +626,14 @@ export function createWorld(scene, renderer) {
     world.sky.uniforms.uSunColor.value.copy(p.sunColor);
 
     const sunDir = p.sunPos.clone().normalize();
-    sunFlare.position.copy(sunDir).multiplyScalar(1400);
+    sunFlare.position.copy(sunDir).multiplyScalar(1450);
     sunFlare.material.opacity = p.flareOpacity;
     sunFlare.material.color.copy(p.sunColor);
+
+    world.godRays.forEach((gr) => {
+      gr.material.opacity = p.godRayOpacity;
+      gr.material.color.copy(p.sunColor);
+    });
 
     scene.fog = new THREE.FogExp2(p.fogColor.getHex(), p.fogDensity);
 
@@ -527,7 +648,6 @@ export function createWorld(scene, renderer) {
     world.sea.uniforms.uWaveScale.value = presetKey === 'storm' ? 1.85 : 1.0;
 
     world.cloudSprites.forEach((sp) => sp.material.color.copy(p.cloudTint));
-
     if (world.rainSystem) world.rainSystem.visible = p.rain;
 
     renderer.toneMappingExposure = p.exposure;
@@ -537,10 +657,9 @@ export function createWorld(scene, renderer) {
   world.update = (elapsed, rawDt, focusPos) => {
     world.sea.uniforms.uTime.value = elapsed;
 
-    // Keep sky & flare centered on world
     for (const c of world.clouds) {
       c.group.position.x += c.speed * rawDt * (world.weather === 'storm' ? 2.5 : 1.0);
-      if (c.group.position.x > 820) c.group.position.x = -820;
+      if (c.group.position.x > 840) c.group.position.x = -840;
     }
 
     for (const g of world.seagulls) {
@@ -562,6 +681,17 @@ export function createWorld(scene, renderer) {
       b.group.rotation.x = Math.cos(elapsed * 1.1 + b.phase) * 0.04;
     }
 
+    // Cruising Bornholm coastal ferry leaving wake foam
+    if (world.ferry) {
+      const fAngle = elapsed * 0.045;
+      const fx = -210 + Math.cos(fAngle) * 140;
+      const fz = -90 + Math.sin(fAngle) * 230;
+      const dx = -Math.sin(fAngle) * 140;
+      const dz = Math.cos(fAngle) * 230;
+      world.ferry.position.set(fx, Math.sin(elapsed * 1.4) * 0.28, fz);
+      world.ferry.rotation.y = Math.atan2(dx, dz);
+    }
+
     if (world.lighthouseBeam) {
       world.lighthouseBeam.rotation.y += rawDt * 1.3;
     }
@@ -570,7 +700,7 @@ export function createWorld(scene, renderer) {
       const pos = world.flagGeo.attributes.position;
       for (let i = 0; i < pos.count; i++) {
         const fx = pos.getX(i);
-        pos.setZ(i, Math.sin(fx * 1.9 - elapsed * 8.5) * (fx * 0.14));
+        pos.setZ(i, Math.sin(fx * 1.9 - elapsed * 8.5) * (fx * 0.15));
       }
       pos.needsUpdate = true;
     }
@@ -592,7 +722,7 @@ export function createWorld(scene, renderer) {
       }
       if (world.lightningFlash > 0) {
         world.lightningFlash = Math.max(0, world.lightningFlash - rawDt * 5.2);
-        sunLight.intensity = WEATHER_PRESETS.storm.sunIntensity + world.lightningFlash * 6.0;
+        sunLight.intensity = WEATHER_PRESETS.storm.sunIntensity + world.lightningFlash * 6.5;
       }
     }
   };
@@ -602,310 +732,180 @@ export function createWorld(scene, renderer) {
 }
 
 // ============================================================================
-// Smooth Normal-Mapped PBR Terrain (Zero Low-Poly Facets!)
+// Sea Stacks ("Løvehovederne"), Hammerhavn Village, Coastal Ferry & Lighthouse
 // ============================================================================
-function buildTerrainMesh(scene) {
-  const size = 1200;
-  const segs = 225;
-  const geo = new THREE.PlaneGeometry(size, size, segs, segs);
-  geo.rotateX(-Math.PI / 2);
-  geo.translate(90, 0, 10);
-
-  const pos = geo.attributes.position;
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i);
-    const z = pos.getZ(i);
-    pos.setY(i, getTerrainHeight(x, z));
-  }
-  geo.computeVertexNormals();
-
-  const norm = geo.attributes.normal;
-  const colors = new Float32Array(pos.count * 3);
-  const cTmp = new THREE.Color();
-
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i);
-    const y = pos.getY(i);
-    const z = pos.getZ(i);
-    const ny = norm.getY(i);
-    const n = fbm(x * 0.06, z * 0.06, 3) * 0.1;
-    const strata = Math.sin(y * 0.48 + fbm(x * 0.05, z * 0.05, 2) * 2.5) * 0.045;
-
-    const pathDist = Math.abs(z - 5.5 - Math.sin((x - 64) * 0.05) * 6);
-    const onPath = x > 64 && x < 175 && pathDist < 3.4 && y > 40;
-
-    if (y < 2.6) {
-      // Wet dark Bornholm shoreline granite
-      cTmp.setRGB(0.24 + n * 0.6, 0.24 + n * 0.6, 0.23 + n * 0.6);
-    } else if (ny < 0.78) {
-      // Stratified warm-grey & pink Bornholm granite cliffs
-      const rockMix = smoothstep(0.78, 0.52, ny);
-      const rR = 0.42 + n + strata;
-      const rG = 0.37 + n + strata * 0.7;
-      const rB = 0.35 + n * 0.9;
-      const gR = 0.29 + n;
-      const gG = 0.42 + n;
-      const gB = 0.21 + n;
-      cTmp.setRGB(
-        gR + (rR - gR) * rockMix,
-        gG + (rG - gG) * rockMix,
-        gB + (rB - gB) * rockMix
-      );
-    } else if (onPath) {
-      // Sunlit gravel coastal trail
-      cTmp.setRGB(0.6 + n, 0.55 + n, 0.44 + n);
-    } else if (y > 63 && Math.hypot(x, z) < 42) {
-      // Lush sunlit castle plateau grass with warm golden dry-grass undertones
-      const dry = Math.max(0, fbm(x * 0.09, z * 0.09, 2));
-      cTmp.setRGB(0.32 + n + dry * 0.12, 0.46 + n + dry * 0.04, 0.21 + n);
-    } else {
-      // Nordic coastal heathland with purple-brown heather & lush moss
-      const heather = Math.max(0, fbm(x * 0.032 + 12, z * 0.032 - 7, 2));
-      cTmp.setRGB(0.25 + n + heather * 0.16, 0.39 + n - heather * 0.05, 0.19 + n + heather * 0.07);
-    }
-
-    colors[i * 3] = Math.max(0, Math.min(1, cTmp.r));
-    colors[i * 3 + 1] = Math.max(0, Math.min(1, cTmp.g));
-    colors[i * 3 + 2] = Math.max(0, Math.min(1, cTmp.b));
-  }
-
-  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-  const detailPBR = createTerrainDetailPBR();
-
-  const mat = new THREE.MeshStandardMaterial({
-    vertexColors: true,
-    map: detailPBR.map,
-    normalMap: detailPBR.normalMap,
-    normalScale: new THREE.Vector2(1.45, 1.45),
-    roughness: 0.86,
-    metalness: 0.04,
-    envMapIntensity: 0.55,
-  });
-
-  const mesh = new THREE.Mesh(geo, mat);
-  mesh.receiveShadow = true;
-  mesh.castShadow = true;
-  scene.add(mesh);
-}
-
-// ============================================================================
-// Organic Foliage Trees, Boulders, Grass Tufts, Lighthouse, Boats & Flag
-// ============================================================================
-function createOrganicCanopyGeometry() {
-  const geo = new THREE.IcosahedronGeometry(2.6, 2);
-  const pos = geo.attributes.position;
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i);
-    const y = pos.getY(i);
-    const z = pos.getZ(i);
-    const n = 1 + 0.22 * Math.sin(x * 1.7 + y * 2.1) * Math.cos(z * 1.9);
-    pos.setXYZ(i, x * n * 1.15, y * n * 0.85, z * n * 1.15);
-  }
-  geo.computeVertexNormals();
-  return geo;
-}
-
-function buildCoastalDetails(scene, world) {
-  const rockDetail = createTerrainDetailPBR();
-  rockDetail.map.repeat.set(2, 2);
-  rockDetail.normalMap.repeat.set(2, 2);
-
-  // 1. Craggy coastal granite boulders with wet dark sheen at waterline
-  const rockGeo = new THREE.IcosahedronGeometry(1, 2);
-  const rPos = rockGeo.attributes.position;
-  for (let i = 0; i < rPos.count; i++) {
-    const x = rPos.getX(i);
-    const y = rPos.getY(i);
-    const z = rPos.getZ(i);
-    const d = 1 + 0.24 * Math.sin(x * 3.1 + z * 2.7) * Math.cos(y * 3.5);
-    rPos.setXYZ(i, x * d, y * d * 0.78, z * d);
-  }
-  rockGeo.computeVertexNormals();
+function buildSeaStacksAndHammerhavn(scene, world) {
+  const cliffPBR = createGraniteCliffTexture();
+  cliffPBR.map.repeat.set(2, 2);
+  cliffPBR.normalMap.repeat.set(2, 2);
 
   const rockMat = new THREE.MeshStandardMaterial({
-    color: 0x56524d,
-    map: rockDetail.map,
-    normalMap: rockDetail.normalMap,
-    normalScale: new THREE.Vector2(1.4, 1.4),
-    roughness: 0.52, // glossy sea-sprayed wet granite!
+    map: cliffPBR.map,
+    normalMap: cliffPBR.normalMap,
+    normalScale: new THREE.Vector2(1.8, 1.8),
+    roughness: 0.48,
     metalness: 0.08,
-    envMapIntensity: 0.9,
+    envMapIntensity: 0.95,
   });
 
+  // 1. Sculpted Granite Sea Stacks jutting out of the Baltic Sea off the western cliff
+  const stackGeo = new THREE.IcosahedronGeometry(1, 2);
+  const sp = stackGeo.attributes.position;
+  for (let i = 0; i < sp.count; i++) {
+    const x = sp.getX(i);
+    const y = sp.getY(i);
+    const z = sp.getZ(i);
+    const jag = 1 + 0.28 * Math.sin(x * 3.4 + z * 2.9) * Math.cos(y * 2.8);
+    sp.setXYZ(i, x * jag, y * jag, z * jag);
+  }
+  stackGeo.computeVertexNormals();
+
+  const seaStacks = [
+    [-78, 8, -42, 11, 21, 9],
+    [-92, 4, -56, 7, 13, 8],
+    [-68, 5, 38, 9, 15, 7],
+    [-112, 6, 12, 13, 18, 10],
+    [32, 4, -76, 10, 14, 9],
+  ];
+  seaStacks.forEach(([sx, sy, sz, rx, ry, rz], i) => {
+    const m = new THREE.Mesh(stackGeo, rockMat);
+    m.position.set(sx, sy, sz);
+    m.scale.set(rx, ry, rz);
+    m.rotation.set(0.1 * i, i * 1.1, -0.08);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    scene.add(m);
+  });
+
+  // Scattered wet shoreline granite boulders
   const rockList = [];
   for (let i = 0; i < 110; i++) {
     const ang = (i / 110) * Math.PI * 2 + hash2(i, 1.9) * 0.3;
-    const rad = 51 + hash2(i, 4.7) * 20;
+    const rad = 52 + hash2(i, 4.7) * 20;
     const x = Math.cos(ang) * rad;
     const z = Math.sin(ang) * rad;
     const y = getTerrainHeight(x, z);
     if (y > -3.5 && y < 14) {
       rockList.push({
         x,
-        y: Math.max(-0.6, y),
+        y: Math.max(-0.5, y),
         z,
         sx: 2.4 + hash2(i, 8.1) * 4.8,
-        sy: 1.6 + hash2(i, 9.2) * 3.2,
+        sy: 1.5 + hash2(i, 9.2) * 3.0,
         sz: 2.2 + hash2(i, 2.3) * 4.4,
       });
     }
   }
-  const rocks = new THREE.InstancedMesh(rockGeo, rockMat, rockList.length);
+  const boulders = new THREE.InstancedMesh(stackGeo, rockMat, rockList.length);
   const dummy = new THREE.Object3D();
   rockList.forEach((r, idx) => {
     dummy.position.set(r.x, r.y, r.z);
     dummy.scale.set(r.sx, r.sy, r.sz);
     dummy.rotation.set(idx * 0.7, idx * 1.3, idx * 0.4);
     dummy.updateMatrix();
-    rocks.setMatrixAt(idx, dummy.matrix);
+    boulders.setMatrixAt(idx, dummy.matrix);
   });
-  rocks.castShadow = true;
-  rocks.receiveShadow = true;
-  scene.add(rocks);
+  boulders.castShadow = true;
+  boulders.receiveShadow = true;
+  scene.add(boulders);
 
-  // 2. Organic Multi-Cluster Coastal Pine & Birch Trees (NO geometric cones!)
-  const trunkGeo = new THREE.CylinderGeometry(0.32, 0.58, 4.4, 7);
-  const canopyGeo = createOrganicCanopyGeometry();
-  const trunkMat = new THREE.MeshStandardMaterial({ color: 0x4e3628, roughness: 0.94 });
-  const folMatDark = new THREE.MeshStandardMaterial({ color: 0x224523, roughness: 0.85, envMapIntensity: 0.45 });
-  const folMatMid = new THREE.MeshStandardMaterial({ color: 0x335c2c, roughness: 0.84, envMapIntensity: 0.45 });
-  const folMatWarm = new THREE.MeshStandardMaterial({ color: 0x4b6e30, roughness: 0.86, envMapIntensity: 0.45 });
-
-  const trees = [];
-  for (let i = 0; i < 250; i++) {
-    const x = 66 + hash2(i, 13.3) * 305;
-    const z = -112 + hash2(i, 31.7) * 375;
-    const y = getTerrainHeight(x, z);
-    const onPath = x > 64 && x < 175 && Math.abs(z - 5.5 - Math.sin((x - 64) * 0.05) * 6) < 6;
-    if (y > 16 && y < 78 && !onPath && Math.hypot(x - 68, z - 5) > 15) {
-      trees.push({ x, y, z, s: 0.65 + hash2(i, 73.1) * 0.9 });
-    }
-  }
-
-  const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, trees.length);
-  const crowns1 = new THREE.InstancedMesh(canopyGeo, folMatDark, trees.length);
-  const crowns2 = new THREE.InstancedMesh(canopyGeo, folMatMid, trees.length);
-  const crowns3 = new THREE.InstancedMesh(canopyGeo, folMatWarm, trees.length);
-
-  trees.forEach((p, idx) => {
-    const tilt = (hash2(idx, 5.1) - 0.5) * 0.14;
-    dummy.rotation.set(tilt, idx * 2.1, -tilt);
-    dummy.scale.setScalar(p.s);
-    dummy.position.set(p.x, p.y + 1.8 * p.s, p.z);
-    dummy.updateMatrix();
-    trunks.setMatrixAt(idx, dummy.matrix);
-
-    dummy.scale.set(p.s * 1.15, p.s * 0.92, p.s * 1.15);
-    dummy.position.set(p.x - 0.6 * p.s, p.y + 4.8 * p.s, p.z + 0.5 * p.s);
-    dummy.updateMatrix();
-    crowns1.setMatrixAt(idx, dummy.matrix);
-
-    dummy.scale.set(p.s * 0.95, p.s * 0.85, p.s * 0.95);
-    dummy.position.set(p.x + 0.8 * p.s, p.y + 5.7 * p.s, p.z - 0.5 * p.s);
-    dummy.updateMatrix();
-    crowns2.setMatrixAt(idx, dummy.matrix);
-
-    dummy.scale.set(p.s * 0.72, p.s * 0.68, p.s * 0.72);
-    dummy.position.set(p.x, p.y + 7.1 * p.s, p.z);
-    dummy.updateMatrix();
-    crowns3.setMatrixAt(idx, dummy.matrix);
+  // 2. HAMMERHAVN HARBOR VILLAGE (Stone Breakwaters + Bornholm Red/Ochre Boathouses!)
+  const harborGroup = new THREE.Group();
+  const pierMat = new THREE.MeshStandardMaterial({ color: 0x6b6660, roughness: 0.88 });
+  const redHouseMat = new THREE.MeshStandardMaterial({ color: 0xa83226, roughness: 0.75 });
+  const ochreHouseMat = new THREE.MeshStandardMaterial({ color: 0xd49a3a, roughness: 0.75 });
+  const roofMat = new THREE.MeshStandardMaterial({ color: 0x262930, roughness: 0.8 });
+  const glowWinMat = new THREE.MeshStandardMaterial({
+    color: 0xffe4a0,
+    emissive: 0xffa62b,
+    emissiveIntensity: 3.4,
   });
-  trunks.castShadow = true;
-  crowns1.castShadow = true;
-  crowns2.castShadow = true;
-  crowns3.castShadow = true;
-  crowns1.receiveShadow = true;
-  crowns2.receiveShadow = true;
-  scene.add(trunks, crowns1, crowns2, crowns3);
 
-  // 3. Coastal scrub shrubs scattered around the Hammershus plateau & cliffs
-  const shrubList = [];
-  for (let i = 0; i < 95; i++) {
-    const ang = hash2(i, 91.2) * Math.PI * 2;
-    const rad = 28 + hash2(i, 44.3) * 16;
-    const x = Math.cos(ang) * rad;
-    const z = Math.sin(ang) * rad;
-    const y = getTerrainHeight(x, z);
-    if (y > 54) {
-      shrubList.push({ x, y, z, s: 0.35 + hash2(i, 17.6) * 0.45 });
-    }
-  }
-  const shrubs = new THREE.InstancedMesh(canopyGeo, folMatWarm, shrubList.length);
-  shrubList.forEach((sh, idx) => {
-    dummy.position.set(sh.x, sh.y + 0.4 * sh.s, sh.z);
-    dummy.scale.set(sh.s * 1.2, sh.s * 0.55, sh.s * 1.2);
-    dummy.rotation.set(0, idx * 1.4, 0);
-    dummy.updateMatrix();
-    shrubs.setMatrixAt(idx, dummy.matrix);
+  // Stone harbor breakwaters enclosing Hammerhavn cove around (x=78, z=-106)
+  const pier1 = new THREE.Mesh(new THREE.BoxGeometry(46, 4.2, 6.5), pierMat);
+  pier1.position.set(66, 1.4, -104);
+  pier1.rotation.y = 0.25;
+  pier1.castShadow = true;
+  pier1.receiveShadow = true;
+  const pier2 = new THREE.Mesh(new THREE.BoxGeometry(36, 4.0, 6.0), pierMat);
+  pier2.position.set(82, 1.3, -124);
+  pier2.rotation.y = -0.55;
+  pier2.castShadow = true;
+  harborGroup.add(pier1, pier2);
+
+  // Authentic Bornholm wooden boathouses along the pier with glowing warm lantern windows!
+  const huts = [
+    [60, -96, 0.22, redHouseMat],
+    [70, -93, 0.22, ochreHouseMat],
+    [80, -91, 0.18, redHouseMat],
+    [91, -93, -0.1, ochreHouseMat],
+  ];
+  huts.forEach(([hx, hz, rot, mat]) => {
+    const hg = new THREE.Group();
+    hg.position.set(hx, 3.2, hz);
+    hg.rotation.y = rot;
+    const body = new THREE.Mesh(new THREE.BoxGeometry(6.2, 3.8, 4.6), mat);
+    body.position.y = 1.9;
+    body.castShadow = true;
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(4.8, 2.8, 4), roofMat);
+    roof.rotation.y = Math.PI / 4;
+    roof.position.y = 5.1;
+    const win = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.1, 4.72), glowWinMat);
+    win.position.set(0, 2.0, 0);
+    hg.add(body, roof, win);
+    harborGroup.add(hg);
   });
-  shrubs.castShadow = true;
-  scene.add(shrubs);
+  scene.add(harborGroup);
 
-  // 4. Hammerodde Lighthouse with HDR Glowing Lantern & Volumetric Beam
-  const lx = 185;
-  const lz = -255;
-  const ly = getTerrainHeight(lx, lz);
-  const lhGroup = new THREE.Group();
-  lhGroup.position.set(lx, ly, lz);
-
-  const lhTower = new THREE.Mesh(
-    new THREE.CylinderGeometry(2.6, 3.6, 21, 16),
-    new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.5 })
+  // 3. CRUISING BORNHOLM COASTAL FERRY (with glowing cabin windows & foam wake)
+  const ferry = new THREE.Group();
+  const fHull = new THREE.Mesh(
+    new THREE.BoxGeometry(6.8, 3.2, 24),
+    new THREE.MeshPhysicalMaterial({ color: 0x1e3a5f, roughness: 0.35, clearcoat: 0.6 })
   );
-  lhTower.position.y = 10.5;
-  lhGroup.add(lhTower);
-
-  const lhBand = new THREE.Mesh(
-    new THREE.CylinderGeometry(2.85, 3.05, 3.8, 16),
-    new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.45 })
+  fHull.position.y = 1.1;
+  const fDeck = new THREE.Mesh(
+    new THREE.BoxGeometry(6.0, 2.8, 15),
+    new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.45 })
   );
-  lhBand.position.y = 16.5;
-  lhGroup.add(lhBand);
-
-  // HDR emissive lantern triggers subtle bloom!
-  const lhLantern = new THREE.Mesh(
-    new THREE.CylinderGeometry(2.1, 2.1, 2.6, 14),
-    new THREE.MeshStandardMaterial({ color: 0xfff3c4, emissive: 0xffd166, emissiveIntensity: 3.2 })
+  fDeck.position.set(0, 4.0, -1.5);
+  const fBridge = new THREE.Mesh(
+    new THREE.BoxGeometry(5.2, 2.1, 6.5),
+    new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.4 })
   );
-  lhLantern.position.y = 21.8;
-  lhGroup.add(lhLantern);
-
-  const lhCap = new THREE.Mesh(
-    new THREE.ConeGeometry(3.0, 4.0, 16),
-    new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.35, metalness: 0.5 })
+  fBridge.position.set(0, 6.2, -3.5);
+  const fWindows = new THREE.Mesh(new THREE.BoxGeometry(6.1, 0.8, 12), glowWinMat);
+  fWindows.position.set(0, 4.2, -1.5);
+  const fFunnel = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.9, 1.1, 3.2, 10),
+    new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.5 })
   );
-  lhCap.position.y = 24.8;
-  lhGroup.add(lhCap);
-
-  const beamGroup = new THREE.Group();
-  beamGroup.position.y = 21.8;
-  const beamMat = new THREE.MeshBasicMaterial({
-    color: 0xfff3b0,
+  fFunnel.position.set(0, 6.6, 2.8);
+  // White V-wake behind ferry
+  const wakeMat = new THREE.MeshBasicMaterial({
+    color: 0xe0f2fe,
     transparent: true,
-    opacity: 0.22,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false,
+    opacity: 0.55,
     side: THREE.DoubleSide,
+    depthWrite: false,
   });
-  const beamGeo = new THREE.ConeGeometry(16, 120, 16, 1, true);
-  beamGeo.translate(0, -60, 0);
-  beamGeo.rotateX(Math.PI / 2);
-  const beam1 = new THREE.Mesh(beamGeo, beamMat);
-  const beam2 = new THREE.Mesh(beamGeo, beamMat);
-  beam2.rotation.y = Math.PI;
-  beamGroup.add(beam1, beam2);
-  lhGroup.add(beamGroup);
-  world.lighthouseBeam = beamGroup;
-  scene.add(lhGroup);
+  const wake = new THREE.Mesh(new THREE.PlaneGeometry(11, 42), wakeMat);
+  wake.rotation.x = -Math.PI / 2;
+  wake.position.set(0, 0.25, -28);
+  ferry.add(fHull, fDeck, fBridge, fWindows, fFunnel, wake);
+  scene.add(ferry);
+  world.ferry = ferry;
 
-  // 5. Sailboats bobbing off Hammerhavn bay
+  // 4. Sailboats in Hammerhavn bay
   const hullMat = new THREE.MeshPhysicalMaterial({ color: 0xf8fafc, roughness: 0.25, clearcoat: 0.9 });
   const sailMat = new THREE.MeshStandardMaterial({ color: 0xfffbeb, roughness: 0.65, side: THREE.DoubleSide });
+  const mastMat = new THREE.MeshStandardMaterial({ color: 0x4e3628, roughness: 0.9 });
   const boatCoords = [
     [-95, -85],
     [-125, 42],
-    [68, -118],
-    [95, -135],
+    [68, -114],
+    [80, -112],
+    [92, -135],
     [-55, -145],
   ];
   boatCoords.forEach(([bx, bz], i) => {
@@ -914,7 +914,7 @@ function buildCoastalDetails(scene, world) {
     g.rotation.y = i * 1.4;
     const hull = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.85, 5.4), hullMat);
     hull.position.y = 0.25;
-    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 6.2, 6), trunkMat);
+    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 6.2, 6), mastMat);
     mast.position.y = 3.2;
     const sailShape = new THREE.BufferGeometry();
     sailShape.setAttribute(
@@ -928,15 +928,71 @@ function buildCoastalDetails(scene, world) {
     world.boats.push({ group: g, phase: i * 1.7 });
   });
 
-  // 6. Animated Danish Flag (Dannebrog) fluttering at the bridge entrance!
-  const fx = 69;
-  const fz = -2;
+  // 5. Hammerodde Lighthouse with HDR Beacon
+  const lx = 190;
+  const lz = -260;
+  const ly = getTerrainHeight(lx, lz);
+  const lhGroup = new THREE.Group();
+  lhGroup.position.set(lx, ly, lz);
+
+  const lhTower = new THREE.Mesh(
+    new THREE.CylinderGeometry(2.6, 3.6, 22, 16),
+    new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.5 })
+  );
+  lhTower.position.y = 11;
+  lhGroup.add(lhTower);
+
+  const lhBand = new THREE.Mesh(
+    new THREE.CylinderGeometry(2.85, 3.05, 3.8, 16),
+    new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.45 })
+  );
+  lhBand.position.y = 17;
+  lhGroup.add(lhBand);
+
+  const lhLantern = new THREE.Mesh(
+    new THREE.CylinderGeometry(2.1, 2.1, 2.8, 14),
+    new THREE.MeshStandardMaterial({ color: 0xfff3c4, emissive: 0xffd166, emissiveIntensity: 4.0 })
+  );
+  lhLantern.position.y = 22.8;
+  lhGroup.add(lhLantern);
+
+  const lhCap = new THREE.Mesh(
+    new THREE.ConeGeometry(3.0, 4.0, 16),
+    new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.35, metalness: 0.5 })
+  );
+  lhCap.position.y = 25.8;
+  lhGroup.add(lhCap);
+
+  const beamGroup = new THREE.Group();
+  beamGroup.position.y = 22.8;
+  const beamMat = new THREE.MeshBasicMaterial({
+    color: 0xfff3b0,
+    transparent: true,
+    opacity: 0.26,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+  const beamGeo = new THREE.ConeGeometry(16, 130, 16, 1, true);
+  beamGeo.translate(0, -65, 0);
+  beamGeo.rotateX(Math.PI / 2);
+  const beam1 = new THREE.Mesh(beamGeo, beamMat);
+  const beam2 = new THREE.Mesh(beamGeo, beamMat);
+  beam2.rotation.y = Math.PI;
+  beamGroup.add(beam1, beam2);
+  lhGroup.add(beamGroup);
+  world.lighthouseBeam = beamGroup;
+  scene.add(lhGroup);
+
+  // 6. Animated Dannebrog Flag at Slotsbroen entrance
+  const fx = 71;
+  const fz = -2.2;
   const fy = getTerrainHeight(fx, fz);
   const pole = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.14, 0.2, 13.5, 8),
+    new THREE.CylinderGeometry(0.14, 0.2, 14, 8),
     new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.3, metalness: 0.5 })
   );
-  pole.position.set(fx, fy + 6.75, fz);
+  pole.position.set(fx, fy + 7, fz);
   scene.add(pole);
 
   const fc = document.createElement('canvas');
@@ -951,11 +1007,11 @@ function buildCoastalDetails(scene, world) {
   const flagTex = new THREE.CanvasTexture(fc);
   flagTex.colorSpace = THREE.SRGBColorSpace;
 
-  const flagGeo = new THREE.PlaneGeometry(4.2, 3.0, 10, 2);
-  flagGeo.translate(2.1, 0, 0);
+  const flagGeo = new THREE.PlaneGeometry(4.5, 3.2, 10, 2);
+  flagGeo.translate(2.25, 0, 0);
   const flagMat = new THREE.MeshStandardMaterial({ map: flagTex, roughness: 0.6, side: THREE.DoubleSide });
   const flagMesh = new THREE.Mesh(flagGeo, flagMat);
-  flagMesh.position.set(fx, fy + 11.8, fz);
+  flagMesh.position.set(fx, fy + 12.2, fz);
   flagMesh.rotation.y = 0.5;
   scene.add(flagMesh);
   world.flagMesh = flagMesh;
@@ -963,33 +1019,127 @@ function buildCoastalDetails(scene, world) {
 }
 
 // ============================================================================
-// Soft Painted Volumetric Sky Clouds & Circling Seagulls
+// Wind-Sculpted Nordic Pines, Birch Trees & Cliffside Scrub
 // ============================================================================
+function createFoliageBoughGeo() {
+  const geo = new THREE.IcosahedronGeometry(2.5, 2);
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    const z = pos.getZ(i);
+    const n = 1 + 0.26 * Math.sin(x * 1.9 + y * 2.3) * Math.cos(z * 2.1);
+    pos.setXYZ(i, x * n * 1.25, y * n * 0.62, z * n * 1.25);
+  }
+  geo.computeVertexNormals();
+  return geo;
+}
+
+function buildForestAndFlora(scene) {
+  const trunkGeo = new THREE.CylinderGeometry(0.28, 0.56, 5.2, 7);
+  const boughGeo = createFoliageBoughGeo();
+
+  const trunkMat = new THREE.MeshStandardMaterial({ color: 0x4a3325, roughness: 0.94 });
+  const pineDark = new THREE.MeshStandardMaterial({ color: 0x1c3a1f, roughness: 0.88, envMapIntensity: 0.35 });
+  const pineMid = new THREE.MeshStandardMaterial({ color: 0x2a4f25, roughness: 0.86, envMapIntensity: 0.4 });
+  const goldLeaf = new THREE.MeshStandardMaterial({ color: 0x4f682b, roughness: 0.86, envMapIntensity: 0.45 });
+
+  const trees = [];
+  for (let i = 0; i < 270; i++) {
+    const x = 68 + hash2(i, 13.3) * 305;
+    const z = -112 + hash2(i, 31.7) * 375;
+    const y = getTerrainHeight(x, z);
+    const onPath = x > 64 && x < 175 && Math.abs(z - 5.5 - Math.sin((x - 64) * 0.05) * 6) < 6;
+    if (y > 16 && y < 78 && !onPath && Math.hypot(x - 70, z - 5) > 15) {
+      trees.push({ x, y, z, s: 0.72 + hash2(i, 73.1) * 0.92 });
+    }
+  }
+
+  const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, trees.length);
+  const layer1 = new THREE.InstancedMesh(boughGeo, pineDark, trees.length);
+  const layer2 = new THREE.InstancedMesh(boughGeo, pineMid, trees.length);
+  const layer3 = new THREE.InstancedMesh(boughGeo, goldLeaf, trees.length);
+  const dummy = new THREE.Object3D();
+
+  trees.forEach((p, idx) => {
+    const tilt = (hash2(idx, 5.1) - 0.5) * 0.16;
+    dummy.rotation.set(tilt, idx * 2.1, -tilt);
+    dummy.scale.setScalar(p.s);
+    dummy.position.set(p.x, p.y + 2.2 * p.s, p.z);
+    dummy.updateMatrix();
+    trunks.setMatrixAt(idx, dummy.matrix);
+
+    dummy.scale.set(p.s * 1.25, p.s * 0.95, p.s * 1.25);
+    dummy.position.set(p.x - 0.5 * p.s, p.y + 4.4 * p.s, p.z + 0.4 * p.s);
+    dummy.updateMatrix();
+    layer1.setMatrixAt(idx, dummy.matrix);
+
+    dummy.scale.set(p.s * 0.98, p.s * 0.9, p.s * 0.98);
+    dummy.position.set(p.x + 0.6 * p.s, p.y + 6.0 * p.s, p.z - 0.4 * p.s);
+    dummy.updateMatrix();
+    layer2.setMatrixAt(idx, dummy.matrix);
+
+    dummy.scale.set(p.s * 0.66, p.s * 0.8, p.s * 0.66);
+    dummy.position.set(p.x, p.y + 7.5 * p.s, p.z);
+    dummy.updateMatrix();
+    layer3.setMatrixAt(idx, dummy.matrix);
+  });
+
+  trunks.castShadow = true;
+  layer1.castShadow = true;
+  layer2.castShadow = true;
+  layer3.castShadow = true;
+  layer1.receiveShadow = true;
+  layer2.receiveShadow = true;
+  scene.add(trunks, layer1, layer2, layer3);
+
+  // Coastal heather & cliffside shrubs around Hammershus rim
+  const shrubList = [];
+  for (let i = 0; i < 110; i++) {
+    const ang = hash2(i, 91.2) * Math.PI * 2;
+    const rad = 31 + hash2(i, 44.3) * 14;
+    const x = Math.cos(ang) * rad;
+    const z = Math.sin(ang) * rad;
+    const y = getTerrainHeight(x, z);
+    if (y > 54) shrubList.push({ x, y, z, s: 0.32 + hash2(i, 17.6) * 0.42 });
+  }
+  const shrubs = new THREE.InstancedMesh(boughGeo, goldLeaf, shrubList.length);
+  shrubList.forEach((sh, idx) => {
+    dummy.position.set(sh.x, sh.y + 0.35 * sh.s, sh.z);
+    dummy.scale.set(sh.s * 1.1, sh.s * 0.6, sh.s * 1.1);
+    dummy.rotation.set(0, idx * 1.4, 0);
+    dummy.updateMatrix();
+    shrubs.setMatrixAt(idx, dummy.matrix);
+  });
+  shrubs.castShadow = true;
+  scene.add(shrubs);
+}
+
 function buildVolumetricCloudsAndGulls(scene, world) {
   const cloudTex = createCloudSpriteTexture();
-  for (let i = 0; i < 34; i++) {
+  for (let i = 0; i < 38; i++) {
     const g = new THREE.Group();
     const layers = 3 + (i % 3);
     for (let j = 0; j < layers; j++) {
       const mat = new THREE.SpriteMaterial({
         map: cloudTex,
-        color: 0xfff7ed,
+        color: 0xffe9cf,
         transparent: true,
         opacity: 0.72 + hash2(i, j) * 0.22,
         depthWrite: false,
       });
       const sp = new THREE.Sprite(mat);
-      const sx = 85 + hash2(i, j * 3.1) * 95;
-      const sy = 38 + hash2(i, j * 5.7) * 34;
+      const sx = 95 + hash2(i, j * 3.1) * 110;
+      const sy = 40 + hash2(i, j * 5.7) * 38;
       sp.scale.set(sx, sy, 1);
-      sp.position.set((j - 1) * 38, (hash2(j, i) - 0.5) * 14, (hash2(i, j) - 0.5) * 34);
+      sp.position.set((j - 1) * 42, (hash2(j, i) - 0.5) * 14, (hash2(i, j) - 0.5) * 36);
       g.add(sp);
       world.cloudSprites.push(sp);
     }
     g.position.set(
-      (hash2(i, 1.1) - 0.45) * 1550,
-      215 + hash2(i, 2.2) * 115,
-      (hash2(i, 3.3) - 0.5) * 1550
+      (hash2(i, 1.1) - 0.45) * 1600,
+      205 + hash2(i, 2.2) * 125,
+      (hash2(i, 3.3) - 0.5) * 1600
     );
     scene.add(g);
     world.clouds.push({ group: g, speed: 1.4 + hash2(i, 4.4) * 2.4 });
@@ -997,7 +1147,7 @@ function buildVolumetricCloudsAndGulls(scene, world) {
 
   const gullMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc, side: THREE.DoubleSide });
   const wingGeo = new THREE.PlaneGeometry(1.5, 0.4);
-  for (let i = 0; i < 12; i++) {
+  for (let i = 0; i < 14; i++) {
     const g = new THREE.Group();
     const lw = new THREE.Mesh(wingGeo, gullMat);
     lw.position.x = -0.75;

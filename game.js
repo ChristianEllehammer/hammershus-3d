@@ -19,40 +19,40 @@ const I18N = {
     altLabel: 'HØJDE',
     spdLabel: 'FART',
     ruinLabel: 'HAMMERSHUS',
-    autoDive: 'Sigt på borg',
+    autoDive: 'Sigt',
     autoDiveTitle: 'Styr automatisk mod Manteltårnet',
+    ejectBtn: 'Eject (E)',
+    ejectTitle: 'Skyd dig ud med faldskærm og se flyet ramme!',
+    slomoBtn: 'Slow-Mo',
+    slomoTitle: 'Hold T eller klik for Bullet-Time slow-mo',
     planeCycleTitle: 'Skift fly (1-3)',
     camTitle: 'Skift kamera (C)',
     weatherTitle: 'Skift vejr',
     resetTitle: 'Start forfra (R)',
-    invertTitle: 'Invertér højde',
     resetShort: 'Forfra',
-    invertNormal: 'Normal',
-    invertFlipped: 'Inverteret',
     camChase: 'Bagfra',
     camCockpit: 'Cockpit',
     camWing: 'Vinge',
+    planeJet: 'F-22 Stealth',
+    planeJetDesc: 'Mach 1 · Missiler',
     planeProp: 'Sportsfly',
-    planePropDesc: 'Adræt · Klassisk',
-    planeJet: 'F-16 Jet',
-    planeJetDesc: '640 km/t · Efterbrænder',
+    planePropDesc: 'Adræt · Bro-stunts',
     planeHeavy: 'Tungt Fly',
-    planeHeavyDesc: 'Maks. ødelæggelse',
-    hintKeys: 'WASD / Piletaster: Styr · Space/Shift: Turbo · C: Kamera · 1-3: Fly · R: Forfra',
-    boost: 'TURBO',
+    planeHeavyDesc: 'Total udslettelse',
+    hintKeys: 'WASD/Pile: Styr · Space: Efterbrænder (Mach 1) · F/Klik: Missiler · E: Eject · T: Slow-Mo · C: Cockpit · R: Forfra',
+    boost: 'MACH',
     startSub:
-      'Flyv lavt over Østersøen direkte mod Bornholms gamle borgruin — <strong>uden minimumshøjde</strong>. Vælg dit fly og se Manteltårnet, ringmuren og Slotsbroen styrte i grus.',
-    startBtn: 'Start flyvetur',
-    controlsSummary: 'Computer: Piletaster / WASD + Space (turbo) + C (cockpit) · Mobil: Joystick + Turbo',
+      'Bryd lydmuren over Østersøen, affyr missiler mod borgruinen, flyv <strong>under</strong> Slotsbroen — eller tryk <strong>Eject</strong> og se dit ubemandede jetfly jævne Manteltårnet med jorden.',
+    startBtn: '▶ Start flyvetur',
     impactSpeed: 'ANSLAGSFART',
     destruction: 'ØDELAGT',
-    blocksFlung: 'STEN BLÆST VÆK',
-    orbitTip: 'Tip: Træk på skærmen for at dreje kameraet rundt om ruinerne',
+    damageCost: 'SKADESPULJE',
+    orbitTip: 'Træk på skærmen for at dreje rundt om de rygende ruiner · Tryk R for ny tur',
     rebuildBtn: 'Genopbyg & flyv igen (R)',
-    keepRubbleBtn: 'Flyv igen (behold ruiner)',
+    keepRubbleBtn: 'Ny sortie (behold ruiner)',
     zone_keep: '💥 MANTELTÅRNET RAMT!',
     zone_wall: '💥 RINGMUREN GENNEMBRUDT!',
-    zone_tower: '💥 VESTTÅRNET FALDT!',
+    zone_tower: '💥 BASTIONSTÅRNET FALDT!',
     zone_gate: '💥 PORTTÅRNET SPRÆNGT!',
     zone_bridge: '💥 SLOTSBROEN STYRTEDE SAMMEN!',
     zone_hall: '💥 BORGGÅRDEN RAMT!',
@@ -62,13 +62,18 @@ const I18N = {
     hitDesc: 'Ingen minimumshøjde stod i vejen. Hundredvis af granit- og teglsten vælter ned ad klipperne og plasker i Østersøen.',
     cliffBadge: '🪨 KLIPPEKOLLISION',
     cliffTitle: 'Ramte Bornholms granitklipper!',
-    cliffDesc: 'Tæt på! Sig lidt højere mod Manteltårnet eller tryk på "Sigt på borg".',
+    cliffDesc: 'Tæt på! Sig lidt højere mod Manteltårnet eller affyr missiler med F / Klik.',
     seaBadge: '🌊 PLASK I ØSTERSØEN',
     seaTitle: 'Du dykkede ned i havet!',
     seaDesc: 'Lavtflyvning godkendt — men Hammershus ligger oppe på den 74 m høje klippe.',
     achRecord: '🏆 NY REKORD!',
     achTotal: '🔥 TOTAL JÆVNING!',
-    achSonic: '⚡ SUPERSONISK TRÆFFER!',
+    achSonic: '⚡ MACH 1 TRÆFFER!',
+    achEject: '🪂 GTA EJECT KILL!',
+    stuntMach: '⚡ MACH 1 SONIC BOOM!',
+    stuntBridge: '🌉 FLØJ UNDER SLOTSBROEN!',
+    stuntSkim: '🌊 BALTIC WAVE SKIMMER!',
+    stuntEject: '🪂 PILOT EJECTED — SE SHOWET!',
     speedUnit: 'km/t',
   },
   en: {
@@ -76,63 +81,67 @@ const I18N = {
     altLabel: 'ALTITUDE',
     spdLabel: 'SPEED',
     ruinLabel: 'HAMMERSHUS',
-    autoDive: 'Aim at ruin',
+    autoDive: 'Aim',
     autoDiveTitle: 'Auto-steer straight toward Manteltårnet',
+    ejectBtn: 'Eject (E)',
+    ejectTitle: 'Eject with parachute and watch your jet hit!',
+    slomoBtn: 'Slow-Mo',
+    slomoTitle: 'Hold T or tap for Bullet-Time slow-mo',
     planeCycleTitle: 'Switch aircraft (1-3)',
     camTitle: 'Switch camera (C)',
     weatherTitle: 'Switch weather',
     resetTitle: 'Reset (R)',
-    invertTitle: 'Invert pitch',
     resetShort: 'Reset',
-    invertNormal: 'Normal',
-    invertFlipped: 'Inverted',
     camChase: 'Chase',
     camCockpit: 'Cockpit',
     camWing: 'Wing',
-    planeProp: 'Prop Plane',
-    planePropDesc: 'Nimble · Classic',
-    planeJet: 'F-16 Jet',
-    planeJetDesc: '640 km/h · Afterburner',
+    planeJet: 'F-22 Stealth',
+    planeJetDesc: 'Mach 1 · Missiles',
+    planeProp: 'Prop Racer',
+    planePropDesc: 'Nimble · Bridge stunts',
     planeHeavy: 'Heavy Cargo',
-    planeHeavyDesc: 'Max demolition',
-    hintKeys: 'WASD / Arrows: Steer · Space/Shift: Boost · C: Camera · 1-3: Aircraft · R: Reset',
-    boost: 'BOOST',
+    planeHeavyDesc: 'Total demolition',
+    hintKeys: 'WASD/Arrows: Steer · Space: Afterburner (Mach 1) · F/Click: Missiles · E: Eject · T: Slow-Mo · C: Cockpit · R: Reset',
+    boost: 'MACH',
     startSub:
-      'Fly low across the Baltic Sea straight toward Bornholm’s medieval castle ruin — <strong>with zero minimum altitude</strong>. Pick your aircraft and watch Manteltårnet, the ramparts & stone bridge collapse.',
-    startBtn: 'Start Flight',
-    controlsSummary: 'Desktop: Arrows / WASD + Space (boost) + C (cockpit) · Mobile: Thumbstick + Boost',
+      'Break Mach 1 over the Baltic Sea, fire wing rockets at the castle, thread <strong>under</strong> the stone viaduct — or hit <strong>Eject</strong> and watch your unmanned jet obliterate Manteltårnet.',
+    startBtn: '▶ Launch Flight',
     impactSpeed: 'IMPACT SPEED',
     destruction: 'DESTROYED',
-    blocksFlung: 'STONES BLASTED',
-    orbitTip: 'Tip: Drag anywhere on screen to orbit around the smoking ruins',
+    damageCost: 'DAMAGE VALUE',
+    orbitTip: 'Drag anywhere to orbit around the smoking ruins · Press R to fly again',
     rebuildBtn: 'Rebuild & Fly Again (R)',
-    keepRubbleBtn: 'Fly Again (Keep Ruins)',
+    keepRubbleBtn: 'New Sortie (Keep Ruins)',
     zone_keep: '💥 MANTELTÅRNET HIT!',
     zone_wall: '💥 RAMPART BREACHED!',
-    zone_tower: '💥 CLIFF TOWER DOWN!',
+    zone_tower: '💥 BASTION TOWER DOWN!',
     zone_gate: '💥 GATEHOUSE OBLITERATED!',
-    zone_bridge: '💥 STONE BRIDGE COLLAPSED!',
+    zone_bridge: '💥 VIADUCT COLLAPSED!',
     zone_hall: '💥 COURTYARD HIT!',
     hitTitleHuge: 'Hammershus obliterated!',
     hitTitleMid: 'Direct hit on Hammershus!',
     hitTitleSmall: 'Castle ruin breached!',
-    hitDesc: 'No altitude floor in sight. Hundreds of medieval granite and brick blocks cascade down the cliffs into the Baltic Sea.',
+    hitDesc: 'No altitude floor in sight. Hundreds of fractured granite and brick chunks cascade down the cliffs into the Baltic Sea.',
     cliffBadge: '🪨 CLIFF IMPACT',
     cliffTitle: 'Crashed into Bornholm’s cliffs!',
-    cliffDesc: 'Close! Aim a little higher toward the central keep or tap "Aim at ruin".',
+    cliffDesc: 'Close! Aim higher toward Manteltårnet or fire wing rockets with F / Click.',
     seaBadge: '🌊 BALTIC SPLASH',
     seaTitle: 'Splashed into the Baltic Sea!',
     seaDesc: 'Low-altitude flight confirmed — Hammershus sits atop the 74 m granite cliff.',
     achRecord: '🏆 NEW RECORD!',
     achTotal: '🔥 TOTAL DEMOLITION!',
-    achSonic: '⚡ SUPERSONIC HIT!',
+    achSonic: '⚡ MACH 1 IMPACT!',
+    achEject: '🪂 GTA EJECT KILL!',
+    stuntMach: '⚡ MACH 1 SONIC BOOM!',
+    stuntBridge: '🌉 THREADED SLOTSBROEN!',
+    stuntSkim: '🌊 BALTIC WAVE SKIMMER!',
+    stuntEject: '🪂 PILOT EJECTED — WATCH IMPACT!',
     speedUnit: 'km/h',
   },
 };
 
 let lang = /^da\b/i.test(navigator.language || '') ? 'da' : 'en';
-let invertY = false;
-const PLANE_ORDER = ['prop', 'jet', 'heavy'];
+const PLANE_ORDER = ['jet', 'prop', 'heavy'];
 const WEATHER_ORDER = ['golden', 'sunset', 'storm'];
 const WEATHER_ICONS = { golden: '☀️', sunset: '🌅', storm: '⛈️' };
 const CAM_MODES = ['chase', 'cockpit', 'wing'];
@@ -141,8 +150,23 @@ function t(key) {
   return I18N[lang][key] || key;
 }
 
+function formatDKK(val) {
+  if (val >= 1_000_000) return `${(val / 1_000_000).toFixed(1).replace('.', ',')} M KR.`;
+  if (val >= 1_000) return `${Math.round(val / 1_000)} K KR.`;
+  return `${val} KR.`;
+}
+
+function showStuntToast(text) {
+  const feed = document.getElementById('stunt-feed');
+  const el = document.createElement('div');
+  el.className = 'stunt-toast';
+  el.textContent = text;
+  feed.appendChild(el);
+  setTimeout(() => el.remove(), 2500);
+}
+
 // ============================================================================
-// Renderer, Scene & World Initialization
+// Renderer, Scene & Cinematic HDR Post-Processing Pipeline
 // ============================================================================
 const canvas = document.getElementById('scene');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -151,23 +175,19 @@ renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.18;
+renderer.toneMappingExposure = 1.06;
 
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.4, 2800);
+const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.4, 2900);
 
-// ============================================================================
-// GTA 6 Post-Processing Pipeline: HDR UnrealBloom + Cinematic Grading + CA
-// ============================================================================
 const composer = new EffectComposer(renderer);
-const renderPass = new RenderPass(scene, camera);
-composer.addPass(renderPass);
+composer.addPass(new RenderPass(scene, camera));
 
 const bloomPass = new UnrealBloomPass(
   new THREE.Vector2(window.innerWidth, window.innerHeight),
-  0.42, // subtle cinematic HDR glow strength
-  0.55, // soft bloom radius
-  0.92  // only true HDR highlights (sun, glints, afterburner, fireball core) bloom
+  0.46,
+  0.58,
+  0.9
 );
 composer.addPass(bloomPass);
 
@@ -175,10 +195,10 @@ const CinematicShader = {
   uniforms: {
     tDiffuse: { value: null },
     uTime: { value: 0 },
-    uChromatic: { value: 0.0008 },
-    uVignette: { value: 0.28 },
-    uSaturation: { value: 1.12 },
-    uContrast: { value: 1.06 },
+    uChromatic: { value: 0.0007 },
+    uVignette: { value: 0.25 },
+    uSaturation: { value: 1.15 },
+    uContrast: { value: 1.07 },
   },
   vertexShader: `
     varying vec2 vUv;
@@ -203,26 +223,23 @@ const CinematicShader = {
     void main() {
       vec2 dir = vUv - 0.5;
       float dist = length(dir);
-      vec2 offset = dir * uChromatic * (0.6 + dist * 2.4);
+      vec2 offset = dir * uChromatic * (0.6 + dist * 2.5);
 
       float r = texture2D(tDiffuse, vUv + offset).r;
       float g = texture2D(tDiffuse, vUv).g;
       float b = texture2D(tDiffuse, vUv - offset).b;
       vec3 col = vec3(r, g, b);
 
-      // Filmic saturation & subtle warm-highlight / cool-shadow split tone
       float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
       col = mix(vec3(luma), col, uSaturation);
       col = (col - 0.5) * uContrast + 0.5;
-      col += vec3(0.018, 0.008, -0.012) * smoothstep(0.45, 1.0, luma);
-      col += vec3(-0.008, 0.004, 0.016) * (1.0 - smoothstep(0.0, 0.45, luma));
+      col += vec3(0.02, 0.008, -0.012) * smoothstep(0.45, 1.0, luma);
+      col += vec3(-0.008, 0.004, 0.018) * (1.0 - smoothstep(0.0, 0.45, luma));
 
-      // Cinematic lens vignette
-      float vig = smoothstep(0.95, 0.25, dist * (1.0 + uVignette));
+      float vig = smoothstep(0.95, 0.24, dist * (1.0 + uVignette));
       col *= mix(1.0 - uVignette, 1.0, vig);
 
-      // Ultra-subtle organic 35mm film grain
-      float grain = (rand(vUv + fract(uTime)) - 0.5) * 0.016;
+      float grain = (rand(vUv + fract(uTime)) - 0.5) * 0.015;
       col += grain;
 
       gl_FragColor = vec4(max(col, 0.0), 1.0);
@@ -240,22 +257,70 @@ const aircraft = createAircraftManager(scene);
 const sound = new SoundEngine();
 
 const smokeFireTex = createSmokeFireTexture();
-
-// Dynamic explosion PointLight
-const blastLight = new THREE.PointLight(0xff7b29, 0, 280, 1.35);
+const blastLight = new THREE.PointLight(0xff7b29, 0, 310, 1.35);
 scene.add(blastLight);
 
 // ============================================================================
-// Explosion VFX & Persistent Ruin Fire Columns
+// Missiles, Volumetric Fireballs, Smoke, Shockwaves & Wreckage
 // ============================================================================
+const missiles = [];
 const fxParticles = [];
 const wreckageMeshes = [];
 const shockwaves = [];
-const activeFires = []; // Persistent burning spots on the cliff when choosing "Keep Ruins"!
+const activeFires = [];
 
 const puffGeo = new THREE.DodecahedronGeometry(1, 1);
 const sparkGeo = new THREE.BoxGeometry(0.55, 0.55, 0.55);
 const ringGeo = new THREE.RingGeometry(0.72, 1.0, 40);
+const missileGeo = new THREE.CylinderGeometry(0.14, 0.16, 2.2, 8);
+missileGeo.rotateX(Math.PI / 2);
+const missileMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, metalness: 0.6, roughness: 0.3 });
+const missileFlameMat = new THREE.MeshStandardMaterial({
+  color: 0xffd166,
+  emissive: 0xff6b00,
+  emissiveIntensity: 6.0,
+});
+
+let missileCooldown = 0;
+let missileSide = 0;
+
+function fireMissile() {
+  if (STATE.mode !== 'flying' || STATE.ejected || missileCooldown > 0) return;
+  sound.init();
+  missileCooldown = 0.28;
+  missileSide = 1 - missileSide;
+
+  const spec = aircraft.getSpec();
+  aircraft.root.updateMatrixWorld(true);
+  const spawnPos = spec.missileMounts[missileSide].clone().applyMatrix4(aircraft.root.matrixWorld);
+
+  const cosPitch = Math.cos(STATE.pitch);
+  const forward = new THREE.Vector3(
+    -Math.sin(STATE.yaw) * cosPitch,
+    Math.sin(STATE.pitch),
+    -Math.cos(STATE.yaw) * cosPitch
+  );
+
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(missileGeo, missileMat);
+  const flame = new THREE.Mesh(new THREE.SphereGeometry(0.28, 6, 6), missileFlameMat);
+  flame.position.z = 1.25;
+  g.add(body, flame);
+  g.position.copy(spawnPos);
+  g.quaternion.copy(aircraft.root.quaternion);
+  scene.add(g);
+
+  missiles.push({
+    mesh: g,
+    pos: spawnPos.clone(),
+    prevPos: spawnPos.clone(),
+    vel: forward.multiplyScalar(STATE.speed + 165),
+    age: 0,
+    smokeTimer: 0,
+  });
+
+  sound.playMissileLaunch();
+}
 
 function spawnWaterSplash(origin, count = 8, scaleMult = 1.0) {
   for (let i = 0; i < count; i++) {
@@ -284,18 +349,19 @@ function spawnWaterSplash(origin, count = 8, scaleMult = 1.0) {
   }
 }
 
-function spawnExplosion(origin, impactSpeed, blastMult = 1.0, isWater = false, isSecondary = false) {
-  const power = Math.min(2.0, Math.max(0.8, (impactSpeed / 65) * blastMult)) * (isSecondary ? 0.68 : 1.0);
+function spawnExplosion(origin, impactSpeed, blastMult = 1.0, isWater = false, isSecondary = false, isMissile = false) {
+  const power =
+    Math.min(2.1, Math.max(0.75, (impactSpeed / 65) * blastMult)) *
+    (isMissile ? 0.52 : isSecondary ? 0.68 : 1.0);
 
   if (isWater) {
-    spawnWaterSplash(origin, 72, 1.35);
+    spawnWaterSplash(origin, isMissile ? 26 : 72, isMissile ? 0.95 : 1.35);
     return;
   }
 
   blastLight.position.copy(origin).add(new THREE.Vector3(0, 8, 0));
-  blastLight.intensity = Math.max(blastLight.intensity, 220 * power);
+  blastLight.intensity = Math.max(blastLight.intensity, 240 * power);
 
-  // Expanding horizontal & camera-facing shockwaves
   const ringMat = new THREE.MeshBasicMaterial({
     color: 0xffd79a,
     side: THREE.DoubleSide,
@@ -307,24 +373,30 @@ function spawnExplosion(origin, impactSpeed, blastMult = 1.0, isWater = false, i
   ring.rotation.x = -Math.PI / 2;
   ring.scale.setScalar(2);
   scene.add(ring);
-  shockwaves.push({ mesh: ring, age: 0, maxAge: 0.85, maxScale: 78 * power });
+  shockwaves.push({ mesh: ring, age: 0, maxAge: isMissile ? 0.55 : 0.85, maxScale: 78 * power });
 
-  const ring2 = new THREE.Mesh(ringGeo, ringMat.clone());
-  ring2.position.copy(origin);
-  ring2.lookAt(camera.position);
-  ring2.scale.setScalar(2);
-  scene.add(ring2);
-  shockwaves.push({ mesh: ring2, age: 0, maxAge: 0.65, maxScale: 58 * power });
+  if (!isMissile) {
+    const ring2 = new THREE.Mesh(ringGeo, ringMat.clone());
+    ring2.position.copy(origin);
+    ring2.lookAt(camera.position);
+    ring2.scale.setScalar(2);
+    scene.add(ring2);
+    shockwaves.push({ mesh: ring2, age: 0, maxAge: 0.65, maxScale: 58 * power });
+  }
 
-  // Volumetric HDR plasma fireball + soft painted billowing smoke sprites!
-  const fireCount = Math.round((isSecondary ? 48 : 98) * power);
+  // Volumetric HDR plasma fireball + painted smoke sprites
+  const fireCount = Math.round((isMissile ? 28 : isSecondary ? 48 : 98) * power);
   for (let i = 0; i < fireCount; i++) {
-    const isCore = i < fireCount * 0.3;
+    const isCore = i < fireCount * 0.32;
     const isSmoke = i > fireCount * 0.58;
 
     const mat = new THREE.SpriteMaterial({
       map: smokeFireTex,
-      color: isCore ? new THREE.Color(2.8, 2.2, 1.1) : isSmoke ? new THREE.Color(0.16, 0.15, 0.14) : new THREE.Color(2.2, 0.72, 0.12),
+      color: isCore
+        ? new THREE.Color(3.0, 2.3, 1.1)
+        : isSmoke
+          ? new THREE.Color(0.15, 0.14, 0.13)
+          : new THREE.Color(2.4, 0.72, 0.12),
       transparent: true,
       opacity: isSmoke ? 0.78 : 0.96,
       blending: isSmoke ? THREE.NormalBlending : THREE.AdditiveBlending,
@@ -332,7 +404,7 @@ function spawnExplosion(origin, impactSpeed, blastMult = 1.0, isWater = false, i
     });
     const m = new THREE.Sprite(mat);
     m.position.copy(origin).add(
-      new THREE.Vector3((Math.random() - 0.5) * 10, (Math.random() - 0.25) * 8, (Math.random() - 0.5) * 10)
+      new THREE.Vector3((Math.random() - 0.5) * 9 * power, (Math.random() - 0.25) * 7 * power, (Math.random() - 0.5) * 9 * power)
     );
     const s = (isCore ? 11 + Math.random() * 10 : isSmoke ? 12 + Math.random() * 14 : 10 + Math.random() * 11) * Math.sqrt(power);
     m.scale.set(s, s, 1);
@@ -352,16 +424,16 @@ function spawnExplosion(origin, impactSpeed, blastMult = 1.0, isWater = false, i
       drag: 0.96,
       grow: isSmoke ? 12.0 : 8.5,
       age: 0,
-      maxAge: isSmoke ? 4.4 + Math.random() * 2.5 : 1.15 + Math.random() * 1.0,
+      maxAge: isSmoke ? 4.4 + Math.random() * 2.5 : 1.1 + Math.random() * 1.0,
       type: isSmoke ? 'smoke' : 'fire',
     });
   }
 
-  // HDR glowing sparks & molten embers (bloom brilliantly!)
-  const sparkCount = isSecondary ? 40 : 90;
+  // Glowing HDR sparks
+  const sparkCount = isMissile ? 24 : isSecondary ? 40 : 95;
   for (let i = 0; i < sparkCount; i++) {
     const mat = new THREE.MeshBasicMaterial({
-      color: i % 2 === 0 ? new THREE.Color(3.2, 2.4, 0.6) : new THREE.Color(2.8, 0.9, 0.1),
+      color: i % 2 === 0 ? new THREE.Color(3.4, 2.5, 0.6) : new THREE.Color(2.9, 0.9, 0.1),
       transparent: true,
       opacity: 1,
     });
@@ -369,7 +441,7 @@ function spawnExplosion(origin, impactSpeed, blastMult = 1.0, isWater = false, i
     m.position.copy(origin);
     scene.add(m);
     const theta = Math.random() * Math.PI * 2;
-    const spd = 28 + Math.random() * 68 * power;
+    const spd = 26 + Math.random() * 68 * power;
     fxParticles.push({
       mesh: m,
       vel: new THREE.Vector3(Math.cos(theta) * spd, 16 + Math.random() * 44 * power, Math.sin(theta) * spd),
@@ -382,8 +454,7 @@ function spawnExplosion(origin, impactSpeed, blastMult = 1.0, isWater = false, i
     });
   }
 
-  // Aircraft wreckage pieces on primary impact
-  if (!isSecondary) {
+  if (!isSecondary && !isMissile) {
     const parts = aircraft.getWreckageParts();
     parts.forEach((part) => {
       const m = new THREE.Mesh(part.geo, part.mat);
@@ -402,11 +473,14 @@ function spawnExplosion(origin, impactSpeed, blastMult = 1.0, isWater = false, i
     });
 
     activeFires.push({ pos: origin.clone(), age: 0, timer: 0 });
-    if (activeFires.length > 5) activeFires.shift();
+    if (activeFires.length > 6) activeFires.shift();
   }
 }
 
 function clearFX(clearPersistentFires = true) {
+  missiles.forEach((m) => scene.remove(m.mesh));
+  missiles.length = 0;
+
   fxParticles.forEach((p) => {
     scene.remove(p.mesh);
     p.mesh.material.dispose();
@@ -423,16 +497,14 @@ function clearFX(clearPersistentFires = true) {
   shockwaves.length = 0;
   blastLight.intensity = 0;
 
-  if (clearPersistentFires) {
-    activeFires.length = 0;
-  }
+  if (clearPersistentFires) activeFires.length = 0;
 }
 
 // ============================================================================
-// Game State, Flight Model & Persistence
+// Game State, Eject Mechanics, Stunts & Persistence
 // ============================================================================
-const START_POS = new THREE.Vector3(-225, 116, -215);
-const TARGET_KEEP = new THREE.Vector3(-2, 85, -3);
+const START_POS = new THREE.Vector3(-235, 118, -220);
+const TARGET_KEEP = new THREE.Vector3(-2, 86, -3);
 
 let bestDestruction = 0;
 try {
@@ -447,9 +519,17 @@ const STATE = {
   yaw: 0,
   pitch: 0,
   roll: 0,
-  speed: 62,
+  speed: 105,
   boosting: false,
   autoDive: false,
+  manualSlomo: false,
+  ejected: false,
+  pilotPos: new THREE.Vector3(),
+  pilotVel: new THREE.Vector3(),
+  machTriggered: false,
+  bridgeStuntCooldown: 0,
+  skimTimer: 0,
+  skimAwarded: false,
   crashTime: 0,
   crashOrigin: new THREE.Vector3(),
   crashKind: 'castle',
@@ -461,7 +541,6 @@ const STATE = {
   timeScale: 1,
   resultShown: false,
   lastImpactSpeed: 0,
-  lastBlocksBlasted: 0,
   orbitYawOffset: 0,
   orbitPitchOffset: 0,
 };
@@ -486,7 +565,6 @@ function applyI18n() {
   });
   document.getElementById('btn-lang').textContent = lang === 'da' ? 'EN' : 'DA';
   document.getElementById('btn-lang-start').textContent = lang === 'da' ? 'English' : 'Dansk';
-  document.getElementById('invert-state').textContent = invertY ? t('invertFlipped') : t('invertNormal');
   updateHudLabels();
 }
 
@@ -517,6 +595,19 @@ function selectWeather(w) {
   updateHudLabels();
 }
 
+function triggerEject() {
+  if (STATE.mode !== 'flying' || STATE.ejected) return;
+  sound.init();
+  STATE.ejected = true;
+  STATE.pilotPos.copy(STATE.pos).add(new THREE.Vector3(0, 2.5, 0));
+  STATE.pilotVel.set((Math.random() - 0.5) * 8, 28, (Math.random() - 0.5) * 8);
+  aircraft.parachuteGroup.visible = true;
+  aircraft.parachuteGroup.position.copy(STATE.pilotPos);
+  STATE.timeScale = 0.45;
+  sound.playMissileLaunch();
+  showStuntToast(t('stuntEject'));
+}
+
 function resetFlight(rebuild = true) {
   if (rebuild) castle.rebuild();
   clearFX(rebuild);
@@ -534,6 +625,11 @@ function resetFlight(rebuild = true) {
   STATE.speed = spec.cruiseSpeed;
   STATE.boosting = false;
   STATE.autoDive = false;
+  STATE.manualSlomo = false;
+  STATE.ejected = false;
+  STATE.machTriggered = false;
+  STATE.skimTimer = 0;
+  STATE.skimAwarded = false;
   STATE.crashTime = 0;
   STATE.shake = 0;
   STATE.flashAlpha = 0;
@@ -543,6 +639,7 @@ function resetFlight(rebuild = true) {
   STATE.orbitYawOffset = 0;
   STATE.orbitPitchOffset = 0;
 
+  aircraft.parachuteGroup.visible = false;
   aircraft.resetTrails();
   updatePlaneTransform();
 
@@ -559,6 +656,7 @@ function resetFlight(rebuild = true) {
   document.getElementById('reticle').classList.remove('hidden');
   document.getElementById('flight-hud-center').classList.remove('hidden');
   document.getElementById('btn-autodive').classList.remove('active');
+  document.getElementById('btn-slomo-hud').classList.remove('active');
   document.getElementById('impact-flash').style.opacity = '0';
 
   const isCoarse = window.matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
@@ -574,37 +672,37 @@ function updatePlaneTransform() {
 }
 
 // ============================================================================
-// Controls: Keyboard + Touch Stick + Post-Crash Drag Orbit
+// Controls: Keyboard, Mouse Click Missiles, Touch Stick & Orbit Drag
 // ============================================================================
 const keys = {};
 const touchInput = { x: 0, y: 0, boost: false };
 
 window.addEventListener('keydown', (e) => {
   keys[e.code] = true;
-  if (e.code === 'KeyR' && STATE.mode !== 'menu') {
-    resetFlight(true);
-  }
+  if (e.code === 'KeyR' && STATE.mode !== 'menu') resetFlight(true);
   if (e.code === 'KeyC' && STATE.mode === 'flying') {
     STATE.camModeIdx = (STATE.camModeIdx + 1) % CAM_MODES.length;
     updateHudLabels();
   }
-  if (e.code === 'Digit1') selectAircraft('prop');
-  if (e.code === 'Digit2') selectAircraft('jet');
+  if (e.code === 'KeyF' && STATE.mode === 'flying') fireMissile();
+  if (e.code === 'KeyE' && STATE.mode === 'flying') triggerEject();
+  if (e.code === 'Digit1') selectAircraft('jet');
+  if (e.code === 'Digit2') selectAircraft('prop');
   if (e.code === 'Digit3') selectAircraft('heavy');
-  if (e.code === 'Space' && STATE.mode === 'flying') {
-    e.preventDefault();
-  }
+  if (e.code === 'Space' && STATE.mode === 'flying') e.preventDefault();
 });
 
 window.addEventListener('keyup', (e) => {
   keys[e.code] = false;
 });
 
-// Post-crash free drag orbit around the smoking ruins!
+// Canvas pointer: fire missile while flying, or drag-orbit after crash!
 let orbitDrag = false;
 let lastPointer = { x: 0, y: 0 };
 canvas.addEventListener('pointerdown', (e) => {
-  if (STATE.mode === 'crashed') {
+  if (STATE.mode === 'flying') {
+    fireMissile();
+  } else if (STATE.mode === 'crashed') {
     orbitDrag = true;
     lastPointer = { x: e.clientX, y: e.clientY };
   }
@@ -697,67 +795,65 @@ boostTouchBtn.addEventListener('touchcancel', () => {
   boostTouchBtn.classList.remove('pressed');
 });
 
-// Buttons
+document.getElementById('btn-fire-touch').addEventListener(
+  'touchstart',
+  (e) => {
+    e.preventDefault();
+    fireMissile();
+  },
+  { passive: false }
+);
+
+// UI Buttons
 document.querySelectorAll('.plane-card').forEach((btn) => {
   btn.addEventListener('click', () => selectAircraft(btn.dataset.plane));
 });
-
 document.querySelectorAll('.w-pill').forEach((btn) => {
   btn.addEventListener('click', () => selectWeather(btn.dataset.weather));
 });
-
 document.getElementById('btn-start').addEventListener('click', () => {
   sound.init();
   resetFlight(true);
 });
-
 document.getElementById('btn-rebuild').addEventListener('click', () => {
   sound.init();
   resetFlight(true);
 });
-
 document.getElementById('btn-keep-rubble').addEventListener('click', () => {
   sound.init();
   resetFlight(false);
 });
-
 document.getElementById('btn-reset-hud').addEventListener('click', () => {
   sound.init();
   resetFlight(true);
 });
-
 document.getElementById('btn-autodive').addEventListener('click', () => {
   if (STATE.mode !== 'flying') return;
   STATE.autoDive = !STATE.autoDive;
   document.getElementById('btn-autodive').classList.toggle('active', STATE.autoDive);
 });
-
+document.getElementById('btn-eject-hud').addEventListener('click', triggerEject);
+document.getElementById('btn-slomo-hud').addEventListener('click', () => {
+  STATE.manualSlomo = !STATE.manualSlomo;
+  document.getElementById('btn-slomo-hud').classList.toggle('active', STATE.manualSlomo);
+});
 document.getElementById('btn-plane-cycle').addEventListener('click', () => {
   const idx = (PLANE_ORDER.indexOf(aircraft.getType()) + 1) % PLANE_ORDER.length;
   selectAircraft(PLANE_ORDER[idx]);
 });
-
 document.getElementById('btn-cam').addEventListener('click', () => {
   STATE.camModeIdx = (STATE.camModeIdx + 1) % CAM_MODES.length;
   updateHudLabels();
 });
-
 document.getElementById('btn-weather').addEventListener('click', () => {
   const idx = (WEATHER_ORDER.indexOf(world.weather) + 1) % WEATHER_ORDER.length;
   selectWeather(WEATHER_ORDER[idx]);
 });
-
-document.getElementById('btn-invert').addEventListener('click', () => {
-  invertY = !invertY;
-  document.getElementById('invert-state').textContent = invertY ? t('invertFlipped') : t('invertNormal');
-});
-
 document.getElementById('btn-mute').addEventListener('click', () => {
   sound.init();
   sound.setMuted(!sound.muted);
   document.getElementById('btn-mute').textContent = sound.muted ? '🔇' : '🔊';
 });
-
 function toggleLang() {
   lang = lang === 'da' ? 'en' : 'da';
   applyI18n();
@@ -769,7 +865,7 @@ applyI18n();
 updateRecordUI();
 
 // ============================================================================
-// Swept Collision Detection & Multi-Stage Demolition
+// Collision Detection & Multi-Stage Demolition
 // ============================================================================
 function checkCollisions() {
   const spec = aircraft.getSpec();
@@ -813,29 +909,29 @@ function triggerCrash(point, kind, zone) {
   STATE.resultShown = false;
   STATE.lastImpactSpeed = Math.round(STATE.speed * 3.6);
   STATE.autoDive = false;
+  STATE.manualSlomo = false;
 
   document.getElementById('reticle').classList.add('hidden');
   document.getElementById('flight-hud-center').classList.add('hidden');
   document.getElementById('speed-vignette').style.opacity = '0';
   document.getElementById('btn-autodive').classList.remove('active');
-  aircraft.updateVisuals(0, false, false, false);
+  document.getElementById('btn-slomo-hud').classList.remove('active');
+  aircraft.updateVisuals(0, false, 0, false, false);
   sound.updateFlight(0, false, false, aircraft.getType(), point.y);
 
   if (kind === 'sea') {
     STATE.shake = 1.8;
     STATE.timeScale = 0.65;
-    STATE.lastBlocksBlasted = 0;
-    spawnExplosion(point, STATE.speed, spec.blastMult, true, false);
+    spawnExplosion(point, STATE.speed, spec.blastMult, true, false, false);
     sound.playSplash();
   } else {
-    STATE.shake = (kind === 'castle' ? 5.8 : 3.6) * Math.sqrt(spec.blastMult);
-    STATE.flashAlpha = kind === 'castle' ? 0.72 : 0.4;
-    STATE.timeScale = 0.14; // Cinematic hit-stop slow-motion impact!
-    STATE.lastBlocksBlasted = kind === 'castle' ? castle.blast(point, STATE.speed, spec.blastMult) : 0;
-    spawnExplosion(point, STATE.speed, spec.blastMult, false, false);
+    STATE.shake = (kind === 'castle' ? 6.2 : 3.8) * Math.sqrt(spec.blastMult);
+    STATE.flashAlpha = kind === 'castle' ? 0.78 : 0.42;
+    STATE.timeScale = 0.14;
+    if (kind === 'castle') castle.blast(point, STATE.speed, spec.blastMult);
+    spawnExplosion(point, STATE.speed, spec.blastMult, false, false, false);
     sound.playExplosion((STATE.speed / 65) * spec.blastMult, false);
 
-    // Schedule secondary chain-reaction detonation inside the crumbling fortress!
     if (kind === 'castle') {
       STATE.secondaryBoomPending = true;
       STATE.secondaryBoomPos.copy(point).add(new THREE.Vector3((Math.random() - 0.5) * 14, 4, (Math.random() - 0.5) * 14));
@@ -869,10 +965,13 @@ function showResultOverlay() {
     title.textContent = destroyed >= 70 ? t('hitTitleHuge') : destroyed >= 25 ? t('hitTitleMid') : t('hitTitleSmall');
     desc.textContent = t('hitDesc');
 
-    if (destroyed >= 85) {
+    if (STATE.ejected) {
+      ach.textContent = t('achEject');
+      ach.classList.remove('hidden');
+    } else if (destroyed >= 85) {
       ach.textContent = t('achTotal');
       ach.classList.remove('hidden');
-    } else if (STATE.lastImpactSpeed >= 520) {
+    } else if (STATE.lastImpactSpeed >= 620) {
       ach.textContent = t('achSonic');
       ach.classList.remove('hidden');
     } else if (isNewRecord) {
@@ -891,15 +990,16 @@ function showResultOverlay() {
 
   document.getElementById('res-speed').textContent = `${STATE.lastImpactSpeed} ${t('speedUnit')}`;
   document.getElementById('res-dmg').textContent = `${destroyed}%`;
-  document.getElementById('res-blocks').textContent = `${STATE.lastBlocksBlasted}`;
+  document.getElementById('res-dkk').textContent = formatDKK(castle.getTotalDamageDKK());
   document.getElementById('val-ruin').textContent = `${intact}%`;
   document.getElementById('ruin-bar-fill').style.width = `${intact}%`;
+  document.getElementById('val-dkk').textContent = formatDKK(castle.getTotalDamageDKK());
 
   document.getElementById('result-overlay').classList.remove('hidden');
 }
 
 // ============================================================================
-// Flight Update & Main Loop
+// Flight, Missiles, Stunts & Cinematic Start Formation
 // ============================================================================
 const clock = new THREE.Clock();
 const camTargetPos = new THREE.Vector3();
@@ -909,52 +1009,151 @@ const horizonEl = document.getElementById('horizon-bars');
 const flashEl = document.getElementById('impact-flash');
 const vignetteEl = document.getElementById('speed-vignette');
 
-function updateFlying(dt) {
+function updateMissiles(dt) {
+  if (missileCooldown > 0) missileCooldown -= dt;
+
+  for (let i = missiles.length - 1; i >= 0; i--) {
+    const m = missiles[i];
+    m.age += dt;
+    m.prevPos.copy(m.pos);
+    m.pos.addScaledVector(m.vel, dt);
+    m.mesh.position.copy(m.pos);
+
+    // Corkscrew rocket exhaust smoke trail!
+    m.smokeTimer += dt;
+    if (m.smokeTimer > 0.025) {
+      m.smokeTimer = 0;
+      const sm = new THREE.Sprite(
+        new THREE.SpriteMaterial({
+          map: smokeFireTex,
+          color: 0xe2e8f0,
+          transparent: true,
+          opacity: 0.65,
+          depthWrite: false,
+        })
+      );
+      sm.position.copy(m.pos);
+      sm.scale.set(2.4, 2.4, 1);
+      scene.add(sm);
+      fxParticles.push({
+        mesh: sm,
+        vel: new THREE.Vector3((Math.random() - 0.5) * 3, 1.5, (Math.random() - 0.5) * 3),
+        gravity: 1.0,
+        drag: 0.96,
+        grow: 4.5,
+        age: 0,
+        maxAge: 0.85,
+        type: 'smoke',
+      });
+    }
+
+    // Swept hit test against Hammershus, terrain & Baltic Sea
+    let hit = false;
+    for (let s = 1; s <= 4; s++) {
+      const f = s / 4;
+      const hx = m.prevPos.x + (m.pos.x - m.prevPos.x) * f;
+      const hy = m.prevPos.y + (m.pos.y - m.prevPos.y) * f;
+      const hz = m.prevPos.z + (m.pos.z - m.prevPos.z) * f;
+
+      const block = castle.checkHit(hx, hy, hz, 2.2);
+      if (block) {
+        const pt = new THREE.Vector3(hx, hy, hz);
+        castle.blast(pt, 95, 0.85, 22);
+        spawnExplosion(pt, 95, 0.9, false, false, true);
+        sound.playExplosion(0.62, true);
+        STATE.shake = Math.max(STATE.shake, 1.4);
+        hit = true;
+        break;
+      }
+      if (hy <= 0.8) {
+        spawnExplosion(new THREE.Vector3(hx, 0.5, hz), 80, 0.8, true, false, true);
+        sound.playSplash();
+        hit = true;
+        break;
+      }
+      if (hy <= getTerrainHeight(hx, hz) + 0.8) {
+        spawnExplosion(new THREE.Vector3(hx, hy, hz), 80, 0.7, false, false, true);
+        sound.playExplosion(0.45, true);
+        hit = true;
+        break;
+      }
+    }
+
+    if (hit || m.age > 4.2) {
+      scene.remove(m.mesh);
+      missiles.splice(i, 1);
+    }
+  }
+}
+
+function updateFlying(dt, rawDt) {
   const spec = aircraft.getSpec();
   let steerX = 0;
   let steerY = 0;
 
-  if (keys.ArrowLeft || keys.KeyA) steerX -= 1;
-  if (keys.ArrowRight || keys.KeyD) steerX += 1;
-  if (keys.ArrowUp || keys.KeyW) steerY += 1;
-  if (keys.ArrowDown || keys.KeyS) steerY -= 1;
+  if (!STATE.ejected) {
+    if (keys.ArrowLeft || keys.KeyA) steerX -= 1;
+    if (keys.ArrowRight || keys.KeyD) steerX += 1;
+    if (keys.ArrowUp || keys.KeyW) steerY += 1;
+    if (keys.ArrowDown || keys.KeyS) steerY -= 1;
 
-  if (Math.abs(touchInput.x) > 0.05) steerX = touchInput.x;
-  if (Math.abs(touchInput.y) > 0.05) steerY = -touchInput.y;
+    if (Math.abs(touchInput.x) > 0.05) steerX = touchInput.x;
+    if (Math.abs(touchInput.y) > 0.05) steerY = -touchInput.y;
 
-  if (Math.abs(steerX) > 0.12 || Math.abs(steerY) > 0.12) {
-    if (STATE.autoDive) {
-      STATE.autoDive = false;
-      document.getElementById('btn-autodive').classList.remove('active');
+    if (Math.abs(steerX) > 0.12 || Math.abs(steerY) > 0.12) {
+      if (STATE.autoDive) {
+        STATE.autoDive = false;
+        document.getElementById('btn-autodive').classList.remove('active');
+      }
     }
+
+    if (STATE.autoDive) {
+      const toKeep = TARGET_KEEP.clone().sub(STATE.pos);
+      const desiredYaw = Math.atan2(-toKeep.x, -toKeep.z);
+      let yawErr = desiredYaw - STATE.yaw;
+      while (yawErr > Math.PI) yawErr -= Math.PI * 2;
+      while (yawErr < -Math.PI) yawErr += Math.PI * 2;
+      steerX = THREE.MathUtils.clamp(-yawErr * 2.4, -1, 1);
+
+      const horiz = Math.hypot(toKeep.x, toKeep.z);
+      const desiredPitch = Math.atan2(toKeep.y, horiz);
+      steerY = THREE.MathUtils.clamp((desiredPitch - STATE.pitch) * 3.2, -1, 1);
+    }
+
+    STATE.boosting = !!(keys.Space || keys.ShiftLeft || keys.ShiftRight || touchInput.boost || STATE.autoDive);
+
+    STATE.yaw -= steerX * spec.turnRate * dt;
+    STATE.pitch = THREE.MathUtils.clamp(STATE.pitch + steerY * spec.pitchRate * dt, -1.28, 1.1);
+    const targetRoll = -steerX * (aircraft.getType() === 'jet' ? 1.15 : 0.8);
+    STATE.roll += (targetRoll - STATE.roll) * Math.min(1, dt * 8.2);
+  } else {
+    // Unmanned jet locks into nose-heavy plunge straight ahead while pilot floats under parachute!
+    STATE.boosting = true;
+    STATE.pitch = Math.max(-1.2, STATE.pitch - 0.12 * dt);
+    STATE.roll += 0.35 * dt;
+
+    // Parachute drift physics
+    STATE.pilotVel.y += (-9.5 - STATE.pilotVel.y) * Math.min(1, dt * 2.2);
+    STATE.pilotVel.x *= 0.985;
+    STATE.pilotVel.z *= 0.985;
+    STATE.pilotPos.addScaledVector(STATE.pilotVel, dt);
+    aircraft.parachuteGroup.position.copy(STATE.pilotPos);
+    aircraft.parachuteGroup.rotation.z = Math.sin(clock.elapsedTime * 2.5) * 0.12;
   }
 
-  if (STATE.autoDive) {
-    const toKeep = TARGET_KEEP.clone().sub(STATE.pos);
-    const desiredYaw = Math.atan2(-toKeep.x, -toKeep.z);
-    let yawErr = desiredYaw - STATE.yaw;
-    while (yawErr > Math.PI) yawErr -= Math.PI * 2;
-    while (yawErr < -Math.PI) yawErr += Math.PI * 2;
-    steerX = THREE.MathUtils.clamp(-yawErr * 2.4, -1, 1);
-
-    const horiz = Math.hypot(toKeep.x, toKeep.z);
-    const desiredPitch = Math.atan2(toKeep.y, horiz);
-    steerY = THREE.MathUtils.clamp((desiredPitch - STATE.pitch) * 3.2, -1, 1);
-  } else if (invertY) {
-    steerY = -steerY;
-  }
-
-  STATE.boosting = !!(keys.Space || keys.ShiftLeft || keys.ShiftRight || touchInput.boost || STATE.autoDive);
-
-  STATE.yaw -= steerX * spec.turnRate * dt;
-  STATE.pitch = THREE.MathUtils.clamp(STATE.pitch + steerY * spec.pitchRate * dt, -1.25, 1.08);
-
-  const targetRoll = -steerX * (aircraft.getType() === 'jet' ? 1.05 : 0.78);
-  STATE.roll += (targetRoll - STATE.roll) * Math.min(1, dt * 8.0);
-
-  const diveBonus = Math.max(0, -Math.sin(STATE.pitch)) * (aircraft.getType() === 'jet' ? 48 : 28);
+  const diveBonus = Math.max(0, -Math.sin(STATE.pitch)) * (aircraft.getType() === 'jet' ? 54 : 30);
   const targetSpeed = (STATE.boosting ? spec.boostSpeed : spec.cruiseSpeed) + diveBonus;
-  STATE.speed += (targetSpeed - STATE.speed) * Math.min(1, dt * 3.6);
+  STATE.speed += (targetSpeed - STATE.speed) * Math.min(1, dt * 3.2);
+
+  // Mach 1 Sonic Boom stunt check!
+  if (aircraft.getType() === 'jet' && STATE.speed > 186 && !STATE.machTriggered) {
+    STATE.machTriggered = true;
+    STATE.shake = Math.max(STATE.shake, 1.5);
+    sound.playSonicBoom();
+    showStuntToast(t('stuntMach'));
+  } else if (STATE.speed < 150) {
+    STATE.machTriggered = false;
+  }
 
   STATE.prevPos.copy(STATE.pos);
   const cosPitch = Math.cos(STATE.pitch);
@@ -965,26 +1164,60 @@ function updateFlying(dt) {
   );
   STATE.pos.addScaledVector(forward, STATE.speed * dt);
 
-  if (STATE.pos.length() > 920) {
+  if (STATE.pos.length() > 960) {
     const inward = STATE.pos.clone().negate().normalize();
     STATE.yaw = Math.atan2(-inward.x, -inward.z);
   }
-  if (STATE.pos.y > 360) STATE.pos.y = 360;
+  if (STATE.pos.y > 380) STATE.pos.y = 380;
 
   updatePlaneTransform();
 
   const camMode = CAM_MODES[STATE.camModeIdx];
-  const isCockpit = camMode === 'cockpit';
-  aircraft.updateVisuals(dt, STATE.boosting, true, isCockpit);
+  const isCockpit = camMode === 'cockpit' && !STATE.ejected;
+  aircraft.updateVisuals(dt, STATE.boosting, STATE.speed, true, isCockpit);
 
-  // Camera placement per selected mode
-  const targetFov = STATE.boosting ? (aircraft.getType() === 'jet' ? 76 : 69) : 60;
+  // Stunt check 1: Threading UNDER Slotsbroen Stone Viaduct!
+  if (STATE.bridgeStuntCooldown > 0) STATE.bridgeStuntCooldown -= rawDt;
+  if (
+    STATE.bridgeStuntCooldown <= 0 &&
+    STATE.pos.x > 34 &&
+    STATE.pos.x < 72 &&
+    Math.abs(STATE.pos.z - 5.2) < 6 &&
+    STATE.pos.y < castle.deckY - 1.5 &&
+    STATE.pos.y > getTerrainHeight(STATE.pos.x, STATE.pos.z) + 1.5
+  ) {
+    STATE.bridgeStuntCooldown = 6.0;
+    sound.playStuntChime();
+    showStuntToast(t('stuntBridge'));
+  }
+
+  // Stunt check 2: Baltic Wave Skimmer!
+  if (STATE.pos.y < 7.5 && STATE.pos.y > 1.3) {
+    STATE.skimTimer += rawDt;
+    if (STATE.skimTimer > 1.4 && !STATE.skimAwarded) {
+      STATE.skimAwarded = true;
+      sound.playStuntChime();
+      showStuntToast(t('stuntSkim'));
+    }
+    if (Math.random() < 0.65) spawnWaterSplash(new THREE.Vector3(STATE.pos.x, 0.4, STATE.pos.z), 2, 0.68);
+  } else {
+    STATE.skimTimer = 0;
+    STATE.skimAwarded = false;
+  }
+
+  // Camera placement
+  const targetFov = STATE.boosting ? (aircraft.getType() === 'jet' ? 78 : 70) : 60;
   if (Math.abs(camera.fov - targetFov) > 0.05) {
     camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 5.2);
     camera.updateProjectionMatrix();
   }
 
-  if (isCockpit) {
+  if (STATE.ejected) {
+    // Cinematic parachute spectator camera watching your unmanned jet dive into Hammershus!
+    camTargetPos.copy(STATE.pilotPos).add(new THREE.Vector3(-10, 4, -10));
+    camera.position.lerp(camTargetPos, Math.min(1, rawDt * 4.5));
+    camera.lookAt(STATE.pos);
+  } else if (isCockpit) {
     aircraft.root.updateMatrixWorld(true);
     const eyeWorld = spec.cockpitOffset.clone().applyMatrix4(aircraft.root.matrixWorld);
     camera.position.copy(eyeWorld);
@@ -1002,9 +1235,8 @@ function updateFlying(dt) {
     camTargetPos.copy(STATE.pos).add(behind).add(new THREE.Vector3(0, spec.camHeight, 0));
     camTargetPos.y = Math.max(2.2, camTargetPos.y);
     camera.position.lerp(camTargetPos, Math.min(1, dt * 9.0));
-    // Subtle high-speed rumble on fighter jet boost!
     if (STATE.boosting) {
-      const rumble = aircraft.getType() === 'jet' ? 0.24 : 0.1;
+      const rumble = aircraft.getType() === 'jet' ? 0.25 : 0.1;
       camera.position.x += (Math.random() - 0.5) * rumble;
       camera.position.y += (Math.random() - 0.5) * rumble;
     }
@@ -1012,26 +1244,20 @@ function updateFlying(dt) {
     camera.lookAt(camLookTarget);
   }
 
-  // Speed vignette & horizon bars
-  vignetteEl.style.opacity = STATE.boosting ? '0.85' : '0';
+  vignetteEl.style.opacity = STATE.boosting ? '0.88' : '0';
   const rollDeg = THREE.MathUtils.radToDeg(STATE.roll);
   const pitchPx = THREE.MathUtils.clamp(STATE.pitch * 36, -34, 34);
   horizonEl.style.transform = `translateY(${pitchPx}px) rotate(${rollDeg}deg)`;
 
-  // Low-altitude sea wake spray when skimming below 8m!
-  if (STATE.pos.y < 8.5 && Math.random() < 0.55) {
-    spawnWaterSplash(new THREE.Vector3(STATE.pos.x, 0.4, STATE.pos.z), 2, 0.65);
-  }
-
-  const speedNorm = THREE.MathUtils.clamp((STATE.speed - 48) / 115, 0, 1);
+  const speedNorm = THREE.MathUtils.clamp((STATE.speed - 48) / 150, 0, 1);
   sound.updateFlight(speedNorm, STATE.boosting, true, aircraft.getType(), STATE.pos.y);
 
-  // HUD readouts
   const intact = castle.getIntegrity();
   document.getElementById('val-alt').textContent = `${Math.max(0, Math.round(STATE.pos.y))} m`;
   document.getElementById('val-spd').textContent = `${Math.round(STATE.speed * 3.6)} ${t('speedUnit')}`;
   document.getElementById('val-ruin').textContent = `${intact}%`;
   document.getElementById('ruin-bar-fill').style.width = `${intact}%`;
+  document.getElementById('val-dkk').textContent = formatDKK(castle.getTotalDamageDKK());
 
   updateReticle();
   checkCollisions();
@@ -1056,7 +1282,6 @@ function updateReticle() {
 }
 
 function updateFX(dt, rawDt) {
-  // Screen impact flash decay
   if (STATE.flashAlpha > 0.005) {
     STATE.flashAlpha *= Math.pow(0.015, rawDt);
     flashEl.style.opacity = String(STATE.flashAlpha.toFixed(3));
@@ -1065,14 +1290,9 @@ function updateFX(dt, rawDt) {
     flashEl.style.opacity = '0';
   }
 
-  // Dynamic explosion light decay
-  if (blastLight.intensity > 0.1) {
-    blastLight.intensity *= Math.pow(0.06, dt);
-  } else {
-    blastLight.intensity = 0;
-  }
+  if (blastLight.intensity > 0.1) blastLight.intensity *= Math.pow(0.06, dt);
+  else blastLight.intensity = 0;
 
-  // Persistent smoldering fire & rising smoke columns on damaged ruins
   for (const fire of activeFires) {
     fire.age += rawDt;
     if (fire.age > 35) continue;
@@ -1082,7 +1302,7 @@ function updateFX(dt, rawDt) {
       const isEmber = Math.random() < 0.28;
       const mat = new THREE.SpriteMaterial({
         map: smokeFireTex,
-        color: isEmber ? new THREE.Color(2.1, 0.65, 0.1) : new THREE.Color(0.16, 0.15, 0.14),
+        color: isEmber ? new THREE.Color(2.2, 0.65, 0.1) : new THREE.Color(0.15, 0.14, 0.13),
         transparent: true,
         opacity: isEmber ? 0.72 : 0.65,
         blending: isEmber ? THREE.AdditiveBlending : THREE.NormalBlending,
@@ -1106,7 +1326,6 @@ function updateFX(dt, rawDt) {
     }
   }
 
-  // Shockwaves
   for (let i = shockwaves.length - 1; i >= 0; i--) {
     const s = shockwaves[i];
     s.age += dt;
@@ -1121,7 +1340,6 @@ function updateFX(dt, rawDt) {
     s.mesh.material.opacity = (1 - p) * 0.9;
   }
 
-  // Particles
   for (let i = fxParticles.length - 1; i >= 0; i--) {
     const p = fxParticles[i];
     p.age += dt;
@@ -1142,7 +1360,6 @@ function updateFX(dt, rawDt) {
     }
   }
 
-  // Aircraft wreckage
   for (const w of wreckageMeshes) {
     w.vel.y -= 29 * dt;
     w.mesh.position.addScaledVector(w.vel, dt);
@@ -1165,7 +1382,11 @@ function animate() {
   const rawDt = Math.min(0.05, clock.getDelta());
   const elapsed = clock.elapsedTime;
 
-  if (STATE.timeScale < 1) {
+  // Bullet-time slow-mo (either via T key / button, or crash hit-stop recovery!)
+  const wantsSlomo = STATE.mode === 'flying' && (keys.KeyT || STATE.manualSlomo);
+  if (wantsSlomo) {
+    STATE.timeScale += (0.28 - STATE.timeScale) * Math.min(1, rawDt * 8);
+  } else if (STATE.timeScale < 1) {
     STATE.timeScale = Math.min(1, STATE.timeScale + rawDt * 0.95);
   }
   const dt = rawDt * STATE.timeScale;
@@ -1173,28 +1394,40 @@ function animate() {
   world.update(elapsed, rawDt, STATE.mode === 'flying' ? STATE.pos : TARGET_KEEP);
 
   if (STATE.mode === 'menu') {
-    const angle = -2.35 + Math.sin(elapsed * 0.16) * 0.36;
-    camera.position.set(Math.cos(angle) * 98, 99 + Math.sin(elapsed * 0.35) * 3, Math.sin(angle) * 98);
-    camera.lookAt(0, 56, 0);
-    aircraft.updateVisuals(rawDt, false, false, false);
+    // CINEMATIC LIVE-ACTION HERO SHOT: Your chosen aircraft banks smoothly toward sunlit Hammershus!
+    const swoop = Math.sin(elapsed * 0.55);
+    const px = -58 + swoop * 6;
+    const py = 97 + Math.sin(elapsed * 0.9) * 1.8;
+    const pz = -64 - Math.cos(elapsed * 0.55) * 4;
+
+    aircraft.root.position.set(px, py, pz);
+    aircraft.root.rotation.order = 'YXZ';
+    aircraft.root.rotation.set(-0.08, -2.25 + swoop * 0.08, -0.32 + swoop * 0.14);
+    aircraft.updateVisuals(rawDt, true, 120, true, false);
+    aircraft.resetTrails(); // Clean slipstream look while hovering in hero shot
+
+    // Frame jet on left-foreground banking toward sunlit Hammershus & cylindrical towers!
+    camera.position.set(px - 15, py + 4.2, pz - 19);
+    camera.lookAt(4, 75, 0);
     sound.updateFlight(0, false, false, aircraft.getType(), 100);
   } else if (STATE.mode === 'flying') {
-    updateFlying(dt);
+    updateFlying(dt, rawDt);
+    updateMissiles(dt);
   } else if (STATE.mode === 'crashed') {
     STATE.crashTime += rawDt;
+    updateMissiles(dt);
 
-    // Trigger dramatic secondary explosion!
-    if (STATE.secondaryBoomPending && STATE.crashTime > 0.45) {
+    if (STATE.secondaryBoomPending && STATE.crashTime > 0.44) {
       STATE.secondaryBoomPending = false;
       const spec = aircraft.getSpec();
-      castle.blast(STATE.secondaryBoomPos, STATE.speed * 0.72, spec.blastMult * 0.75);
-      spawnExplosion(STATE.secondaryBoomPos, STATE.speed, spec.blastMult, false, true);
+      castle.blast(STATE.secondaryBoomPos, STATE.speed * 0.74, spec.blastMult * 0.78);
+      spawnExplosion(STATE.secondaryBoomPos, STATE.speed, spec.blastMult, false, true, false);
       sound.playExplosion((STATE.speed / 65) * spec.blastMult, true);
-      STATE.shake = Math.max(STATE.shake, 3.2);
+      STATE.shake = Math.max(STATE.shake, 3.4);
     }
 
     const orbitAngle = STATE.yaw + Math.PI * 0.22 + STATE.crashTime * 0.24 + STATE.orbitYawOffset;
-    const orbitDist = STATE.crashKind === 'sea' ? 48 : 76 + Math.min(34, STATE.crashTime * 5.5);
+    const orbitDist = STATE.crashKind === 'sea' ? 48 : 78 + Math.min(34, STATE.crashTime * 5.5);
     const orbitH = (STATE.crashKind === 'sea' ? 24 : 34 + Math.min(16, STATE.crashTime * 2.5)) + STATE.orbitPitchOffset;
 
     camTargetPos.set(
@@ -1219,19 +1452,18 @@ function animate() {
     }
   }
 
-  castle.updatePhysics(dt, (pos) => spawnWaterSplash(pos, 5, 0.75));
+  castle.updatePhysics(dt, elapsed, (pos) => spawnWaterSplash(pos, 5, 0.75));
   updateFX(dt, rawDt);
 
-  // Dynamic GTA 6 post-processing uniforms (impact chromatic aberration + boost punch)
   cinematicPass.uniforms.uTime.value = elapsed;
   const targetCA =
     STATE.shake > 0.1
       ? 0.001 + STATE.shake * 0.0022
       : STATE.mode === 'flying' && STATE.boosting
-        ? 0.0022
+        ? 0.0024
         : 0.0006;
   cinematicPass.uniforms.uChromatic.value += (targetCA - cinematicPass.uniforms.uChromatic.value) * Math.min(1, rawDt * 8);
-  cinematicPass.uniforms.uVignette.value = STATE.mode === 'flying' && STATE.boosting ? 0.36 : 0.24;
+  cinematicPass.uniforms.uVignette.value = STATE.mode === 'flying' && STATE.boosting ? 0.36 : 0.23;
 
   composer.render();
 }

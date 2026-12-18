@@ -2,46 +2,51 @@ import * as THREE from 'three';
 import { getTerrainHeight } from './world.js';
 import { createMasonryPBR } from './pbr.js';
 
+// Build real arched masonry segment geometry (ExtrudeGeometry with semi-circular vault cut-out!)
+function createStoneArchGeometry(width, height, depth, archRadius) {
+  const hw = width * 0.5;
+  const shape = new THREE.Shape();
+  shape.moveTo(-hw, 0);
+  shape.lineTo(-hw, height);
+  shape.lineTo(hw, height);
+  shape.lineTo(hw, 0);
+  shape.lineTo(archRadius, 0);
+  shape.absarc(0, 0, archRadius, 0, Math.PI, false);
+  shape.closePath();
+
+  const geo = new THREE.ExtrudeGeometry(shape, {
+    depth,
+    bevelEnabled: true,
+    bevelThickness: 0.08,
+    bevelSize: 0.06,
+    bevelSegments: 2,
+    curveSegments: 16,
+  });
+  geo.translate(0, -height * 0.5, -depth * 0.5);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+// Tapered medieval turret drum geometry (for real cylindrical towers!)
+function createTurretDrumGeo(rTop, rBot, h) {
+  const geo = new THREE.CylinderGeometry(rTop, rBot, h, 16);
+  return geo;
+}
+
 export function createHammershus(scene) {
-  const pbrGraniteLight = createMasonryPBR('#a59782', '#8e806b', '#4d463c', { rows: 6, mossy: true, seed: 11 });
-  const pbrGraniteDark = createMasonryPBR('#877564', '#726050', '#40372f', { rows: 5, mossy: false, seed: 23 });
-  const pbrGraniteWarm = createMasonryPBR('#b4a995', '#9a8e7a', '#595146', { rows: 6, mossy: true, seed: 37 });
-  const pbrBrick = createMasonryPBR('#a8543e', '#8b3e2b', '#4a3228', { rows: 8, mossy: false, seed: 53 });
+  const pbrGraniteLight = createMasonryPBR('#a79984', '#8f816d', '#484137', { rows: 6, mossy: true, seed: 11, repeat: 1 });
+  const pbrGraniteDark = createMasonryPBR('#857463', '#6e5e4f', '#3d352d', { rows: 5, mossy: false, seed: 23, repeat: 1 });
+  const pbrGraniteWarm = createMasonryPBR('#b7ac98', '#9b907c', '#574f44', { rows: 6, mossy: true, seed: 37, repeat: 1 });
+  const pbrBrick = createMasonryPBR('#a84f3a', '#893a27', '#483026', { rows: 8, mossy: false, seed: 53, repeat: 1 });
+  const pbrCylinder = createMasonryPBR('#9e907c', '#867864', '#463f35', { rows: 5, mossy: true, seed: 71, repeat: 2 });
 
   const materials = [
-    new THREE.MeshStandardMaterial({
-      ...pbrGraniteLight,
-      normalScale: new THREE.Vector2(1.55, 1.55),
-      roughness: 0.9,
-      metalness: 0.05,
-      envMapIntensity: 0.65,
-    }),
-    new THREE.MeshStandardMaterial({
-      ...pbrGraniteDark,
-      normalScale: new THREE.Vector2(1.65, 1.65),
-      roughness: 0.92,
-      metalness: 0.06,
-      envMapIntensity: 0.65,
-    }),
-    new THREE.MeshStandardMaterial({
-      ...pbrGraniteWarm,
-      normalScale: new THREE.Vector2(1.45, 1.45),
-      roughness: 0.88,
-      metalness: 0.05,
-      envMapIntensity: 0.65,
-    }),
-    new THREE.MeshStandardMaterial({
-      ...pbrBrick,
-      normalScale: new THREE.Vector2(1.75, 1.75),
-      roughness: 0.86,
-      metalness: 0.05,
-      envMapIntensity: 0.6,
-    }),
-    new THREE.MeshStandardMaterial({
-      color: 0x4b3626,
-      roughness: 0.92,
-      metalness: 0.04,
-    }),
+    new THREE.MeshStandardMaterial({ ...pbrGraniteLight, normalScale: new THREE.Vector2(1.6, 1.6), roughness: 0.88, metalness: 0.05, envMapIntensity: 0.65 }),
+    new THREE.MeshStandardMaterial({ ...pbrGraniteDark, normalScale: new THREE.Vector2(1.7, 1.7), roughness: 0.9, metalness: 0.06, envMapIntensity: 0.65 }),
+    new THREE.MeshStandardMaterial({ ...pbrGraniteWarm, normalScale: new THREE.Vector2(1.5, 1.5), roughness: 0.86, metalness: 0.05, envMapIntensity: 0.65 }),
+    new THREE.MeshStandardMaterial({ ...pbrBrick, normalScale: new THREE.Vector2(1.85, 1.85), roughness: 0.84, metalness: 0.05, envMapIntensity: 0.6 }),
+    new THREE.MeshStandardMaterial({ color: 0x4b3525, roughness: 0.92, metalness: 0.04 }), // weathered oak
+    new THREE.MeshStandardMaterial({ ...pbrCylinder, normalScale: new THREE.Vector2(1.6, 1.6), roughness: 0.88, metalness: 0.05, envMapIntensity: 0.65 }),
   ];
 
   const group = new THREE.Group();
@@ -50,9 +55,10 @@ export function createHammershus(scene) {
   const unitBox = new THREE.BoxGeometry(1, 1, 1);
   const blocks = [];
   const scorches = [];
+  const braziers = [];
 
-  function addBlock(x, y, z, sx, sy, sz, rotY = 0, matIdx = 0, zone = 'wall') {
-    const mesh = new THREE.Mesh(unitBox, materials[matIdx % materials.length]);
+  function addPart(geo, x, y, z, sx, sy, sz, rotY = 0, matIdx = 0, zone = 'wall', valueDKK = 220000) {
+    const mesh = new THREE.Mesh(geo, materials[matIdx % materials.length]);
     mesh.scale.set(sx, sy, sz);
     mesh.position.set(x, y, z);
     mesh.rotation.set(0, rotY, 0);
@@ -60,10 +66,17 @@ export function createHammershus(scene) {
     mesh.receiveShadow = true;
     group.add(mesh);
 
+    const bbox = new THREE.Vector3(
+      geo === unitBox ? sx : sx * (geo.parameters?.width || (geo.parameters?.radiusBottom ? geo.parameters.radiusBottom * 2 : 6)),
+      geo === unitBox ? sy : sy * (geo.parameters?.height || 4),
+      geo === unitBox ? sz : sz * (geo.parameters?.depth || (geo.parameters?.radiusBottom ? geo.parameters.radiusBottom * 2 : 6))
+    );
+
     blocks.push({
       mesh,
       zone,
-      size: new THREE.Vector3(sx, sy, sz),
+      valueDKK,
+      size: bbox,
       homePos: new THREE.Vector3(x, y, z),
       homeRotY: rotY,
       vel: new THREE.Vector3(),
@@ -76,86 +89,140 @@ export function createHammershus(scene) {
   }
 
   // =========================================================================
-  // 1. MANTELTÅRNET — The iconic towering 31m medieval central keep
-  // Granite base courses + red medieval brick upper tiers + gothic window voids
+  // 1. MANTELTÅRNET — Architectural Medieval Keep with Gothic Arches,
+  // Corbelled Parapets, Brick Upper Story, Timber Trusses & Buttresses
   // =========================================================================
   const keepX = -2;
   const keepZ = -3;
-  const keepBase = getTerrainHeight(keepX, keepZ) - 1.5;
+  const keepBase = getTerrainHeight(keepX, keepZ) - 1.6;
   const keepFloors = 8;
-  const courseH = 3.7;
+  const courseH = 3.75;
+
+  // Heavy battered stone plinth around keep foundation
+  addPart(unitBox, keepX, keepBase + 1.4, keepZ - 7.1, 17.5, 3.0, 2.8, 0, 1, 'keep', 450000);
+  addPart(unitBox, keepX, keepBase + 1.4, keepZ + 7.1, 17.5, 3.0, 2.8, 0, 1, 'keep', 450000);
+  addPart(unitBox, keepX - 8.2, keepBase + 1.4, keepZ, 2.8, 3.0, 15.2, 0, 1, 'keep', 450000);
+  addPart(unitBox, keepX + 8.2, keepBase + 1.4, keepZ, 2.8, 3.0, 15.2, 0, 1, 'keep', 450000);
+
+  const windowArchGeo = createStoneArchGeometry(3.3, 3.7, 2.2, 1.15);
 
   for (let fl = 0; fl < keepFloors; fl++) {
-    const y = keepBase + fl * courseH + courseH * 0.5;
-    const isUpperBrick = fl >= 4;
+    const y = keepBase + 1.5 + fl * courseH + courseH * 0.5;
+    const isBrick = fl >= 4;
     const isRoof = fl === keepFloors - 1;
 
-    // North & South facades (5 blocks across)
     for (let i = 0; i < 5; i++) {
       const bx = keepX - 6.4 + i * 3.2;
       if (isRoof && (i === 1 || i === 3)) continue;
-      // Gothic window recesses on middle & upper stories
       if ((fl === 2 || fl === 5) && (i === 1 || i === 3)) {
-        addBlock(bx, y + 1.0, keepZ - 6.4, 3.15, 1.4, 2.1, 0, isUpperBrick ? 3 : 0, 'keep');
-        addBlock(bx, y + 1.0, keepZ + 6.4, 3.15, 1.4, 2.1, 0, isUpperBrick ? 3 : 1, 'keep');
+        // Real curved Gothic window arch!
+        addPart(windowArchGeo, bx, y, keepZ - 6.4, 1, 1, 1, 0, isBrick ? 3 : 0, 'keep', 520000);
+        addPart(windowArchGeo, bx, y, keepZ + 6.4, 1, 1, 1, 0, isBrick ? 3 : 2, 'keep', 520000);
         continue;
       }
-      const m1 = isUpperBrick ? (i === 0 || i === 4 ? 0 : 3) : (fl + i) % 3;
-      const m2 = isUpperBrick ? (i === 0 || i === 4 ? 2 : 3) : (fl + i + 1) % 3;
-      addBlock(bx, y, keepZ - 6.4, 3.18, courseH - 0.04, 2.25, 0, m1, 'keep');
-      addBlock(bx, y, keepZ + 6.4, 3.18, courseH - 0.04, 2.25, 0, m2, 'keep');
+      const m1 = isBrick ? (i === 0 || i === 4 ? 0 : 3) : (fl + i) % 3;
+      const m2 = isBrick ? (i === 0 || i === 4 ? 2 : 3) : (fl + i + 1) % 3;
+      addPart(unitBox, bx, y, keepZ - 6.4, 3.18, courseH - 0.04, 2.25, 0, m1, 'keep', 420000);
+      addPart(unitBox, bx, y, keepZ + 6.4, 3.18, courseH - 0.04, 2.25, 0, m2, 'keep', 420000);
     }
 
-    // West & East facades (4 blocks deep)
     for (let j = 0; j < 4; j++) {
       const bz = keepZ - 4.5 + j * 3.0;
       if (isRoof && (j === 1 || j === 2)) continue;
       if ((fl === 3 || fl === 5) && j === 2) {
-        addBlock(keepX - 7.6, y + 1.0, bz, 2.2, 1.4, 2.95, 0, 3, 'keep');
-        addBlock(keepX + 7.6, y + 1.0, bz, 2.2, 1.4, 2.95, 0, 3, 'keep');
+        addPart(windowArchGeo, keepX - 7.6, y, bz, 0.94, 1, 1, Math.PI / 2, 3, 'keep', 520000);
+        addPart(windowArchGeo, keepX + 7.6, y, bz, 0.94, 1, 1, Math.PI / 2, 3, 'keep', 520000);
         continue;
       }
-      const mW = isUpperBrick ? 3 : (fl + j) % 3;
-      const mE = isUpperBrick ? (j % 2 === 0 ? 3 : 0) : (fl + j + 2) % 3;
-      addBlock(keepX - 7.6, y, bz, 2.25, courseH - 0.04, 2.98, 0, mW, 'keep');
-      addBlock(keepX + 7.6, y, bz, 2.25, courseH - 0.04, 2.98, 0, mE, 'keep');
+      const mW = isBrick ? 3 : (fl + j) % 3;
+      const mE = isBrick ? (j % 2 === 0 ? 3 : 0) : (fl + j + 2) % 3;
+      addPart(unitBox, keepX - 7.6, y, bz, 2.25, courseH - 0.04, 2.98, 0, mW, 'keep', 420000);
+      addPart(unitBox, keepX + 7.6, y, bz, 2.25, courseH - 0.04, 2.98, 0, mE, 'keep', 420000);
     }
   }
 
-  // Interior timber floor beams & ruined inner masonry spine
-  for (let b = 0; b < 3; b++) {
-    addBlock(keepX, keepBase + 8 + b * 6.5, keepZ - 2.2, 13.0, 0.85, 0.9, 0, 4, 'keep');
-    addBlock(keepX, keepBase + 8 + b * 6.5, keepZ + 2.2, 13.0, 0.85, 0.9, 0, 4, 'keep');
-  }
-  addBlock(keepX, keepBase + 8.5, keepZ, 12.2, 14.5, 1.8, 0, 3, 'keep');
+  // Corbelled stone overhang cornice around Manteltårnet top!
+  const corniceY = keepBase + 1.5 + (keepFloors - 1) * courseH;
+  addPart(unitBox, keepX, corniceY, keepZ - 7.0, 16.8, 0.9, 1.2, 0, 2, 'keep', 380000);
+  addPart(unitBox, keepX, corniceY, keepZ + 7.0, 16.8, 0.9, 1.2, 0, 2, 'keep', 380000);
+  addPart(unitBox, keepX - 8.2, corniceY, keepZ, 1.2, 0.9, 14.8, 0, 2, 'keep', 380000);
+  addPart(unitBox, keepX + 8.2, corniceY, keepZ, 1.2, 0.9, 14.8, 0, 2, 'keep', 380000);
 
-  // Heavy granite corner buttresses reinforcing Manteltårnet
-  const buttOffsets = [
+  // Heavy weathered oak interior beams & ruined gable spine
+  for (let b = 0; b < 3; b++) {
+    addPart(unitBox, keepX, keepBase + 9.5 + b * 6.5, keepZ - 2.3, 13.0, 0.85, 0.9, 0, 4, 'keep', 180000);
+    addPart(unitBox, keepX, keepBase + 9.5 + b * 6.5, keepZ + 2.3, 13.0, 0.85, 0.9, 0, 4, 'keep', 180000);
+  }
+  addPart(unitBox, keepX, keepBase + 10, keepZ, 12.2, 15.5, 1.8, 0, 3, 'keep', 480000);
+
+  // Corner stone buttresses
+  [
     [-8.9, -7.2],
     [8.9, -7.2],
     [-8.9, 7.2],
     [8.9, 7.2],
-  ];
-  buttOffsets.forEach(([ox, oz], idx) => {
-    for (let fl = 0; fl < 3; fl++) {
-      addBlock(keepX + ox, keepBase + fl * 3.8 + 1.9, keepZ + oz, 2.6, 3.7, 2.6, 0, idx % 3, 'keep');
+  ].forEach(([ox, oz], idx) => {
+    for (let fl = 0; fl < 4; fl++) {
+      const taper = 1 - fl * 0.08;
+      addPart(unitBox, keepX + ox, keepBase + fl * 3.8 + 1.9, keepZ + oz, 2.7 * taper, 3.7, 2.7 * taper, 0, idx % 3, 'keep', 290000);
     }
   });
 
   // =========================================================================
-  // 2. RINGMUREN — Polygonal outer defensive curtain wall around cliff rim
+  // 2. REAL CYLINDRICAL MEDIEVAL BASTION TOWERS (No square boxes!)
+  // =========================================================================
+  const drumBaseGeo = createTurretDrumGeo(4.8, 5.4, 4.4);
+  const drumMidGeo = createTurretDrumGeo(4.5, 4.8, 4.4);
+  const drumTopGeo = createTurretDrumGeo(4.8, 4.4, 2.2); // flared corbelled top!
+
+  function buildRoundTower(tx, tz, stories, zone = 'tower') {
+    const ty = getTerrainHeight(tx, tz) - 2.2;
+    for (let fl = 0; fl < stories; fl++) {
+      const y = ty + fl * 4.35 + 2.2;
+      const g = fl === 0 ? drumBaseGeo : drumMidGeo;
+      addPart(g, tx, y, tz, 1, 1, 1, fl * 0.6, fl === stories - 1 ? 3 : 5, zone, 650000);
+    }
+    // Corbelled ring & crenellated merlons around the circular top!
+    const topY = ty + stories * 4.35 + 1.0;
+    addPart(drumTopGeo, tx, topY, tz, 1, 1, 1, 0, 2, zone, 480000);
+    for (let m = 0; m < 8; m++) {
+      if (m === 2 || m === 6) continue; // ruined broken teeth!
+      const ang = (m / 8) * Math.PI * 2;
+      addPart(
+        unitBox,
+        tx + Math.cos(ang) * 4.0,
+        topY + 2.0,
+        tz + Math.sin(ang) * 4.0,
+        1.7,
+        2.1,
+        1.5,
+        -ang,
+        m % 3,
+        zone,
+        180000
+      );
+    }
+    return topY + 2.5;
+  }
+
+  const t1Top = buildRoundTower(-27, -20, 4, 'tower'); // Jomfrutårnet sea-cliff bastion
+  const t2Top = buildRoundTower(-25, 22, 3, 'tower');  // South-west bastion
+  const t3Top = buildRoundTower(25, -20, 3, 'tower');  // North-east tower
+
+  // =========================================================================
+  // 3. RINGMUREN — Polygonal Curtain Wall with Buttresses & Battlements
   // =========================================================================
   const ringNodes = [
     [-27, -20],
-    [-14, -30],
-    [9, -30],
+    [-14, -31],
+    [9, -31],
     [25, -20],
-    [31, -4],
-    [30, 14],
-    [18, 27],
-    [-5, 31],
-    [-24, 23],
-    [-31, 4],
+    [32, -4],
+    [31, 14],
+    [18, 28],
+    [-5, 32],
+    [-25, 22],
+    [-32, 4],
   ];
 
   for (let i = 0; i < ringNodes.length; i++) {
@@ -164,7 +231,7 @@ export function createHammershus(scene) {
     const isGateGap = i === 4;
     const dist = Math.hypot(x2 - x1, z2 - z1);
     const angle = Math.atan2(x2 - x1, z2 - z1);
-    const steps = Math.max(3, Math.round(dist / 4.2));
+    const steps = Math.max(3, Math.round(dist / 4.4));
 
     for (let s = 0; s < steps; s++) {
       if (isGateGap && s === Math.floor(steps / 2)) continue;
@@ -172,91 +239,73 @@ export function createHammershus(scene) {
       const wx = x1 + (x2 - x1) * frac;
       const wz = z1 + (z2 - z1) * frac;
       const wy = getTerrainHeight(wx, wz) - 1.6;
-      const segLen = dist / steps + 0.18;
+      const segLen = dist / steps + 0.2;
 
-      // Foundation course
-      addBlock(wx, wy + 2.2, wz, 2.5, 4.4, segLen, angle, (i + s) % 3, 'wall');
-      // Mid wall course
-      addBlock(wx, wy + 6.2, wz, 2.2, 3.8, segLen * 0.96, angle, (i + s + 1) % 3, 'wall');
-      // Crenellated ruined merlons on alternating segments
+      addPart(unitBox, wx, wy + 2.3, wz, 2.6, 4.6, segLen, angle, (i + s) % 3, 'wall', 240000);
+      addPart(unitBox, wx, wy + 6.4, wz, 2.2, 3.8, segLen * 0.96, angle, (i + s + 1) % 3, 'wall', 220000);
       if ((i * 3 + s) % 3 !== 0) {
-        const mh = 2.0 + ((i + s) % 2) * 1.1;
-        addBlock(wx, wy + 8.1 + mh * 0.5, wz, 1.85, mh, segLen * 0.62, angle, (i + s + 2) % 3, 'wall');
+        const mh = 1.9 + ((i + s) % 2) * 1.1;
+        addPart(unitBox, wx, wy + 8.3 + mh * 0.5, wz, 1.85, mh, segLen * 0.58, angle, (i + s + 2) % 3, 'wall', 140000);
       }
     }
   }
 
   // =========================================================================
-  // 3. VESTTÅRNET / JOMFRUTÅRNET — Dramatic sea-cliff corner watchtowers
+  // 4. PORTTÅRNET — East Archway Gatehouse
   // =========================================================================
-  function buildCornerTower(tx, tz, floors, rot = 0.2, zone = 'tower') {
-    const ty = getTerrainHeight(tx, tz) - 2.0;
-    for (let fl = 0; fl < floors; fl++) {
-      const y = ty + fl * 3.7 + 1.85;
-      const isTop = fl === floors - 1;
-      const m = fl >= floors - 2 ? 3 : fl % 3;
-      addBlock(tx - 2.3, y, tz - 2.3, 3.5, 3.65, 3.5, rot, m, zone);
-      addBlock(tx + 2.3, y, tz - 2.3, 3.5, 3.65, 3.5, rot, (m + 1) % 3, zone);
-      addBlock(tx - 2.3, y, tz + 2.3, 3.5, 3.65, 3.5, rot, (m + 2) % 3, zone);
-      if (!isTop) {
-        addBlock(tx + 2.3, y, tz + 2.3, 3.5, 3.65, 3.5, rot, 3, zone);
-      }
-    }
-  }
-
-  buildCornerTower(-26, -19, 5, 0.25, 'tower'); // Sea-cliff bastion
-  buildCornerTower(-24, 22, 4, -0.3, 'tower');  // South-west bastion
-  buildCornerTower(24, -19, 4, 0.15, 'tower');  // North-east tower
-
-  // =========================================================================
-  // 4. PORTTÅRNET — East Gatehouse welcoming Slotsbroen
-  // =========================================================================
-  const gx = 30.5;
+  const gx = 31.5;
   const gz = 4.8;
   const gy = getTerrainHeight(gx, gz) - 1.6;
+  const gateArchGeo = createStoneArchGeometry(7.6, 6.2, 4.6, 2.9);
+
   for (let fl = 0; fl < 4; fl++) {
-    const y = gy + fl * 3.7 + 1.85;
+    const y = gy + fl * 3.8 + 1.9;
     const matL = fl >= 2 ? 3 : fl % 3;
-    addBlock(gx, y, gz - 4.8, 4.6, 3.65, 3.6, 0, matL, 'gate');
-    addBlock(gx, y, gz + 4.8, 4.6, 3.65, 3.6, 0, (matL + 1) % 3, 'gate');
+    addPart(unitBox, gx, y, gz - 5.2, 4.8, 3.75, 3.8, 0, matL, 'gate', 380000);
+    addPart(unitBox, gx, y, gz + 5.2, 4.8, 3.75, 3.8, 0, (matL + 1) % 3, 'gate', 380000);
   }
-  // Archway bridge & upper battlements
-  addBlock(gx, gy + 11.4, gz, 4.4, 3.2, 6.4, 0, 3, 'gate');
-  addBlock(gx, gy + 14.8, gz - 2.6, 3.8, 3.0, 3.2, 0, 0, 'gate');
-  addBlock(gx, gy + 14.8, gz + 2.6, 3.8, 2.6, 3.2, 0, 1, 'gate');
-  addBlock(gx, gy + 14.5, gz, 3.6, 2.0, 2.4, 0, 3, 'gate');
+  // Curved Romanesque stone gatehouse arch!
+  addPart(gateArchGeo, gx, gy + 9.2, gz, 1, 1, 1, Math.PI / 2, 3, 'gate', 750000);
+  addPart(unitBox, gx, gy + 14.2, gz - 2.8, 4.0, 3.4, 3.4, 0, 0, 'gate', 320000);
+  addPart(unitBox, gx, gy + 14.2, gz + 2.8, 4.0, 3.0, 3.4, 0, 1, 'gate', 320000);
 
   // =========================================================================
-  // 5. SLOTSBROEN — Iconic multi-arch medieval stone bridge spanning ravine
+  // 5. SLOTSBROEN — ICONIC MULTI-ARCH STONE VIADUCT (Fly UNDER the arches!)
   // =========================================================================
-  const deckY = getTerrainHeight(0, 0) - 1.5;
-  for (let p = 0; p < 6; p++) {
-    const bx = 35 + p * 6.5;
-    const bz = 4.8 + p * 0.28;
-    const groundY = getTerrainHeight(bx, bz) - 2.4;
-    const pierH = Math.max(4, deckY - groundY);
+  const deckY = getTerrainHeight(0, 0) - 1.2;
+  const bridgeArchGeo = createStoneArchGeometry(8.2, 6.4, 5.6, 3.4);
 
-    // Segmented stone piers so the bridge actually shatters into tumbling pier blocks!
-    const pierSegs = Math.max(1, Math.min(4, Math.round(pierH / 5.5)));
-    const segH = pierH / pierSegs;
-    for (let k = 0; k < pierSegs; k++) {
-      addBlock(bx, groundY + (k + 0.5) * segH, bz, 2.8, segH - 0.05, 5.4, 0, (p + k) % 3, 'bridge');
+  for (let p = 0; p < 5; p++) {
+    const bx = 37.5 + p * 8.1;
+    const bz = 4.8 + p * 0.25;
+    const groundY = getTerrainHeight(bx, bz) - 2.6;
+    const pierTop = deckY - 5.8;
+    const pierH = Math.max(2, pierTop - groundY);
+
+    // Tall segmented stone piers standing in the misty ravine
+    if (pierH > 2.5) {
+      const pierSegs = Math.max(1, Math.min(4, Math.round(pierH / 5.5)));
+      const segH = pierH / pierSegs;
+      for (let k = 0; k < pierSegs; k++) {
+        addPart(unitBox, bx - 4.0, groundY + (k + 0.5) * segH, bz, 2.4, segH - 0.04, 5.6, 0, (p + k) % 3, 'bridge', 310000);
+      }
     }
 
-    // Bridge roadbed slab
-    addBlock(bx, deckY + 0.9, bz, 6.55, 1.8, 5.8, 0, 2, 'bridge');
-    // Stone side parapets
-    addBlock(bx, deckY + 2.55, bz - 2.6, 6.2, 1.55, 0.75, 0, 0, 'bridge');
-    addBlock(bx, deckY + 2.55, bz + 2.6, 6.2, 1.55, 0.75, 0, 1, 'bridge');
+    // Real curved semicircular stone viaduct arch span!
+    addPart(bridgeArchGeo, bx, deckY - 2.6, bz, 1, 1, 1, 0, p % 2 === 0 ? 0 : 2, 'bridge', 580000);
+    // Cobblestone road deck & parapets
+    addPart(unitBox, bx, deckY + 1.2, bz, 8.2, 1.3, 6.0, 0, 2, 'bridge', 260000);
+    addPart(unitBox, bx, deckY + 2.6, bz - 2.7, 7.8, 1.45, 0.72, 0, 0, 'bridge', 140000);
+    addPart(unitBox, bx, deckY + 2.6, bz + 2.7, 7.8, 1.45, 0.72, 0, 1, 'bridge', 140000);
   }
 
   // =========================================================================
-  // 6. BORGGÅRDEN — Ruined courtyard gables, chapel wall & stone arches
+  // 6. BORGGÅRDEN — Ruined Courtyard Chapel Gables & Stone Arches
   // =========================================================================
   const hallWalls = [
-    [-16, 10, 4.4, 4.0, 2.0, 0.28],
+    [-16, 10, 4.4, 4.2, 2.0, 0.28],
     [-11.8, 11.4, 4.4, 3.8, 2.0, 0.28],
-    [-15.6, 10, 4.0, 3.6, 1.9, 0.28, 4.0],
+    [-15.6, 10, 4.0, 3.6, 1.9, 0.28, 4.2],
     [-5, 18, 4.6, 4.2, 2.0, -0.18],
     [-0.4, 17.2, 4.6, 3.4, 2.0, -0.18],
     [13, -14, 4.5, 4.2, 2.1, -0.35],
@@ -267,24 +316,109 @@ export function createHammershus(scene) {
   ];
   hallWalls.forEach(([hx, hz, sx, sy, sz, rot, extraY = 0], idx) => {
     const hy = getTerrainHeight(hx, hz) - 1.0 + extraY;
-    addBlock(hx, hy + sy * 0.5, hz, sx, sy, sz, rot, idx % 4, 'hall');
+    addPart(unitBox, hx, hy + sy * 0.5, hz, sx, sy, sz, rot, idx % 4, 'hall', 210000);
   });
 
   // =========================================================================
-  // Scorch mark helper
+  // 7. GLOWING MEDIEVAL IRON FIRE BRAZIERS (Cast flickering HDR glow!)
   // =========================================================================
+  const brazierBowlMat = new THREE.MeshStandardMaterial({ color: 0x1c1917, roughness: 0.4, metalness: 0.85 });
+  const brazierFireMat = new THREE.MeshStandardMaterial({
+    color: 0xffd166,
+    emissive: 0xff6b00,
+    emissiveIntensity: 5.0,
+  });
+
+  const brazierCoords = [
+    [keepX - 6.6, keepBase + 1.5 + keepFloors * courseH + 0.5, keepZ - 6.6],
+    [keepX + 6.6, keepBase + 1.5 + keepFloors * courseH + 0.5, keepZ + 6.6],
+    [gx, gy + 16.5, gz - 2.8],
+    [gx, gy + 16.5, gz + 2.8],
+    [-27, t1Top, -20],
+    [45.5, deckY + 3.8, 2.2],
+    [61.5, deckY + 3.8, 8.0],
+  ];
+
+  brazierCoords.forEach(([bx, by, bz], idx) => {
+    const bg = new THREE.Group();
+    bg.position.set(bx, by, bz);
+    const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.5, 1.1, 8), brazierBowlMat);
+    const flame = new THREE.Mesh(new THREE.OctahedronGeometry(0.82, 1), brazierFireMat);
+    flame.position.y = 0.85;
+    bg.add(bowl, flame);
+    // Add warm flickering point light on the 3 most prominent braziers
+    let light = null;
+    if (idx < 3) {
+      light = new THREE.PointLight(0xff7b1a, 24, 38, 1.5);
+      light.position.y = 1.6;
+      bg.add(light);
+    }
+    scene.add(bg);
+    braziers.push({ group: bg, flame, light, phase: idx * 1.9, alive: true });
+  });
+
+  // =========================================================================
+  // 8. HIGH-SPEED INSTANCED JAGGED STONE DEBRIS POOL (600+ Rock Shards!)
+  // =========================================================================
+  const MAX_DEBRIS = 600;
+  const shardGeo = new THREE.DodecahedronGeometry(0.75, 0);
+  const shardMat = new THREE.MeshStandardMaterial({
+    color: 0x8e7d6c,
+    roughness: 0.9,
+    metalness: 0.05,
+    flatShading: true,
+  });
+  const debrisMesh = new THREE.InstancedMesh(shardGeo, shardMat, MAX_DEBRIS);
+  debrisMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  debrisMesh.castShadow = true;
+  debrisMesh.frustumCulled = false;
+  scene.add(debrisMesh);
+
+  const debrisPool = [];
+  const dDummy = new THREE.Object3D();
+  for (let i = 0; i < MAX_DEBRIS; i++) {
+    debrisPool.push({
+      active: false,
+      pos: new THREE.Vector3(0, -500, 0),
+      vel: new THREE.Vector3(),
+      rot: new THREE.Euler(),
+      angVel: new THREE.Vector3(),
+      scale: new THREE.Vector3(1, 1, 1),
+      age: 0,
+      maxAge: 7,
+    });
+    dDummy.position.set(0, -500, 0);
+    dDummy.scale.setScalar(0.001);
+    dDummy.updateMatrix();
+    debrisMesh.setMatrixAt(i, dDummy.matrix);
+  }
+  let debrisCursor = 0;
+
+  function spawnRockDebris(origin, count, power) {
+    for (let i = 0; i < count; i++) {
+      const d = debrisPool[debrisCursor];
+      debrisCursor = (debrisCursor + 1) % MAX_DEBRIS;
+      d.active = true;
+      d.age = 0;
+      d.maxAge = 5.5 + Math.random() * 4.5;
+      d.pos.copy(origin).add(new THREE.Vector3((Math.random() - 0.5) * 10, (Math.random() - 0.3) * 8, (Math.random() - 0.5) * 10));
+      const ang = Math.random() * Math.PI * 2;
+      const spd = (18 + Math.random() * 52) * power;
+      d.vel.set(Math.cos(ang) * spd, (14 + Math.random() * 38) * power, Math.sin(ang) * spd);
+      d.rot.set(Math.random() * 6, Math.random() * 6, Math.random() * 6);
+      d.angVel.set((Math.random() - 0.5) * 14, (Math.random() - 0.5) * 14, (Math.random() - 0.5) * 14);
+      const s = 0.55 + Math.random() * 1.45;
+      d.scale.set(s * (0.7 + Math.random() * 0.6), s * (0.6 + Math.random() * 0.6), s * (0.7 + Math.random() * 0.6));
+    }
+  }
+
+  // Scorch marks
   const scorchGeo = new THREE.CircleGeometry(1, 20);
   scorchGeo.rotateX(-Math.PI / 2);
-
   function addScorchMark(pos, radius) {
     const gy = getTerrainHeight(pos.x, pos.z);
     if (gy < 1) return;
-    const mat = new THREE.MeshBasicMaterial({
-      color: 0x171412,
-      transparent: true,
-      opacity: 0.72,
-      depthWrite: false,
-    });
+    const mat = new THREE.MeshBasicMaterial({ color: 0x161210, transparent: true, opacity: 0.72, depthWrite: false });
     const m = new THREE.Mesh(scorchGeo, mat);
     m.position.set(pos.x, gy + 0.35, pos.z);
     m.scale.setScalar(radius);
@@ -293,21 +427,26 @@ export function createHammershus(scene) {
   }
 
   // =========================================================================
-  // Blast & Structural Collapse Cascade
+  // Blast Physics + Structural Collapse + DKK Damage Calculator
   // =========================================================================
-  function blast(origin, impactSpeed, blastMultiplier = 1.0) {
-    const power = Math.min(2.15, Math.max(0.9, (impactSpeed / 62) * blastMultiplier));
-    const blastRadius = 46 * power;
-    let newlyBlasted = 0;
+  let totalDamageDKK = 0;
 
-    // 1. Direct blast wave
+  function blast(origin, impactSpeed, blastMultiplier = 1.0, radiusOverride = null) {
+    const power = Math.min(2.2, Math.max(0.75, (impactSpeed / 64) * blastMultiplier));
+    const blastRadius = radiusOverride || 46 * power;
+    let newlyBlasted = 0;
+    let addedDKK = 0;
+
     for (const b of blocks) {
       const pos = b.mesh.position;
       const delta = pos.clone().sub(origin);
       const dist = delta.length();
 
       if (dist < blastRadius) {
-        if (!b.dynamic) newlyBlasted++;
+        if (!b.dynamic) {
+          newlyBlasted++;
+          addedDKK += b.valueDKK;
+        }
         b.dynamic = true;
         b.collapseDelay = -1;
         b.settled = false;
@@ -317,7 +456,7 @@ export function createHammershus(scene) {
           dist > 0.2
             ? delta.normalize()
             : new THREE.Vector3(Math.random() - 0.5, 1, Math.random() - 0.5).normalize();
-        const impulse = (16 + 62 * falloff) * power;
+        const impulse = (16 + 64 * falloff) * power;
 
         b.vel.addScaledVector(dir, impulse);
         b.vel.y += (12 + 30 * falloff) * power + Math.random() * 8;
@@ -332,23 +471,43 @@ export function createHammershus(scene) {
       }
     }
 
-    // 2. Structural collapse cascade: unsupported masonry above or adjacent to blast collapses moments later!
+    // Structural collapse cascade
     for (const b of blocks) {
       if (b.dynamic) continue;
       const distXZ = Math.hypot(b.mesh.position.x - origin.x, b.mesh.position.z - origin.z);
-      if (distXZ < blastRadius * 1.25 && b.mesh.position.y > origin.y - 4.5) {
-        b.collapseDelay = 0.08 + (distXZ / (blastRadius * 1.25)) * 0.42 + Math.random() * 0.14;
+      if (distXZ < blastRadius * 1.2 && b.mesh.position.y > origin.y - 4.0) {
+        b.collapseDelay = 0.08 + (distXZ / (blastRadius * 1.2)) * 0.4 + Math.random() * 0.14;
         newlyBlasted++;
+        addedDKK += b.valueDKK;
       }
     }
 
-    addScorchMark(origin, Math.min(26, 11 * power));
-    return newlyBlasted;
+    // Extinguish braziers caught in the blast
+    braziers.forEach((br) => {
+      if (br.alive && br.group.position.distanceTo(origin) < blastRadius * 0.9) {
+        br.alive = false;
+        br.group.visible = false;
+      }
+    });
+
+    totalDamageDKK += addedDKK;
+    spawnRockDebris(origin, Math.min(220, Math.round(70 + newlyBlasted * 1.5)), power);
+    addScorchMark(origin, Math.min(26, blastRadius * 0.3));
+    return { blocksBlasted: newlyBlasted, addedDKK, totalDamageDKK };
   }
 
-  function updatePhysics(dt, onSplash) {
+  function updatePhysics(dt, elapsed, onSplash) {
+    // Flicker glowing medieval braziers!
+    for (const br of braziers) {
+      if (!br.alive) continue;
+      const flick = 0.85 + Math.sin(elapsed * 14 + br.phase) * 0.18 + Math.sin(elapsed * 23 + br.phase) * 0.1;
+      br.flame.scale.set(0.95, flick * 1.35, 0.95);
+      br.flame.rotation.y += dt * 4;
+      if (br.light) br.light.intensity = 22 * flick;
+    }
+
+    // Update masonry blocks
     for (const b of blocks) {
-      // Trigger delayed structural collapse
       if (!b.dynamic && b.collapseDelay >= 0) {
         b.collapseDelay -= dt;
         if (b.collapseDelay <= 0) {
@@ -360,7 +519,6 @@ export function createHammershus(scene) {
         }
         continue;
       }
-
       if (!b.dynamic || b.settled) continue;
 
       b.vel.y -= 31 * dt;
@@ -376,7 +534,7 @@ export function createHammershus(scene) {
       }
 
       const groundY = getTerrainHeight(b.mesh.position.x, b.mesh.position.z);
-      const minY = groundY + Math.min(b.size.x, b.size.y, b.size.z) * 0.42;
+      const minY = groundY + Math.min(b.size.x, b.size.y, b.size.z) * 0.4;
       if (b.mesh.position.y < minY) {
         b.mesh.position.y = minY;
         const gx = getTerrainHeight(b.mesh.position.x + 1.5, b.mesh.position.z) - groundY;
@@ -394,15 +552,53 @@ export function createHammershus(scene) {
           b.vel.x *= 0.84;
           b.vel.z *= 0.84;
           b.angVel.multiplyScalar(0.78);
-          if (b.vel.lengthSq() < 0.25 && Math.hypot(gx, gz) < 0.35) {
-            b.settled = true;
-          }
+          if (b.vel.lengthSq() < 0.25 && Math.hypot(gx, gz) < 0.35) b.settled = true;
         }
       }
     }
+
+    // Update 600-shard instanced jagged rock debris pool
+    let debrisDirty = false;
+    for (let i = 0; i < MAX_DEBRIS; i++) {
+      const d = debrisPool[i];
+      if (!d.active) continue;
+      debrisDirty = true;
+      d.age += dt;
+      if (d.age >= d.maxAge) {
+        d.active = false;
+        dDummy.position.set(0, -500, 0);
+        dDummy.scale.setScalar(0.001);
+        dDummy.updateMatrix();
+        debrisMesh.setMatrixAt(i, dDummy.matrix);
+        continue;
+      }
+      d.vel.y -= 32 * dt;
+      d.pos.addScaledVector(d.vel, dt);
+      d.rot.x += d.angVel.x * dt;
+      d.rot.y += d.angVel.y * dt;
+      d.rot.z += d.angVel.z * dt;
+
+      const gy = getTerrainHeight(d.pos.x, d.pos.z);
+      if (d.pos.y < gy + 0.5) {
+        d.pos.y = gy + 0.5;
+        d.vel.y *= -0.35;
+        d.vel.x *= 0.7;
+        d.vel.z *= 0.7;
+        d.angVel.multiplyScalar(0.65);
+      }
+
+      const fade = d.age > d.maxAge - 1.2 ? Math.max(0.001, (d.maxAge - d.age) / 1.2) : 1;
+      dDummy.position.copy(d.pos);
+      dDummy.rotation.copy(d.rot);
+      dDummy.scale.copy(d.scale).multiplyScalar(fade);
+      dDummy.updateMatrix();
+      debrisMesh.setMatrixAt(i, dDummy.matrix);
+    }
+    if (debrisDirty) debrisMesh.instanceMatrix.needsUpdate = true;
   }
 
   function rebuild() {
+    totalDamageDKK = 0;
     for (const b of blocks) {
       b.mesh.position.copy(b.homePos);
       b.mesh.rotation.set(0, b.homeRotY, 0);
@@ -413,6 +609,10 @@ export function createHammershus(scene) {
       b.settled = false;
       b.splashed = false;
     }
+    braziers.forEach((br) => {
+      br.alive = true;
+      br.group.visible = true;
+    });
     scorches.forEach((s) => {
       scene.remove(s);
       s.material.dispose();
@@ -420,15 +620,15 @@ export function createHammershus(scene) {
     scorches.length = 0;
   }
 
-  function checkHit(px, py, pz, planeRadius) {
-    if (px < -46 || px > 84 || pz < -44 || pz > 44 || py < 38 || py > 125) return null;
+  function checkHit(px, py, pz, radius) {
+    if (px < -48 || px > 88 || pz < -46 || pz > 46 || py < 36 || py > 128) return null;
     for (const b of blocks) {
       if (b.dynamic) continue;
       const bp = b.mesh.position;
       if (
-        Math.abs(px - bp.x) < b.size.x * 0.52 + planeRadius &&
-        Math.abs(py - bp.y) < b.size.y * 0.52 + planeRadius * 0.7 &&
-        Math.abs(pz - bp.z) < b.size.z * 0.52 + planeRadius
+        Math.abs(px - bp.x) < b.size.x * 0.5 + radius &&
+        Math.abs(py - bp.y) < b.size.y * 0.5 + radius * 0.75 &&
+        Math.abs(pz - bp.z) < b.size.z * 0.5 + radius
       ) {
         return b;
       }
@@ -451,5 +651,7 @@ export function createHammershus(scene) {
     rebuild,
     checkHit,
     getIntegrity,
+    getTotalDamageDKK: () => totalDamageDKK,
+    deckY,
   };
 }
