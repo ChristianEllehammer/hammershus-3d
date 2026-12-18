@@ -500,11 +500,14 @@ scene.fog = new THREE.Fog('#93beff', 55, 145);
 
 const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 220);
 
-const hemi = new THREE.HemisphereLight('#d4ebff', '#546642', 0.85);
+const hemi = new THREE.HemisphereLight('#e4f3ff', '#425236', 0.72);
 scene.add(hemi);
-const sunLight = new THREE.DirectionalLight('#fff8e0', 1.15);
-sunLight.position.set(45, 70, 35);
+const sunLight = new THREE.DirectionalLight('#fff8df', 1.35);
+sunLight.position.set(42, 74, 30);
 scene.add(sunLight);
+const fillLight = new THREE.DirectionalLight('#9ac2ff', 0.32);
+fillLight.position.set(-45, 25, -40);
+scene.add(fillLight);
 
 // Giant square Minecraft sun
 const sunMesh = new THREE.Mesh(
@@ -620,6 +623,14 @@ function updateStats() {
   document.getElementById('stat-pct').textContent = `${pct}%`;
   document.getElementById('stat-blocks').textContent = voxels.size.toLocaleString();
   document.getElementById('stat-tnt').textContent = primedTNTs.length;
+  if (pct > 0) {
+    try {
+      const d = JSON.parse(localStorage.getItem('hammershus_arcade_stats') || '{}');
+      const p = d.minecraft || { bestPct: 0, bestDKK: 0, plays: 0 };
+      d.minecraft = { bestPct: Math.max(p.bestPct || 0, pct), bestDKK: Math.max(p.bestDKK || 0, pct * 75000), plays: (p.plays || 0) + 1, lastPlayed: Date.now() };
+      localStorage.setItem('hammershus_arcade_stats', JSON.stringify(d));
+    } catch {}
+  }
 }
 
 function buildHammershus() {
@@ -783,11 +794,11 @@ const particles = [];
 const pGeo = new THREE.BoxGeometry(0.24, 0.24, 0.24);
 const whiteMat = new THREE.MeshBasicMaterial({ color: '#ffffff' });
 
-function spawnPrimedTNT(x, y, z, vx = 0, vy = 4.2, vz = 0, fuse = 1.6) {
+function spawnPrimedTNT(x, y, z, vx = 0, vy = 4.2, vz = 0, fuse = 1.6, blastRad = 4.9) {
   const mesh = new THREE.Mesh(unitBox, BLOCK_MATS[B.TNT]);
   mesh.position.set(x, y, z);
   scene.add(mesh);
-  primedTNTs.push({ mesh, x, y, z, vx, vy, vz, fuse, age: 0 });
+  primedTNTs.push({ mesh, x, y, z, vx, vy, vz, fuse, age: 0, blastRad });
   SFX.hiss();
   updateStats();
 }
@@ -959,7 +970,12 @@ function primaryAction() {
   SFX.unlock();
   player.swing = 1;
   if (player.slot === 1) { throwLitTNT(1); return; }
-  if (player.slot === 4) { throwLitTNT(5); showBanner('MEGA TNT CLUSTER LAUNCHED!'); return; }
+  if (player.slot === 4) {
+    const dir = getLookDir();
+    spawnPrimedTNT(player.pos.x + dir.x * 1.4, player.pos.y + 1.5, player.pos.z + dir.z * 1.4, dir.x * 20, dir.y * 16 + 4, dir.z * 20, 1.45, 8.6);
+    showBanner('☢️ NUCLEAR TNT LAUNCHED — HUGE CRATER INBOUND!');
+    return;
+  }
 
   const eye = new THREE.Vector3(player.pos.x, player.pos.y + 1.55, player.pos.z);
   const res = raycastVoxel(eye, getLookDir(), 12);
@@ -1217,7 +1233,7 @@ function animate(now) {
     if (p.fuse <= 0) {
       scene.remove(p.mesh);
       primedTNTs.splice(i, 1);
-      detonateAt(p.x, p.y, p.z, 4.7);
+      detonateAt(p.x, p.y, p.z, p.blastRad || 4.9);
       updateStats();
     }
   }

@@ -336,7 +336,16 @@
             castle.blast(r.pos, r.quad ? 140 : 95, mult, r.quad ? 44 : 24);
             sfxBoom(r.quad);
             shake = Math.max(shake, r.quad ? 2.2 : 1.0);
-            document.getElementById('dmg').textContent = `${100 - castle.getIntegrity()}%`;
+            const pct = 100 - castle.getIntegrity();
+            document.getElementById('dmg').textContent = `${pct}%`;
+            if (pct > 0) {
+              try {
+                const d = JSON.parse(localStorage.getItem('hammershus_arcade_stats') || '{}');
+                const p = d.quake || { bestPct: 0, bestDKK: 0, plays: 0 };
+                d.quake = { bestPct: Math.max(p.bestPct || 0, pct), bestDKK: Math.max(p.bestDKK || 0, pct * 90000), plays: (p.plays || 0) + 1, lastPlayed: Date.now() };
+                localStorage.setItem('hammershus_arcade_stats', JSON.stringify(d));
+              } catch {}
+            }
 
             // QUAKE ROCKET JUMP IMPULSE when blasting near your feet!
             const toPlayer = pos.clone().sub(r.pos);

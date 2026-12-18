@@ -3,12 +3,12 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>Hammershus 3D — 11 Playable Demolition Editions</title>
-  <meta name="description" content="Fly into Bornholm's iconic Hammershus castle ruin with zero minimum altitude — across 7 standalone classic game engines and 4 3D flight evolution builds." />
+  <title>Hammershus 3D — 12 Playable Demolition Editions</title>
+  <meta name="description" content="Fly into Bornholm's iconic Hammershus castle ruin with zero minimum altitude — across 7 standalone classic game engines and 5 3D flight evolution builds." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./launcher.css?v=10" />
+  <link rel="stylesheet" href="./launcher.css?v=12" />
 </head>
 <body>
   <div class="ambient-bg" aria-hidden="true"></div>
@@ -22,7 +22,8 @@
 
       <nav class="header-nav" aria-label="Primary">
         <a class="nav-link" href="#editions">Game Editions</a>
-        <a class="nav-link" href="#evolution">Flight Evolution</a>
+        <a class="nav-link" href="#evolution">Flight V1–V5</a>
+        <button id="btn-random" class="nav-pill" type="button" title="Launch a random edition">🎲 Random</button>
         <button id="global-invert-y" class="y-toggle" type="button" title="Toggle Y-axis inversion across all games (default: Inverted)">
           <span class="y-dot" aria-hidden="true"></span>
           <span id="global-invert-label">Y-Axis: Inverted</span>
@@ -32,7 +33,7 @@
   </header>
 
   <main class="shell">
-    <!-- Full-Bleed Cinematic Autoplaying Video Hero -->
+    <!-- Full-Bleed Cinematic Autoplaying Video Hero (V5 Flagship) -->
     <section class="hero" aria-label="Featured edition">
       <div class="hero-media" id="hero-media"></div>
       <div class="hero-scrim" aria-hidden="true"></div>
@@ -40,20 +41,45 @@
       <div class="hero-content">
         <div class="hero-eyebrow">
           <span class="live-dot" aria-hidden="true"></span>
-          BORNHOLM · 74M GRANITE CLIFF · ZERO MIN ALTITUDE
+          2-LEVEL CAMPAIGN · LVL 1 HAMMERSHUS → LVL 2 FOLKEMØDET ALLINGE
         </div>
-        <h1 class="hero-title">Demolish Hammershus.<br /><span>No altitude floor.</span></h1>
+        <h1 class="hero-title">Demolish Bornholm.<br /><span>No altitude floor.</span></h1>
         <p class="hero-desc">
-          Built to prove how fast you can turn a restricted 3D map into your own playground.
-          Choose from 7 real standalone game engines and all 4 flight sandbox generations.
+          Start at <strong>Level 1: Hammershus</strong> with homing missiles, 5× carpet bombs, and powder keg chains — score points to advance to <strong>Level 2: Folkemødet (Allinge Harbour)</strong> with Domen, Hovedscenen, docked ships, and sky balloons.
         </p>
         <div class="hero-actions">
-          <a class="btn-primary" href="./v4/">
+          <a class="btn-primary" href="./v5/">
             <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M3.5 2.3a.8.8 0 0 1 1.2-.7l9 5.7a.8.8 0 0 1 0 1.4l-9 5.7a.8.8 0 0 1-1.2-.7V2.3Z"/></svg>
-            Play Ultimate Sandbox
+            Play Level 1: Hammershus
           </a>
-          <a class="btn-ghost" href="#editions">Browse 11 Editions</a>
+          <a class="btn-ghost" href="./v5/?map=folkemodet">⛵ Jump to Level 2: Folkemødet</a>
         </div>
+      </div>
+    </section>
+
+    <!-- Live Arcade Stats & Quick Filter Bar -->
+    <section class="arcade-bar" aria-label="Progress and filters">
+      <div class="arcade-metrics">
+        <div class="metric">
+          <span class="metric-lbl">EDITIONS PLAYED</span>
+          <strong class="metric-val" id="stat-played">0 / 12</strong>
+        </div>
+        <div class="metric-sep" aria-hidden="true"></div>
+        <div class="metric">
+          <span class="metric-lbl">PEAK DESTRUCTION</span>
+          <strong class="metric-val accent" id="stat-peak">0%</strong>
+        </div>
+        <div class="metric-sep" aria-hidden="true"></div>
+        <div class="metric">
+          <span class="metric-lbl">EST. RUIN DAMAGE</span>
+          <strong class="metric-val" id="stat-dkk">0 KR.</strong>
+        </div>
+      </div>
+
+      <div class="filter-pills" role="tablist" aria-label="Filter editions">
+        <button class="f-pill active" data-filter="all" type="button">All (13)</button>
+        <button class="f-pill" data-filter="games" type="button">Game Engines (7)</button>
+        <button class="f-pill" data-filter="evo" type="button">Campaign &amp; V1–V5 (6)</button>
       </div>
     </section>
 
@@ -65,21 +91,21 @@
           <h2 class="section-title" id="editions-heading">7 Real Game Editions</h2>
         </div>
         <p class="section-sub">
-          Not post-processing filters. Every card launches its own engine, controls, weapons, HUD, and synthesized audio.
+          Not post-processing filters. Every card launches its own dedicated engine, weapons, HUD, killstreaks, and synthesized audio.
         </p>
       </div>
       <div class="card-grid" id="grid-games"></div>
     </section>
 
-    <!-- Section 2: V1 -> V4 Flight Evolution Benchmark -->
+    <!-- Section 2: V1 -> V5 Flight Evolution Benchmark -->
     <section class="section" id="evolution" aria-labelledby="evolution-heading">
       <div class="section-head">
         <div>
           <p class="section-kicker">MODEL BENCHMARK ARCHIVE</p>
-          <h2 class="section-title" id="evolution-heading">Flight Evolution · V1 to V4</h2>
+          <h2 class="section-title" id="evolution-heading">Flight Evolution · V1 to V5</h2>
         </div>
         <p class="section-sub">
-          Every major pass preserved side-by-side — from the first prototype to triplanar Bornholm cliffs, F-22 Mach 1, and GTA eject.
+          Every major generation preserved side-by-side — from the first prototype to V5 Next-Gen Sunset with homing missiles, carpet bombs, and powder-keg chain blasts.
         </p>
       </div>
       <div class="evo-grid" id="grid-evolution"></div>
@@ -93,6 +119,6 @@
     </div>
   </footer>
 
-  <script src="./launcher.js?v=10"></script>
+  <script src="./launcher.js?v=12"></script>
 </body>
 </html>

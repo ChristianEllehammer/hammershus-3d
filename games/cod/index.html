@@ -85,6 +85,8 @@
   <div class="top-left">
     <a class="btn" href="../../">← ALL GAMES</a>
     <button id="btn-pol" class="btn">WHOT</button>
+    <button id="btn-zoom" class="btn">ZOOM 1×</button>
+    <button id="btn-nuke" class="btn" style="display:none;background:#dc2626;color:#fff;border-color:#fef08a;">☢️ NUKE [N]</button>
     <button id="btn-reset" class="btn">↺ REBUILD</button>
   </div>
 
@@ -242,9 +244,39 @@
       'SPECTRE 1-1: Slotsbroen bridge took a direct hit.',
     ];
 
-    let curW = 0, cooldown = 0, firing = false, score = 0, orbitAngle = -2.2, shake = 0;
+    let curW = 0, cooldown = 0, firing = false, score = 0, orbitAngle = -2.2, shake = 0, zoomIdx = 0, nukeUsed = false;
+    const ZOOMS = [1, 1.8, 3.0];
     let aimTarget = new THREE.Vector3(0, 76, 0);
     const shells = [], fx = [];
+
+    function saveArcade(pct) {
+      try {
+        const d = JSON.parse(localStorage.getItem('hammershus_arcade_stats') || '{}');
+        const p = d.cod || { bestPct: 0, bestDKK: 0, plays: 0 };
+        d.cod = { bestPct: Math.max(p.bestPct || 0, pct), bestDKK: Math.max(p.bestDKK || 0, score * 120), plays: (p.plays || 0) + 1, lastPlayed: Date.now() };
+        localStorage.setItem('hammershus_arcade_stats', JSON.stringify(d));
+      } catch {}
+    }
+
+    function launchNuke() {
+      if (nukeUsed) return;
+      nukeUsed = true;
+      document.getElementById('btn-nuke').style.display = 'none';
+      document.getElementById('radio').textContent = '☢️ OVERLORD: TACTICAL NUKE INBOUND — BRACE FOR THERMAL FLASH!';
+      playImpact(2.4);
+      flirPass.uniforms.uFlash.value = 1.8;
+      shake = 8.5;
+      const centers = [new THREE.Vector3(0, 78, 0), new THREE.Vector3(24, 76, 4), new THREE.Vector3(50, 74, 5), new THREE.Vector3(-18, 76, -12)];
+      centers.forEach((pt, idx) => {
+        setTimeout(() => {
+          castle.blast(pt, 220, 3.2, 85);
+          spawnThermalBlast(pt, 0);
+          playImpact(1.8);
+          showHit(5000);
+          updateUI();
+        }, idx * 140);
+      });
+    }
 
     function selectWeapon(idx) {
       curW = idx;
@@ -260,7 +292,12 @@
       flirPass.uniforms.uInvert.value = flirPass.uniforms.uInvert.value > 0.5 ? 0 : 1;
       document.getElementById('btn-pol').textContent = flirPass.uniforms.uInvert.value > 0.5 ? 'BHOT' : 'WHOT';
     };
-    document.getElementById('btn-reset').onclick = () => { castle.rebuild(); score = 0; updateUI(); };
+    document.getElementById('btn-zoom').onclick = () => {
+      zoomIdx = (zoomIdx + 1) % ZOOMS.length;
+      document.getElementById('btn-zoom').textContent = `ZOOM ${ZOOMS[zoomIdx]}×`;
+    };
+    document.getElementById('btn-nuke').onclick = () => { unlockAudio(); launchNuke(); };
+    document.getElementById('btn-reset').onclick = () => { castle.rebuild(); score = 0; nukeUsed = false; document.getElementById('btn-nuke').style.display = 'none'; updateUI(); };
 
     window.addEventListener('keydown', (e) => {
       unlockAudio();
@@ -268,8 +305,11 @@
       if (e.code === 'Digit2') selectWeapon(1);
       if (e.code === 'Digit3') selectWeapon(2);
       if (e.code === 'KeyF') document.getElementById('btn-pol').click();
-      if (e.code === 'KeyR') castle.rebuild();
+      if (e.code === 'KeyZ') document.getElementById('btn-zoom').click();
+      if (e.code === 'KeyN' && document.getElementById('btn-nuke').style.display !== 'none') launchNuke();
+      if (e.code === 'KeyR') document.getElementById('btn-reset').click();
     });
+    canvas.addEventListener('contextmenu', (e) => { e.preventDefault(); document.getElementById('btn-zoom').click(); });
 
     // Smooth FLIR Gimbal Slew via Mouse / Touch
     const raycaster = new THREE.Raycaster();
@@ -340,6 +380,14 @@
       const destroyed = 100 - castle.getIntegrity();
       document.getElementById('dmg').textContent = `${destroyed}% DESTROYED`;
       document.getElementById('score').textContent = score.toLocaleString();
+      if (destroyed >= 55 && !nukeUsed) {
+        const nb = document.getElementById('btn-nuke');
+        if (nb.style.display === 'none') {
+          nb.style.display = 'inline-block';
+          document.getElementById('radio').textContent = '☢️ KILLSTREAK READY: PRESS [N] TO DEPLOY TACTICAL NUKE!';
+        }
+      }
+      if (destroyed > 0) saveArcade(destroyed);
     }
 
     const clock = new THREE.Clock();
@@ -358,7 +406,7 @@
       const rad = 185;
       camera.position.set(Math.cos(orbitAngle) * rad, 235, Math.sin(orbitAngle) * rad);
 
-      const targetFov = WEAPONS[curW].fov;
+      const targetFov = WEAPONS[curW].fov / ZOOMS[zoomIdx];
       camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 8);
       camera.updateProjectionMatrix();
 

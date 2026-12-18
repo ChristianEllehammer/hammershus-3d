@@ -87,6 +87,16 @@
       background: linear-gradient(135deg, #f59e0b, #dc2626); color: #fff;
       font-size: 15px; font-weight: 900; cursor: pointer;
     }
+    .killfeed {
+      position: fixed; top: 62px; right: 16px; z-index: 25;
+      display: flex; flex-direction: column; gap: 6px; pointer-events: none; align-items: flex-end;
+    }
+    .kf-item {
+      background: rgba(10,16,24,0.82); border-left: 3px solid #f59e0b;
+      padding: 5px 10px; border-radius: 4px; font-size: 11.5px; font-weight: 800; color: #f8fafc;
+    }
+    .kf-item b { color: #fbbf24; }
+    .kf-item i { color: #f87171; font-style: normal; }
     .touch-ui { display: none; position: fixed; inset: 0; pointer-events: none; z-index: 26; }
     @media (pointer: coarse) { .touch-ui { display: block; } }
     .t-dpad { position: fixed; left: 16px; bottom: 86px; width: 128px; height: 128px; pointer-events: auto; }
@@ -119,6 +129,7 @@
   </div>
 
   <div class="crosshair"></div>
+  <div id="killfeed" class="killfeed"></div>
   <div id="banner" class="banner">THE BOMB HAS BEEN PLANTED</div>
   <button id="plant-btn" class="plant-prompt">💣 PRESS [E] OR TAP TO PLANT C4 AT MANTELTÅRNET</button>
 
@@ -131,6 +142,7 @@
     </div>
     <div class="t-acts">
       <button id="t-fire">FIRE AK</button>
+      <button id="t-he" class="sec">HE NADE</button>
       <button id="t-jump" class="sec">JUMP</button>
     </div>
   </div>
@@ -396,7 +408,45 @@
       try { localStorage.setItem('hammershus_invertY', String(invertY)); } catch {}
       syncInvY();
     };
+    const heGrenades = [];
+    const heGeo = new THREE.SphereGeometry(0.22, 8, 8);
+    const heMat = new THREE.MeshStandardMaterial({ color: 0x3f6212, roughness: 0.6, metalness: 0.3 });
+
+    function pushKillfeed(weapon, victim) {
+      const kf = document.getElementById('killfeed');
+      if (!kf) return;
+      const el = document.createElement('div');
+      el.className = 'kf-item';
+      el.innerHTML = `<b>[T] Player</b> [${weapon}] <i>${victim}</i>`;
+      kf.prepend(el);
+      setTimeout(() => el.remove(), 4200);
+    }
+
+    function saveCSProgress(pct) {
+      try {
+        const key = isCS2 ? 'cs2' : 'cs16';
+        const d = JSON.parse(localStorage.getItem('hammershus_arcade_stats') || '{}');
+        const p = d[key] || { bestPct: 0, bestDKK: 0, plays: 0 };
+        d[key] = { bestPct: Math.max(p.bestPct || 0, pct), bestDKK: Math.max(p.bestDKK || 0, pct * 85000), plays: (p.plays || 0) + 1, lastPlayed: Date.now() };
+        localStorage.setItem('hammershus_arcade_stats', JSON.stringify(d));
+      } catch {}
+    }
+
+    function throwHE() {
+      if (!active) return;
+      unlockAudio();
+      const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+      const m = new THREE.Mesh(heGeo, heMat);
+      const sp = pos.clone().addScaledVector(dir, 1.4);
+      m.position.copy(sp);
+      scene.add(m);
+      heGrenades.push({ mesh: m, pos: sp, vel: dir.multiplyScalar(32).add(new THREE.Vector3(0, 8, 0)), fuse: 1.25 });
+      pushKillfeed('HE GRENADE', 'Fire in the hole!');
+    }
+
+    document.getElementById('t-he')?.addEventListener('pointerdown', (e) => { e.preventDefault(); throwHE(); });
     window.addEventListener('keydown', (e) => {
+      if (e.code === 'KeyG' && !e.repeat) throwHE();
       if (e.code === 'KeyI' && !e.repeat) document.getElementById('btn-invy').click();
     });
     document.getElementById('btn-era').onclick = () => { isCS2 = !isCS2; applyEra(); };
@@ -501,7 +551,34 @@
         } else {
           pLed.scale.lerp(new THREE.Vector3(1, 1, 1), dt * 10);
         }
-        if (bombTimer <= 0) detonateC4();
+        if (bombTimer <= 0) { detonateC4(); pushKillfeed('C4 EXPLOSIVE', 'MANTELTÅRNET SITE A'); saveCSProgress(100 - castle.getIntegrity()); }
+      }
+
+      // Bouncing HE Grenades!
+      for (let i = heGrenades.length - 1; i >= 0; i--) {
+        const g = heGrenades[i];
+        g.fuse -= dt;
+        g.vel.y -= 24 * dt;
+        g.pos.addScaledVector(g.vel, dt);
+        const gy = getTerrainHeight(g.pos.x, g.pos.z) + 0.3;
+        if (g.pos.y < gy) { g.pos.y = gy; g.vel.y *= -0.42; g.vel.x *= 0.72; g.vel.z *= 0.72; }
+        g.mesh.position.copy(g.pos);
+        if (g.fuse <= 0) {
+          const res = castle.blast(g.pos, 110, 1.2, 24);
+          shake = Math.max(shake, 1.4);
+          playAK();
+          for (let k = 0; k < 14; k++) {
+            const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: smokeTex, color: k < 6 ? 0xffaa33 : 0x333333, transparent: true, opacity: 0.9, depthWrite: false }));
+            sp.position.copy(g.pos); sp.scale.set(9, 9, 1); scene.add(sp);
+            fx.push({ mesh: sp, vel: new THREE.Vector3((Math.random() - 0.5) * 16, 8 + Math.random() * 14, (Math.random() - 0.5) * 16), age: 0, maxAge: 1.2 });
+          }
+          if (res.blocksBlasted > 0) {
+            pushKillfeed('HE GRENADE', `${res.blocksBlasted} Castle Masonry`);
+            saveCSProgress(100 - castle.getIntegrity());
+          }
+          scene.remove(g.mesh);
+          heGrenades.splice(i, 1);
+        }
       }
 
       camera.position.copy(pos);

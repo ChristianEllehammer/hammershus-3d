@@ -65,6 +65,7 @@
   <div class="top-bar">
     <a class="pill" href="../../">← All Games</a>
     <div style="display:flex;gap:8px">
+      <button id="btn-wp" class="pill">🔫 [1] Bazooka / [2] Chaingun</button>
       <button id="btn-reset" class="pill">↺ Reset Keep</button>
       <button id="btn-mute" class="pill">🔊 SoundBlaster</button>
     </div>
@@ -219,15 +220,34 @@
       s.connect(lp); lp.connect(g); g.connect(actx.destination); s.start(now);
     }
 
+    let weaponMode = 1; // 1 = Bazooka, 2 = Rapid Chaingun
+    let barrels = [];
+    function spawnBarrels() {
+      barrels = [
+        { x: 5.5, y: 5.5, alive: true },
+        { x: 10.5, y: 5.5, alive: true },
+        { x: 8.0, y: 8.0, alive: true },
+        { x: 5.5, y: 10.5, alive: true },
+        { x: 10.5, y: 10.5, alive: true },
+      ];
+    }
+    spawnBarrels();
+    document.getElementById('btn-wp').onclick = () => {
+      unlock();
+      weaponMode = weaponMode === 1 ? 2 : 1;
+      document.getElementById('btn-wp').textContent = weaponMode === 1 ? '🚀 Bazooka [1/2]' : '🔥 Chaingun [1/2]';
+    };
     document.getElementById('btn-mute').onclick = () => { unlock(); muted = !muted; document.getElementById('btn-mute').textContent = muted ? '🔇 Muted' : '🔊 SoundBlaster'; };
-    document.getElementById('btn-reset').onclick = () => { unlock(); resetLevel(); };
+    document.getElementById('btn-reset').onclick = () => { unlock(); resetLevel(); spawnBarrels(); };
 
     // Input
     const keys = {};
     window.addEventListener('keydown', (e) => {
       unlock(); keys[e.code] = true;
       if (e.code === 'Space' || e.code === 'KeyF') { e.preventDefault(); fireRocket(); }
-      if (e.code === 'KeyR') resetLevel();
+      if (e.code === 'Digit1') { weaponMode = 1; document.getElementById('btn-wp').textContent = '🚀 Bazooka [1/2]'; }
+      if (e.code === 'Digit2') { weaponMode = 2; document.getElementById('btn-wp').textContent = '🔥 Chaingun [1/2]'; }
+      if (e.code === 'KeyR') { resetLevel(); spawnBarrels(); }
     });
     window.addEventListener('keyup', (e) => { keys[e.code] = false; });
     canvas.addEventListener('pointerdown', () => { unlock(); fireRocket(); });
@@ -242,12 +262,14 @@
     document.getElementById('touch-fire').addEventListener('pointerdown', (e) => { e.preventDefault(); unlock(); fireRocket(); });
 
     function fireRocket() {
-      if (muzzle > 2) return;
-      muzzle = 10;
+      const cdLimit = weaponMode === 2 ? 1 : 2;
+      if (muzzle > cdLimit) return;
+      muzzle = weaponMode === 2 ? 4 : 10;
       ammo = Math.max(0, ammo - 1);
       if (ammo === 0) ammo = 99;
       sfxRocket();
-      rockets.push({ x: px + Math.cos(dir) * 0.35, y: py + Math.sin(dir) * 0.35, vx: Math.cos(dir) * 0.24, vy: Math.sin(dir) * 0.24 });
+      const spd = weaponMode === 2 ? 0.36 : 0.24;
+      rockets.push({ x: px + Math.cos(dir) * 0.35, y: py + Math.sin(dir) * 0.35, vx: Math.cos(dir) * spd, vy: Math.sin(dir) * spd, chain: weaponMode === 2 });
     }
 
     function update() {
@@ -271,20 +293,24 @@
       if (flash > 0) flash *= 0.8;
       if (faceTimer > 0) { faceTimer--; if (faceTimer === 0) faceState = 'ok'; }
 
-      // Update flying bazooka rockets & destroy Hammershus walls!
+      if (weaponMode === 2 && (keys.Space || keys.KeyF)) fireRocket();
+      // Update flying bazooka rockets & destroy Hammershus walls + TNT barrels!
       for (let i = rockets.length - 1; i >= 0; i--) {
         const r = rockets[i];
         r.x += r.vx; r.y += r.vy;
         const mx = Math.floor(r.x), my = Math.floor(r.y);
+        const hitBarrel = barrels.find((b) => b.alive && Math.hypot(b.x - r.x, b.y - r.y) < 0.55);
         const tile = map[my]?.[mx];
-        if (tile === undefined || tile > 0) {
+        if (hitBarrel || tile === undefined || tile > 0) {
           sfxBoom();
-          shake = 6; flash = 1.0;
-          blasts.push({ x: r.x - r.vx * 0.5, y: r.y - r.vy * 0.5, age: 0, maxAge: 18 });
-          // Destroy any inner Hammershus keep/brick/target tiles (2 or 4) in a 1-tile splash!
-          let hitKeep = false;
-          for (let dy = -1; dy <= 1; dy++) {
-            for (let dx = -1; dx <= 1; dx++) {
+          shake = hitBarrel ? 10 : (r.chain ? 3 : 6);
+          flash = hitBarrel ? 1.4 : (r.chain ? 0.5 : 1.0);
+          blasts.push({ x: r.x - r.vx * 0.5, y: r.y - r.vy * 0.5, age: 0, maxAge: hitBarrel ? 24 : 18 });
+          if (hitBarrel) { hitBarrel.alive = false; score += 1500; }
+          const rad = hitBarrel ? 2 : 1;
+          let hitKeep = !!hitBarrel;
+          for (let dy = -rad; dy <= rad; dy++) {
+            for (let dx = -rad; dx <= rad; dx++) {
               const cx = mx + dx, cy = my + dy;
               if (cy > 0 && cy < 15 && cx > 0 && cx < 15 && (map[cy][cx] === 4 || map[cy][cx] === 2)) {
                 map[cy][cx] = 0;
@@ -294,7 +320,16 @@
               }
             }
           }
-          if (hitKeep) { faceState = 'grin'; faceTimer = 35; }
+          if (hitKeep) {
+            faceState = 'grin'; faceTimer = 35;
+            try {
+              const pct = Math.round((destroyedTargets / Math.max(1, totalTargets)) * 100);
+              const d = JSON.parse(localStorage.getItem('hammershus_arcade_stats') || '{}');
+              const p = d.wolf3d || { bestPct: 0, bestDKK: 0, plays: 0 };
+              d.wolf3d = { bestPct: Math.max(p.bestPct || 0, pct), bestDKK: Math.max(p.bestDKK || 0, score * 100), plays: (p.plays || 0) + 1, lastPlayed: Date.now() };
+              localStorage.setItem('hammershus_arcade_stats', JSON.stringify(d));
+            } catch {}
+          }
           rockets.splice(i, 1);
         }
       }
@@ -382,6 +417,7 @@
         ctx.fillStyle = color2;
         ctx.fillRect(screenX - r * 0.55, VIEW_H / 2 - r * 0.55, r * 1.1, r * 1.1);
       };
+      for (const b of barrels) if (b.alive) drawSprite(b.x, b.y, 0.36, '#dc2626', '#fbbf24');
       for (const r of rockets) drawSprite(r.x, r.y, 0.28, '#f97316', '#fef08a');
       for (const b of blasts) {
         const s = 0.55 + (b.age / b.maxAge) * 1.1;
