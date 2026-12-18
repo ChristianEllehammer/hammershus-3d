@@ -3,11 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>Hammershus 3D — V4 ULTIMATE</title>
-  <meta name="description" content="Flyv F-22 jagerfly, sportsfly eller tungt fragtfly over Østersøen mod Hammershus — uden minimumshøjde. Missiler, Mach 1, Eject & total destruktion." />
+  <title>Hammershus 3D — Ultimate Sandbox</title>
+  <meta name="description" content="Flyv F-22 jagerfly, sportsfly eller tungt fragtfly over Østersøen mod Hammershus — uden minimumshøjde." />
   <meta name="theme-color" content="#091522" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230d2330'/%3E%3Cpath d='M16 44V26h6v5h5v-9h10v9h5v-5h6v18z' fill='%23d8c4a0'/%3E%3Cpath d='M10 19l44 10-16 6-4 10-6-9-18-17z' fill='%23ef4444'/%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="style.css?v=7" />
+  <link rel="stylesheet" href="style.css?v=8" />
   <script type="importmap">
     {
       "imports": {
@@ -20,27 +20,23 @@
 <body>
   <canvas id="scene"></canvas>
 
-  <!-- Version Switcher Bar -->
-  <nav class="version-bar" aria-label="Version switcher">
-    <a class="ver-link ver-home" href="../" title="Alle versioner & stilarter">☰ Menu</a>
-    <span class="ver-sep" aria-hidden="true"></span>
-    <a class="ver-link" href="../v1/">First Shot</a>
-    <a class="ver-link" href="../v2/">100x</a>
-    <a class="ver-link" href="../v3/">Realism</a>
-    <a class="ver-link active" id="ver-active-pill" href="./">Ultimate</a>
-  </nav>
-
-  <!-- Style-Specific Game HUD Mount (CS 1.6 / CoD / Wolf3D / Quake / Minecraft / Game Boy) -->
+  <!-- Style-Specific Game HUD Mount (CoD / CS 1.6 / CS2 / Wolf3D / Quake / Minecraft / Game Boy) -->
   <div id="style-hud" class="style-hud" aria-hidden="true"></div>
 
   <!-- Impact Flash & Speed Vignette -->
   <div id="impact-flash" class="impact-flash" aria-hidden="true"></div>
   <div id="speed-vignette" class="speed-vignette" aria-hidden="true"></div>
 
-  <!-- Live Stunt & Event Feed -->
+  <!-- Live Stunt Feed -->
   <div id="stunt-feed" class="stunt-feed" aria-live="polite"></div>
 
-  <!-- Aviation Center Horizon Crosshair -->
+  <!-- Clean Top-Left Back Button (Always visible on menu & flight, never clashes!) -->
+  <a id="btn-back-menu" class="back-pill" href="../">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+    <span id="ver-active-pill">All Editions</span>
+  </a>
+
+  <!-- Aviation Horizon Crosshair -->
   <div id="flight-hud-center" class="flight-hud-center hidden" aria-hidden="true">
     <div id="horizon-bars" class="horizon-bars">
       <span class="hbar hbar-l"></span>
@@ -58,85 +54,81 @@
     </div>
   </div>
 
-  <!-- Top HUD -->
+  <!-- Minimal Clean Top HUD (Zero Clutter!) -->
   <header id="hud" class="hud hidden">
     <div class="hud-left">
-      <div class="badge-row">
-        <div class="pill-badge" id="badge-no-floor">
-          <span class="dot"></span>
-          <span data-i18n="noFloor">MIN HØJDE: INGEN</span>
+      <div class="telemetry-bar">
+        <div class="t-item">
+          <span class="t-label" data-i18n="altLabel">HØJDE</span>
+          <span class="t-val" id="val-alt">110 m</span>
         </div>
-        <div class="pill-badge pill-dkk" id="badge-dkk">
-          💥 <span id="val-dkk">0 KR.</span>
+        <div class="t-sep"></div>
+        <div class="t-item">
+          <span class="t-label" data-i18n="spdLabel">FART</span>
+          <span class="t-val" id="val-spd">380 km/t</span>
         </div>
-        <div class="pill-badge pill-record hidden" id="badge-record">
-          🏆 <span id="val-record">0%</span>
-        </div>
-      </div>
-
-      <div class="stats-row">
-        <div class="stat">
-          <span class="stat-label" data-i18n="altLabel">HØJDE</span>
-          <span class="stat-val" id="val-alt">110 m</span>
-        </div>
-        <div class="stat">
-          <span class="stat-label" data-i18n="spdLabel">FART</span>
-          <span class="stat-val" id="val-spd">380 km/t</span>
-        </div>
-        <div class="stat stat-ruin">
-          <span class="stat-label" data-i18n="ruinLabel">HAMMERSHUS</span>
+        <div class="t-sep"></div>
+        <div class="t-item t-ruin">
+          <span class="t-label" data-i18n="ruinLabel">HAMMERSHUS</span>
           <div class="ruin-bar-wrap">
-            <span class="stat-val" id="val-ruin">100%</span>
+            <span class="t-val" id="val-ruin">100%</span>
             <div class="ruin-bar"><div id="ruin-bar-fill" class="ruin-bar-fill"></div></div>
           </div>
         </div>
       </div>
+
+      <div class="sub-badges">
+        <span class="mini-badge"><span class="dot"></span><span data-i18n="noFloor">MIN HØJDE: INGEN</span></span>
+        <span class="mini-badge mini-dkk hidden" id="badge-dkk">💥 <span id="val-dkk">0 KR.</span></span>
+        <span class="mini-badge mini-rec hidden" id="badge-record">🏆 <span id="val-record">0%</span></span>
+      </div>
     </div>
 
+    <!-- Only 3 clean utility buttons on top-right! -->
     <div class="hud-right">
-      <div class="hud-btn-group">
-        <button id="btn-autodive" class="hud-btn hud-btn-accent" data-i18n-title="autoDiveTitle">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.5"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>
-          <span data-i18n="autoDive">Sigt</span>
+      <button id="btn-reset-hud" class="circle-btn" title="Reset (R)" aria-label="Reset">
+        <svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+      </button>
+      <button id="btn-mute" class="circle-btn" title="Sound" aria-label="Mute">🔊</button>
+      <button id="btn-settings" class="circle-btn" title="Options" aria-label="Options">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.66 0-1.25.4-1.51 1z"/></svg>
+      </button>
+
+      <!-- Clean Collapsible Options Popover -->
+      <div id="settings-popover" class="settings-popover hidden">
+        <button id="btn-plane-cycle" class="pop-row">
+          <span data-i18n="planeLabel">Fly</span>
+          <strong id="hud-plane-name">F-22 Stealth</strong>
         </button>
-        <button id="btn-eject-hud" class="hud-btn hud-btn-danger" data-i18n-title="ejectTitle">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11a8 8 0 0 1 16 0Z"/><path d="M5 11l7 8 7-8M12 19v3"/></svg>
-          <span data-i18n="ejectBtn">Eject</span>
-          <kbd>E</kbd>
+        <button id="btn-cam" class="pop-row">
+          <span data-i18n="camLabel">Kamera (C)</span>
+          <strong id="hud-cam-name">Bagfra</strong>
         </button>
-        <button id="btn-slomo-hud" class="hud-btn" data-i18n-title="slomoTitle">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 3h6"/></svg>
-          <span data-i18n="slomoBtn">Slow-Mo</span>
-          <kbd>T</kbd>
+        <button id="btn-weather" class="pop-row">
+          <span data-i18n="weatherLabel">Vejr</span>
+          <strong id="hud-weather-icon">☀️</strong>
         </button>
-      </div>
-      <div class="hud-btn-group">
-        <button id="btn-plane-cycle" class="hud-btn" data-i18n-title="planeCycleTitle">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z"/></svg>
-          <span id="hud-plane-name">F-22 Jet</span>
+        <button id="btn-autodive" class="pop-row">
+          <span data-i18n="autoDive">Auto-sigt på borg</span>
+          <strong id="autodive-state">OFF</strong>
         </button>
-        <button id="btn-cam" class="hud-btn" data-i18n-title="camTitle">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="6" width="14" height="12" rx="2"/><path d="M16 10l6-3v10l-6-3z"/></svg>
-          <span id="hud-cam-name">Bagfra</span>
-          <kbd>C</kbd>
+        <button id="btn-slomo-hud" class="pop-row">
+          <span data-i18n="slomoBtn">Slow-Mo (T)</span>
+          <strong id="slomo-state">OFF</strong>
         </button>
-        <button id="btn-weather" class="hud-btn hud-btn-icon" data-i18n-title="weatherTitle">
-          <span id="hud-weather-icon">☀️</span>
+        <button id="btn-lang" class="pop-row">
+          <span data-i18n="langLabel">Sprog</span>
+          <strong id="hud-lang-val">EN</strong>
         </button>
-        <button id="btn-reset-hud" class="hud-btn" data-i18n-title="resetTitle">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
-          <span data-i18n="resetShort">Forfra</span>
-          <kbd>R</kbd>
-        </button>
-        <button id="btn-mute" class="hud-btn hud-btn-icon" title="Lyd til/fra">🔊</button>
-        <button id="btn-lang" class="hud-btn hud-btn-icon">EN</button>
       </div>
     </div>
   </header>
 
-  <!-- Desktop Controls Hint -->
-  <div id="controls-hint" class="controls-hint hidden">
-    <span data-i18n="hintKeys">WASD/Pile: Styr · Space: Efterbrænder (Mach 1) · F/Klik: Missiler · E: Eject · T: Slow-Mo · C: Cockpit · R: Forfra</span>
+  <!-- Clean Desktop Flight Action Bar (Bottom-Center) -->
+  <div id="action-dock" class="action-dock hidden">
+    <button id="btn-fire-desk" class="dock-btn">🚀 <span data-i18n="fireLbl">Missil</span> <kbd>F</kbd></button>
+    <button id="btn-eject-hud" class="dock-btn dock-danger">🪂 <span data-i18n="ejectBtn">Eject</span> <kbd>E</kbd></button>
+    <span class="dock-hint" data-i18n="hintKeys">WASD/Pile: Styr · Space: Mach · C: Cockpit</span>
   </div>
 
   <!-- Mobile / Touch Controls -->
@@ -147,16 +139,17 @@
       </div>
     </div>
     <div class="touch-actions">
-      <button id="btn-fire-touch" class="action-circle fire-btn">🚀</button>
+      <button id="btn-eject-touch" class="action-circle eject-circle" aria-label="Eject">🪂</button>
+      <button id="btn-fire-touch" class="action-circle fire-btn" aria-label="Fire Missile">🚀</button>
       <button id="btn-boost-touch" class="action-circle boost-btn" data-i18n="boost">MACH</button>
     </div>
   </div>
 
-  <!-- Sleek Minimal Start Dock (75% Unobstructed Cinematic Live View!) -->
+  <!-- Clean Focused Launch Card -->
   <section id="start-overlay" class="overlay">
     <div class="card start-card">
       <div class="card-top-bar">
-        <span class="eyebrow">BORNHOLM · HAMMERSHUS · V4 ULTIMATE</span>
+        <span class="eyebrow">BORNHOLM · HAMMERSHUS · ULTIMATE</span>
         <div class="weather-pills" role="group" aria-label="Weather">
           <button class="w-pill active" data-weather="golden" title="Golden Hour">☀️</button>
           <button class="w-pill" data-weather="sunset" title="Sunset">🌅</button>
@@ -164,14 +157,10 @@
         </div>
       </div>
 
-      <div class="start-header-row">
-        <div>
-          <h1>Hammershus <span>3D</span></h1>
-          <p class="subtitle" data-i18n="startSub">
-            Bryd lydmuren over Østersøen, affyr missiler mod borgruinen, flyv <strong>under</strong> Slotsbroen — eller tryk <strong>Eject</strong> og se dit ubemandede jetfly jævne Manteltårnet med jorden.
-          </p>
-        </div>
-      </div>
+      <h1>Hammershus <span>3D</span></h1>
+      <p class="subtitle" data-i18n="startSub">
+        Ingen minimumshøjde. Bryd Mach 1, affyr missiler, flyv under Slotsbroen — eller tryk Eject og se flyet jævne borgen med jorden.
+      </p>
 
       <div class="plane-picker" role="radiogroup" aria-label="Aircraft">
         <button class="plane-card active" data-plane="jet">
@@ -182,12 +171,12 @@
         <button class="plane-card" data-plane="prop">
           <span class="plane-icon">🛩️</span>
           <strong data-i18n="planeProp">Sportsfly</strong>
-          <small data-i18n="planePropDesc">Adræt · Bro-stunts</small>
+          <small data-i18n="planePropDesc">Adræt · Stunts</small>
         </button>
         <button class="plane-card" data-plane="heavy">
           <span class="plane-icon">🛫</span>
           <strong data-i18n="planeHeavy">Tungt Fly</strong>
-          <small data-i18n="planeHeavyDesc">Total udslettelse</small>
+          <small data-i18n="planeHeavyDesc">Maks. skade</small>
         </button>
       </div>
 
@@ -218,20 +207,18 @@
           <strong id="res-dmg">82%</strong>
         </div>
         <div class="result-stat">
-          <span class="stat-label" data-i18n="damageCost">SKADESPULJE</span>
+          <span class="stat-label" data-i18n="damageCost">SKADE</span>
           <strong id="res-dkk">48,2 M KR.</strong>
         </div>
       </div>
 
-      <p class="orbit-tip" data-i18n="orbitTip">Træk på skærmen for at dreje rundt om de rygende ruiner · Tryk R for ny tur</p>
-
       <div class="result-actions">
         <button id="btn-rebuild" class="btn-primary" data-i18n="rebuildBtn">Genopbyg &amp; flyv igen (R)</button>
-        <button id="btn-keep-rubble" class="btn-secondary" data-i18n="keepRubbleBtn">Ny sortie (behold ruiner)</button>
+        <button id="btn-keep-rubble" class="btn-secondary" data-i18n="keepRubbleBtn">Ny tur (behold ruiner)</button>
       </div>
     </div>
   </section>
 
-  <script type="module" src="game.js?v=7"></script>
+  <script type="module" src="game.js?v=8"></script>
 </body>
 </html>

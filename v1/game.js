@@ -259,7 +259,7 @@ export function getTerrainHeight(x, z) {
 // ============================================================================
 const canvas = document.getElementById('scene');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 3));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -279,7 +279,7 @@ scene.add(hemiLight);
 const sunLight = new THREE.DirectionalLight(0xfff4dd, 2.55);
 sunLight.position.set(-220, 260, -140);
 sunLight.castShadow = true;
-sunLight.shadow.mapSize.set(2048, 2048);
+sunLight.shadow.mapSize.set(4096, 4096);
 sunLight.shadow.camera.near = 60;
 sunLight.shadow.camera.far = 750;
 const dShadow = 140;

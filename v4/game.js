@@ -20,27 +20,25 @@ const I18N = {
     altLabel: 'HØJDE',
     spdLabel: 'FART',
     ruinLabel: 'HAMMERSHUS',
-    autoDive: 'Sigt',
-    autoDiveTitle: 'Styr automatisk mod Manteltårnet',
-    ejectBtn: 'Eject (E)',
-    ejectTitle: 'Skyd dig ud med faldskærm og se flyet ramme!',
-    slomoBtn: 'Slow-Mo',
-    slomoTitle: 'Hold T eller klik for Bullet-Time slow-mo',
-    planeCycleTitle: 'Skift fly (1-3)',
-    camTitle: 'Skift kamera (C)',
-    weatherTitle: 'Skift vejr',
-    resetTitle: 'Start forfra (R)',
-    resetShort: 'Forfra',
+    autoDive: 'Auto-sigt på borg',
+    planeLabel: 'Fly',
+    camLabel: 'Kamera (C)',
+    weatherLabel: 'Vejr',
+    langLabel: 'Sprog',
+    fireLbl: 'Missil',
+    ejectBtn: 'Eject',
+    slomoBtn: 'Slow-Mo (T)',
+    allEditions: 'Alle versioner',
     camChase: 'Bagfra',
     camCockpit: 'Cockpit',
     camWing: 'Vinge',
     planeJet: 'F-22 Stealth',
     planeJetDesc: 'Mach 1 · Missiler',
     planeProp: 'Sportsfly',
-    planePropDesc: 'Adræt · Bro-stunts',
+    planePropDesc: 'Adræt · Stunts',
     planeHeavy: 'Tungt Fly',
-    planeHeavyDesc: 'Total udslettelse',
-    hintKeys: 'WASD/Pile: Styr · Space: Efterbrænder (Mach 1) · F/Klik: Missiler · E: Eject · T: Slow-Mo · C: Cockpit · R: Forfra',
+    planeHeavyDesc: 'Maks. skade',
+    hintKeys: 'WASD/Pile: Styr · Space: Mach · C: Cockpit',
     boost: 'MACH',
     startSub:
       'Bryd lydmuren over Østersøen, affyr missiler mod borgruinen, flyv <strong>under</strong> Slotsbroen — eller tryk <strong>Eject</strong> og se dit ubemandede jetfly jævne Manteltårnet med jorden.',
@@ -82,27 +80,25 @@ const I18N = {
     altLabel: 'ALTITUDE',
     spdLabel: 'SPEED',
     ruinLabel: 'HAMMERSHUS',
-    autoDive: 'Aim',
-    autoDiveTitle: 'Auto-steer straight toward Manteltårnet',
-    ejectBtn: 'Eject (E)',
-    ejectTitle: 'Eject with parachute and watch your jet hit!',
-    slomoBtn: 'Slow-Mo',
-    slomoTitle: 'Hold T or tap for Bullet-Time slow-mo',
-    planeCycleTitle: 'Switch aircraft (1-3)',
-    camTitle: 'Switch camera (C)',
-    weatherTitle: 'Switch weather',
-    resetTitle: 'Reset (R)',
-    resetShort: 'Reset',
+    autoDive: 'Auto-aim at ruin',
+    planeLabel: 'Aircraft',
+    camLabel: 'Camera (C)',
+    weatherLabel: 'Weather',
+    langLabel: 'Language',
+    fireLbl: 'Missile',
+    ejectBtn: 'Eject',
+    slomoBtn: 'Slow-Mo (T)',
+    allEditions: 'All Editions',
     camChase: 'Chase',
     camCockpit: 'Cockpit',
     camWing: 'Wing',
     planeJet: 'F-22 Stealth',
     planeJetDesc: 'Mach 1 · Missiles',
     planeProp: 'Prop Racer',
-    planePropDesc: 'Nimble · Bridge stunts',
+    planePropDesc: 'Nimble · Stunts',
     planeHeavy: 'Heavy Cargo',
-    planeHeavyDesc: 'Total demolition',
-    hintKeys: 'WASD/Arrows: Steer · Space: Afterburner (Mach 1) · F/Click: Missiles · E: Eject · T: Slow-Mo · C: Cockpit · R: Reset',
+    planeHeavyDesc: 'Max damage',
+    hintKeys: 'WASD/Arrows: Steer · Space: Mach · C: Cockpit',
     boost: 'MACH',
     startSub:
       'Break Mach 1 over the Baltic Sea, fire wing rockets at the castle, thread <strong>under</strong> the stone viaduct — or hit <strong>Eject</strong> and watch your unmanned jet obliterate Manteltårnet.',
@@ -171,7 +167,8 @@ function showStuntToast(text) {
 // ============================================================================
 const canvas = document.getElementById('scene');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+const maxDPR = Math.min(window.devicePixelRatio || 1, 3);
+renderer.setPixelRatio(maxDPR);
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -182,6 +179,7 @@ const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.4, 2900);
 
 const composer = new EffectComposer(renderer);
+composer.setPixelRatio(maxDPR);
 composer.addPass(new RenderPass(scene, camera));
 
 const bloomPass = new UnrealBloomPass(
@@ -635,8 +633,11 @@ function applyI18n() {
     const key = el.getAttribute('data-i18n-title');
     if (I18N[lang][key] !== undefined) el.title = I18N[lang][key];
   });
-  document.getElementById('btn-lang').textContent = lang === 'da' ? 'EN' : 'DA';
+  const langVal = document.getElementById('hud-lang-val');
+  if (langVal) langVal.textContent = lang === 'da' ? 'EN' : 'DA';
   document.getElementById('btn-lang-start').textContent = lang === 'da' ? 'English' : 'Dansk';
+  const pill = document.getElementById('ver-active-pill');
+  if (pill && activeStyleId === 'ultimate') pill.textContent = t('allEditions');
   updateHudLabels();
 }
 
@@ -729,11 +730,18 @@ function resetFlight(rebuild = true) {
   document.getElementById('flight-hud-center').classList.remove('hidden');
   document.getElementById('btn-autodive').classList.remove('active');
   document.getElementById('btn-slomo-hud').classList.remove('active');
+  document.getElementById('autodive-state').textContent = 'OFF';
+  document.getElementById('slomo-state').textContent = 'OFF';
+  document.getElementById('action-dock').classList.add('hidden');
+  document.getElementById('autodive-state').textContent = 'OFF';
+  document.getElementById('slomo-state').textContent = 'OFF';
+  document.getElementById('settings-popover').classList.add('hidden');
+  document.getElementById('btn-settings').classList.remove('active');
   document.getElementById('impact-flash').style.opacity = '0';
 
   const isCoarse = window.matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
   document.getElementById('touch-ui').classList.toggle('hidden', !isCoarse);
-  document.getElementById('controls-hint').classList.toggle('hidden', isCoarse);
+  document.getElementById('action-dock').classList.toggle('hidden', isCoarse);
   updateRecordUI();
 }
 
@@ -875,6 +883,29 @@ document.getElementById('btn-fire-touch').addEventListener(
   },
   { passive: false }
 );
+document.getElementById('btn-eject-touch').addEventListener(
+  'touchstart',
+  (e) => {
+    e.preventDefault();
+    triggerEject();
+  },
+  { passive: false }
+);
+document.getElementById('btn-fire-desk').addEventListener('click', fireMissile);
+
+const settingsPop = document.getElementById('settings-popover');
+const settingsBtn = document.getElementById('btn-settings');
+settingsBtn.addEventListener('click', (e) => {
+  e.stopPropagation();
+  const open = settingsPop.classList.toggle('hidden');
+  settingsBtn.classList.toggle('active', !open);
+});
+window.addEventListener('click', (e) => {
+  if (!settingsPop.classList.contains('hidden') && !settingsPop.contains(e.target) && e.target !== settingsBtn) {
+    settingsPop.classList.add('hidden');
+    settingsBtn.classList.remove('active');
+  }
+});
 
 // UI Buttons
 document.querySelectorAll('.plane-card').forEach((btn) => {
@@ -904,11 +935,13 @@ document.getElementById('btn-autodive').addEventListener('click', () => {
   if (STATE.mode !== 'flying') return;
   STATE.autoDive = !STATE.autoDive;
   document.getElementById('btn-autodive').classList.toggle('active', STATE.autoDive);
+  document.getElementById('autodive-state').textContent = STATE.autoDive ? 'ON' : 'OFF';
 });
 document.getElementById('btn-eject-hud').addEventListener('click', triggerEject);
 document.getElementById('btn-slomo-hud').addEventListener('click', () => {
   STATE.manualSlomo = !STATE.manualSlomo;
   document.getElementById('btn-slomo-hud').classList.toggle('active', STATE.manualSlomo);
+  document.getElementById('slomo-state').textContent = STATE.manualSlomo ? 'ON' : 'OFF';
 });
 document.getElementById('btn-plane-cycle').addEventListener('click', () => {
   const idx = (PLANE_ORDER.indexOf(aircraft.getType()) + 1) % PLANE_ORDER.length;
@@ -989,6 +1022,9 @@ function triggerCrash(point, kind, zone) {
   document.getElementById('speed-vignette').style.opacity = '0';
   document.getElementById('btn-autodive').classList.remove('active');
   document.getElementById('btn-slomo-hud').classList.remove('active');
+  document.getElementById('autodive-state').textContent = 'OFF';
+  document.getElementById('slomo-state').textContent = 'OFF';
+  document.getElementById('action-dock').classList.add('hidden');
   aircraft.updateVisuals(0, false, 0, false, false);
   sound.updateFlight(0, false, false, aircraft.getType(), point.y);
 
@@ -1070,7 +1106,12 @@ function showResultOverlay() {
   document.getElementById('res-dkk').textContent = formatDKK(castle.getTotalDamageDKK());
   document.getElementById('val-ruin').textContent = `${intact}%`;
   document.getElementById('ruin-bar-fill').style.width = `${intact}%`;
-  document.getElementById('val-dkk').textContent = formatDKK(castle.getTotalDamageDKK());
+  const dkk = castle.getTotalDamageDKK();
+  const dkkBadge = document.getElementById('badge-dkk');
+  if (dkk > 0) {
+    dkkBadge.classList.remove('hidden');
+    document.getElementById('val-dkk').textContent = formatDKK(dkk);
+  }
 
   document.getElementById('result-overlay').classList.remove('hidden');
 }
@@ -1337,7 +1378,12 @@ function updateFlying(dt, rawDt) {
   document.getElementById('val-spd').textContent = `${Math.round(STATE.speed * 3.6)} ${t('speedUnit')}`;
   document.getElementById('val-ruin').textContent = `${intact}%`;
   document.getElementById('ruin-bar-fill').style.width = `${intact}%`;
-  document.getElementById('val-dkk').textContent = formatDKK(castle.getTotalDamageDKK());
+  const dkk = castle.getTotalDamageDKK();
+  const dkkBadge = document.getElementById('badge-dkk');
+  if (dkk > 0) {
+    dkkBadge.classList.remove('hidden');
+    document.getElementById('val-dkk').textContent = formatDKK(dkk);
+  }
 
   updateReticle();
   checkCollisions();

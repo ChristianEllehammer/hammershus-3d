@@ -431,7 +431,7 @@ export function createWorld(scene, renderer) {
   const sunLight = new THREE.DirectionalLight(0xffebd0, 3.1);
   sunLight.position.copy(WEATHER_PRESETS.golden.sunPos);
   sunLight.castShadow = true;
-  sunLight.shadow.mapSize.set(2048, 2048);
+  sunLight.shadow.mapSize.set(4096, 4096);
   sunLight.shadow.camera.near = 110;
   sunLight.shadow.camera.far = 980;
   const dShadow = 150;

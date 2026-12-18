@@ -49,14 +49,14 @@ function makeTex(canvas, isColor = true, repeatX = 1, repeatY = 1) {
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(repeatX, repeatY);
-  tex.anisotropy = 8;
+  tex.anisotropy = 16;
   if (isColor) tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
 
 // 1. Chiseled Medieval Masonry PBR Set (Albedo + Normal + Roughness)
 export function createMasonryPBR(baseHex, accentHex, mortarHex, options = {}) {
-  const size = 256;
+  const size = 512;
   const rows = options.rows || 6;
   const mossy = !!options.mossy;
   const seed = options.seed || 1;
@@ -160,7 +160,7 @@ export function createMasonryPBR(baseHex, accentHex, mortarHex, options = {}) {
 // 2. High-Resolution Terrain Micro-Detail Normal & Grain Map
 // Eliminates flat low-poly look by giving Bornholm granite & grass crisp rocky relief!
 export function createTerrainDetailPBR() {
-  const size = 256;
+  const size = 512;
   const albedoC = document.createElement('canvas');
   albedoC.width = size;
   albedoC.height = size;
@@ -224,7 +224,7 @@ export function createTerrainDetailPBR() {
 
 // 3. Soft Painted Volumetric Cloud Puff Sprite
 export function createCloudSpriteTexture() {
-  const size = 256;
+  const size = 512;
   const c = document.createElement('canvas');
   c.width = size;
   c.height = size;
@@ -257,7 +257,7 @@ export function createCloudSpriteTexture() {
 
 // 4. Soft Volumetric Fireball / Billowing Smoke Sprite Texture
 export function createSmokeFireTexture() {
-  const size = 256;
+  const size = 512;
   const c = document.createElement('canvas');
   c.width = size;
   c.height = size;
@@ -290,7 +290,7 @@ export function createSmokeFireTexture() {
 
 // 5. Anamorphic Sun Glow / Lens Flare Texture
 export function createSunFlareTexture() {
-  const size = 256;
+  const size = 512;
   const c = document.createElement('canvas');
   c.width = size;
   c.height = size;
