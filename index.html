@@ -1,49 +1,98 @@
 <!doctype html>
-<html lang="da">
+<html lang="en">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>Hammershus 3D — 12 udgaver</title>
-  <meta name="description" content="Flyv ind i Hammershus uden minimumshøjde. 12 spilbare udgaver med videoeksempler — fra første prototype til Ultimate Sandbox, Wolfenstein 3D, Quake, Counter-Strike 1.6, CS2, Call of Duty, Minecraft, Synthwave og Game Boy." />
-  <meta name="theme-color" content="#fcfcfb" />
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='10' fill='%231a1a19'/%3E%3Cpath d='M16 44V26h6v5h5v-9h10v9h5v-5h6v18z' fill='%23fcfcfb'/%3E%3Cpath d='M10 19l44 10-16 6-4 10-6-9-18-17z' fill='%23b83b24'/%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="launcher.css?v=9" />
+  <title>Hammershus 3D — 11 Playable Demolition Editions</title>
+  <meta name="description" content="Fly into Bornholm's iconic Hammershus castle ruin with zero minimum altitude — across 7 standalone classic game engines and 4 3D flight evolution builds." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./launcher.css?v=10" />
 </head>
 <body>
-  <main class="page">
-    <header class="masthead">
-      <div class="masthead-id">
-        <span class="mono-strong">HAMMERSHUS 3D</span>
-        <span class="mono-muted" data-i18n="metaLoc">BORNHOLM / INGEN MINIMUMSHØJDE</span>
-      </div>
-      <div class="masthead-actions">
-        <button id="btn-lang" class="text-btn" type="button">English</button>
-      </div>
-    </header>
+  <div class="ambient-bg" aria-hidden="true"></div>
 
-    <section class="intro" aria-labelledby="page-title">
-      <h1 id="page-title" data-i18n="heroTitle">Flyv direkte ind i Hammershus.</h1>
-      <p class="lead" data-i18n="heroLead">
-        Tolv spilbare 3D-udgaver bygget i browseren — fra det første udkast uden minimumshøjde til klassiske og moderne spilstile.
-      </p>
-      <div class="intro-actions">
-        <a class="primary-link" href="./v4/" data-i18n="heroPlay">Spil Ultimate Sandbox →</a>
+  <header class="site-header">
+    <div class="shell header-inner">
+      <a class="brand" href="./">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <span class="brand-name">HAMMERSHUS <span>3D</span></span>
+      </a>
+
+      <nav class="header-nav" aria-label="Primary">
+        <a class="nav-link" href="#editions">Game Editions</a>
+        <a class="nav-link" href="#evolution">Flight Evolution</a>
+        <button id="global-invert-y" class="y-toggle" type="button" title="Toggle Y-axis inversion across all games (default: Inverted)">
+          <span class="y-dot" aria-hidden="true"></span>
+          <span id="global-invert-label">Y-Axis: Inverted</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="shell">
+    <!-- Full-Bleed Cinematic Autoplaying Video Hero -->
+    <section class="hero" aria-label="Featured edition">
+      <div class="hero-media" id="hero-media"></div>
+      <div class="hero-scrim" aria-hidden="true"></div>
+
+      <div class="hero-content">
+        <div class="hero-eyebrow">
+          <span class="live-dot" aria-hidden="true"></span>
+          BORNHOLM · 74M GRANITE CLIFF · ZERO MIN ALTITUDE
+        </div>
+        <h1 class="hero-title">Demolish Hammershus.<br /><span>No altitude floor.</span></h1>
+        <p class="hero-desc">
+          Built to prove how fast you can turn a restricted 3D map into your own playground.
+          Choose from 7 real standalone game engines and all 4 flight sandbox generations.
+        </p>
+        <div class="hero-actions">
+          <a class="btn-primary" href="./v4/">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M3.5 2.3a.8.8 0 0 1 1.2-.7l9 5.7a.8.8 0 0 1 0 1.4l-9 5.7a.8.8 0 0 1-1.2-.7V2.3Z"/></svg>
+            Play Ultimate Sandbox
+          </a>
+          <a class="btn-ghost" href="#editions">Browse 11 Editions</a>
+        </div>
       </div>
     </section>
 
-    <div class="toolbar">
-      <nav class="filters" aria-label="Filter editions">
-        <button class="filter-tab active" type="button" data-filter="all" aria-pressed="true" data-i18n="filterAll">Alle</button>
-        <button class="filter-tab" type="button" data-filter="evolution" aria-pressed="false" data-i18n="filterEvo">Udvikling</button>
-        <button class="filter-tab" type="button" data-filter="shooters" aria-pressed="false" data-i18n="filterShooters">Skydespil</button>
-        <button class="filter-tab" type="button" data-filter="creative" aria-pressed="false" data-i18n="filterCreative">Retro &amp; Bonus</button>
-      </nav>
-      <p id="edition-count" class="count mono-muted" aria-live="polite">12 udgaver</p>
-    </div>
+    <!-- Section 1: 7 Genuine Standalone Game Engines -->
+    <section class="section" id="editions" aria-labelledby="editions-heading">
+      <div class="section-head">
+        <div>
+          <p class="section-kicker">STANDALONE ENGINES</p>
+          <h2 class="section-title" id="editions-heading">7 Real Game Editions</h2>
+        </div>
+        <p class="section-sub">
+          Not post-processing filters. Every card launches its own engine, controls, weapons, HUD, and synthesized audio.
+        </p>
+      </div>
+      <div class="card-grid" id="grid-games"></div>
+    </section>
 
-    <section id="edition-grid" class="grid" aria-label="Spilbare udgaver"></section>
+    <!-- Section 2: V1 -> V4 Flight Evolution Benchmark -->
+    <section class="section" id="evolution" aria-labelledby="evolution-heading">
+      <div class="section-head">
+        <div>
+          <p class="section-kicker">MODEL BENCHMARK ARCHIVE</p>
+          <h2 class="section-title" id="evolution-heading">Flight Evolution · V1 to V4</h2>
+        </div>
+        <p class="section-sub">
+          Every major pass preserved side-by-side — from the first prototype to triplanar Bornholm cliffs, F-22 Mach 1, and GTA eject.
+        </p>
+      </div>
+      <div class="evo-grid" id="grid-evolution"></div>
+    </section>
   </main>
 
-  <script type="module" src="launcher.js?v=9"></script>
+  <footer class="site-footer">
+    <div class="shell footer-inner">
+      <span>Hammershus 3D · 100% original procedural WebGL &amp; Canvas engines</span>
+      <span>Tip: Press <kbd>I</kbd> in any game to toggle Y-axis invert</span>
+    </div>
+  </footer>
+
+  <script src="./launcher.js?v=10"></script>
 </body>
 </html>

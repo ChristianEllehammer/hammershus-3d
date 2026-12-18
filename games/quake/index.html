@@ -1,0 +1,388 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <title>QUAKE HAMMERSHUS — Rocket Jump Arena (1996)</title>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"
+      }
+    }
+  </script>
+  <style>
+    * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; touch-action: none; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+      background: #140f0c; color: #f5e6d3;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    canvas#c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+    .top-bar {
+      position: fixed; top: 14px; left: 14px; right: 14px;
+      display: flex; justify-content: space-between; z-index: 30;
+    }
+    .btn {
+      text-decoration: none; color: #f5e6d3; font: 800 12px/1 ui-monospace, monospace;
+      background: rgba(34,22,14,0.85); border: 2px ridge #8c6a4a;
+      padding: 8px 13px; cursor: pointer;
+    }
+    .cross {
+      position: fixed; left: 50%; top: 50%; transform: translate(-50%,-50%);
+      color: #fb923c; font-size: 20px; font-weight: 900; pointer-events: none; z-index: 15;
+    }
+    .quad-banner {
+      position: fixed; top: 64px; left: 50%; transform: translateX(-50%);
+      font-size: 22px; font-weight: 900; letter-spacing: 0.14em; color: #60a5fa;
+      text-shadow: 0 0 18px #3b82f6; display: none; z-index: 25;
+    }
+    .q-bar {
+      position: fixed; bottom: 0; left: 50%; transform: translateX(-50%);
+      padding: 8px 28px; background: linear-gradient(180deg, #5c402c, #261810);
+      border: 3px ridge #9e7652; display: flex; gap: 28px; align-items: center; z-index: 20;
+    }
+    .q-stat { display: flex; flex-direction: column; align-items: center; }
+    .q-stat small { font-size: 9px; color: #d6b898; }
+    .q-stat strong { font-size: 22px; color: #fb923c; }
+    .start-veil {
+      position: fixed; inset: 0; background: rgba(18,12,8,0.82);
+      display: flex; align-items: center; justify-content: center; z-index: 40;
+    }
+    .box {
+      max-width: 440px; width: 92%; padding: 26px; background: #261a12;
+      border: 3px ridge #9e7652; text-align: center;
+    }
+    .box h1 { margin: 0 0 8px; color: #fb923c; letter-spacing: 0.08em; }
+    .box p { margin: 0 0 18px; font-size: 13.5px; line-height: 1.5; color: #e2d1be; font-family: system-ui, sans-serif; }
+    .go { width: 100%; padding: 13px; background: #c2410c; color: #fff; border: 2px outset #fdba74; font-weight: 900; font-size: 15px; cursor: pointer; }
+    .touch-ui { display: none; position: fixed; inset: 0; pointer-events: none; z-index: 26; }
+    @media (pointer: coarse) { .touch-ui { display: block; } }
+    .t-dpad { position: fixed; left: 16px; bottom: 86px; width: 128px; height: 128px; pointer-events: auto; }
+    .t-dpad button {
+      position: absolute; width: 40px; height: 40px;
+      background: rgba(34,22,14,0.85); border: 2px ridge #8c6a4a;
+      color: #f5e6d3; font-weight: 900; font-size: 15px;
+    }
+    .t-dpad .tu { left: 44px; top: 0; } .t-dpad .td { left: 44px; bottom: 0; }
+    .t-dpad .tl { left: 0; top: 44px; } .t-dpad .tr { right: 0; top: 44px; }
+    .t-acts { position: fixed; right: 16px; bottom: 86px; display: flex; flex-direction: column; gap: 8px; pointer-events: auto; }
+    .t-acts button {
+      padding: 12px 16px; border: 2px outset #fdba74;
+      background: #c2410c; color: #fff; font: 900 12px/1 ui-monospace, monospace;
+    }
+    .t-acts button.sec { background: rgba(34,22,14,0.9); border-color: #8c6a4a; }
+  </style>
+</head>
+<body>
+  <canvas id="c"></canvas>
+
+  <div class="top-bar">
+    <a class="btn" href="../../">← ALL GAMES</a>
+    <div style="display:flex;gap:8px">
+      <button id="btn-invy" class="btn" title="Toggle Invert Y (I)">Y: INV</button>
+      <button id="btn-reset" class="btn">↺ REBUILD KEEP</button>
+    </div>
+  </div>
+
+  <div class="cross">+</div>
+  <div id="quad" class="quad-banner">⚡ QUAD DAMAGE (4× BLAST) ⚡</div>
+
+  <div class="touch-ui">
+    <div class="t-dpad">
+      <button class="tu" data-tk="KeyW">▲</button>
+      <button class="td" data-tk="KeyS">▼</button>
+      <button class="tl" data-tk="KeyA">◀</button>
+      <button class="tr" data-tk="KeyD">▶</button>
+    </div>
+    <div class="t-acts">
+      <button id="t-fire">ROCKET</button>
+      <button id="t-jump" class="sec">JUMP</button>
+    </div>
+  </div>
+
+  <div class="q-bar">
+    <div class="q-stat"><small>ARMOR</small><strong>200</strong></div>
+    <div class="q-stat"><small>DESTROYED</small><strong id="dmg">0%</strong></div>
+    <div class="q-stat"><small>ROCKETS</small><strong>∞</strong></div>
+  </div>
+
+  <div id="start-veil" class="start-veil">
+    <div class="box">
+      <h1>QUAKE · HAMMERSHUS</h1>
+      <p>
+        Fast-paced 1996 arena demolition with a centered <strong>Rocket Launcher</strong>. Shoot at your feet + Jump to <strong>Rocket Jump</strong> onto Manteltårnet, grab the glowing blue <strong>Quad Damage</strong> rune, and blast the fortress apart.
+      </p>
+      <button id="btn-go" class="go">▶ ENTER ARENA</button>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { createWorld, getTerrainHeight } from '../../v4/world.js';
+    import { createHammershus } from '../../v4/castle.js';
+    import { createSmokeFireTexture } from '../../v4/pbr.js';
+
+    const canvas = document.getElementById('c');
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 3));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(90, window.innerWidth / window.innerHeight, 0.15, 2200); // Classic 90° Quake FOV!
+    scene.add(camera);
+
+    const world = createWorld(scene, renderer);
+    world.applyWeather('storm');
+    // Authentic dark gothic brown-olive Quake lighting
+    world.sky.uniforms.uTopColor.value.setHex(0x211419);
+    world.sky.uniforms.uMidColor.value.setHex(0x4a3123);
+    world.sky.uniforms.uHorizonColor.value.setHex(0x784e30);
+    world.sunLight.color.setHex(0xffb570);
+    world.sunLight.intensity = 2.4;
+    scene.fog = new THREE.FogExp2(0x3b281c, 0.0012);
+
+    const castle = createHammershus(scene);
+    const smokeTex = createSmokeFireTexture();
+
+    // Centered Classic 1996 Quake Rocket Launcher Viewmodel!
+    const rl = new THREE.Group();
+    const rlMat = new THREE.MeshStandardMaterial({ color: 0x4b433b, metalness: 0.72, roughness: 0.4 });
+    const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.95, 12), rlMat);
+    tube.rotation.x = Math.PI / 2;
+    const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.145, 0.16, 12), new THREE.MeshStandardMaterial({ color: 0x9a3412, metalness: 0.6 }));
+    collar.rotation.x = Math.PI / 2; collar.position.z = -0.35;
+    rl.add(tube, collar);
+    rl.position.set(0, -0.34, -0.62);
+    camera.add(rl);
+
+    // Spinning Glowing Blue QUAD DAMAGE Rune in the courtyard!
+    const quadRune = new THREE.Mesh(
+      new THREE.OctahedronGeometry(1.4, 0),
+      new THREE.MeshStandardMaterial({ color: 0x60a5fa, emissive: 0x2563eb, emissiveIntensity: 3.5 })
+    );
+    quadRune.position.set(10, getTerrainHeight(10, 12) + 2.4, 12);
+    scene.add(quadRune);
+
+    let actx = null, noiseBuf = null;
+    function unlockAudio() {
+      if (!actx) {
+        const A = window.AudioContext || window.webkitAudioContext;
+        if (!A) return;
+        actx = new A();
+        noiseBuf = actx.createBuffer(1, actx.sampleRate * 2, actx.sampleRate);
+        const d = noiseBuf.getChannelData(0);
+        for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      }
+      if (actx.state !== 'running') actx.resume().catch(() => {});
+      try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch {}
+    }
+    function sfxRocket() {
+      if (!actx || actx.state !== 'running') return;
+      const now = actx.currentTime;
+      const o = actx.createOscillator(), g = actx.createGain();
+      o.type = 'sawtooth'; o.frequency.setValueAtTime(190, now); o.frequency.exponentialRampToValueAtTime(52, now + 0.24);
+      g.gain.setValueAtTime(0.38, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+      o.connect(g); g.connect(actx.destination); o.start(now); o.stop(now + 0.3);
+    }
+    function sfxBoom(quad) {
+      if (!actx || actx.state !== 'running') return;
+      const now = actx.currentTime;
+      const s = actx.createBufferSource(); s.buffer = noiseBuf;
+      const lp = actx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(quad ? 2400 : 1400, now); lp.frequency.exponentialRampToValueAtTime(90, now + 1.1);
+      const g = actx.createGain(); g.gain.setValueAtTime(quad ? 0.95 : 0.65, now); g.gain.exponentialRampToValueAtTime(0.001, now + 1.2);
+      s.connect(lp); lp.connect(g); g.connect(actx.destination); s.start(now); s.stop(now + 1.25);
+    }
+
+    let active = false, yaw = 0.6, pitch = 0.08, recoil = 0, cd = 0, quadTimer = 0, shake = 0;
+    const pos = new THREE.Vector3(24, getTerrainHeight(24, 24) + 2.4, 24);
+    const vel = new THREE.Vector3();
+    let onGround = true;
+    const rockets = [], fx = [];
+
+    function fireRocket() {
+      if (!active || cd > 0) return;
+      cd = 0.42; recoil = 0.18;
+      sfxRocket();
+      const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+      const mesh = new THREE.Mesh(
+        new THREE.SphereGeometry(0.45, 8, 8),
+        new THREE.MeshBasicMaterial({ color: quadTimer > 0 ? 0x60a5fa : 0xff7b00 })
+      );
+      const start = pos.clone().addScaledVector(dir, 1.8);
+      mesh.position.copy(start);
+      scene.add(mesh);
+      rockets.push({ mesh, pos: start, vel: dir.multiplyScalar(92), age: 0, quad: quadTimer > 0 });
+    }
+
+    const keys = {};
+    window.addEventListener('keydown', (e) => { keys[e.code] = true; if (e.code === 'KeyR') castle.rebuild(); });
+    window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+
+    document.getElementById('btn-go').onclick = () => {
+      unlockAudio(); active = true;
+      document.getElementById('start-veil').style.display = 'none';
+      Promise.resolve(canvas.requestPointerLock?.()).catch(() => {});
+    };
+    let invertY = (localStorage.getItem('hammershus_invertY') ?? 'true') === 'true';
+    function syncInvY() {
+      const b = document.getElementById('btn-invy');
+      if (b) b.textContent = invertY ? 'Y: INV' : 'Y: NORM';
+    }
+    syncInvY();
+    document.getElementById('btn-invy').onclick = () => {
+      invertY = !invertY;
+      try { localStorage.setItem('hammershus_invertY', String(invertY)); } catch {}
+      syncInvY();
+    };
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'KeyI' && !e.repeat) document.getElementById('btn-invy').click();
+    });
+    document.getElementById('btn-reset').onclick = () => { castle.rebuild(); document.getElementById('dmg').textContent = '0%'; };
+    document.querySelectorAll('[data-tk]').forEach((b) => {
+      const k = b.dataset.tk;
+      b.addEventListener('pointerdown', (e) => { e.preventDefault(); unlockAudio(); keys[k] = true; });
+      b.addEventListener('pointerup', () => { keys[k] = false; });
+      b.addEventListener('pointerleave', () => { keys[k] = false; });
+    });
+    document.getElementById('t-fire')?.addEventListener('pointerdown', (e) => { e.preventDefault(); unlockAudio(); fireRocket(); });
+    document.getElementById('t-jump')?.addEventListener('pointerdown', (e) => { e.preventDefault(); unlockAudio(); keys.Space = true; });
+    document.getElementById('t-jump')?.addEventListener('pointerup', () => { keys.Space = false; });
+
+    let dragging = false, lx = 0, ly = 0;
+    canvas.addEventListener('pointerdown', (e) => {
+      if (!active) return;
+      unlockAudio();
+      if (document.pointerLockElement !== canvas && !('ontouchstart' in window)) Promise.resolve(canvas.requestPointerLock?.()).catch(() => {});
+      fireRocket(); dragging = true; lx = e.clientX; ly = e.clientY;
+    });
+    window.addEventListener('pointerup', () => { dragging = false; });
+    window.addEventListener('pointermove', (e) => {
+      if (!active) return;
+      if (document.pointerLockElement === canvas) {
+        yaw -= e.movementX * 0.0024;
+        pitch = THREE.MathUtils.clamp(pitch + (invertY ? 1 : -1) * e.movementY * 0.0024, -1.4, 1.4);
+      } else if (dragging) {
+        yaw -= (e.clientX - lx) * 0.005;
+        pitch = THREE.MathUtils.clamp(pitch + (invertY ? 1 : -1) * (e.clientY - ly) * 0.005, -1.4, 1.4);
+        lx = e.clientX; ly = e.clientY;
+      }
+    });
+
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(0.05, clock.getDelta());
+      const elapsed = clock.elapsedTime;
+
+      world.update(elapsed, dt, pos);
+      castle.updatePhysics(dt, elapsed, null);
+
+      quadRune.rotation.y += dt * 2.5;
+      quadRune.position.y = getTerrainHeight(10, 12) + 2.4 + Math.sin(elapsed * 3) * 0.4;
+
+      if (active) {
+        if (cd > 0) cd -= dt;
+        if (quadTimer > 0) {
+          quadTimer -= dt;
+          if (quadTimer <= 0) document.getElementById('quad').style.display = 'none';
+        }
+        // Pickup Quad Damage!
+        if (quadRune.visible && pos.distanceTo(quadRune.position) < 4.5) {
+          quadTimer = 15;
+          quadRune.visible = false;
+          document.getElementById('quad').style.display = 'block';
+          setTimeout(() => { quadRune.visible = true; }, 18000);
+        }
+
+        // Fast Quake arena movement + air control!
+        const spd = 28;
+        const fwd = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
+        const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+        const wish = new THREE.Vector3();
+        if (keys.KeyW || keys.ArrowUp) wish.add(fwd);
+        if (keys.KeyS || keys.ArrowDown) wish.sub(fwd);
+        if (keys.KeyD || keys.ArrowRight) wish.add(right);
+        if (keys.KeyA || keys.ArrowLeft) wish.sub(right);
+        if (wish.lengthSq() > 0) wish.normalize().multiplyScalar(spd);
+
+        vel.x += (wish.x - vel.x) * Math.min(1, dt * (onGround ? 12 : 2.5));
+        vel.z += (wish.z - vel.z) * Math.min(1, dt * (onGround ? 12 : 2.5));
+        if (keys.Space && onGround) { vel.y = 14; onGround = false; }
+        vel.y -= 30 * dt;
+        pos.addScaledVector(vel, dt);
+
+        const gy = Math.max(0.5, getTerrainHeight(pos.x, pos.z));
+        if (pos.y <= gy + 2.4) { pos.y = gy + 2.4; vel.y = 0; onGround = true; }
+        if (pos.y < 3) { pos.set(24, getTerrainHeight(24, 24) + 3, 24); vel.set(0, 0, 0); }
+
+        recoil *= Math.pow(0.005, dt);
+        rl.position.z = -0.62 + recoil;
+      }
+
+      // Rockets + WORKING ROCKET JUMP!
+      for (let i = rockets.length - 1; i >= 0; i--) {
+        const r = rockets[i];
+        r.age += dt;
+        r.pos.addScaledVector(r.vel, dt);
+        r.mesh.position.copy(r.pos);
+
+        const hitB = castle.checkHit(r.pos.x, r.pos.y, r.pos.z, 1.5);
+        const hitG = r.pos.y <= getTerrainHeight(r.pos.x, r.pos.z) + 0.6;
+        if (hitB || hitG || r.age > 3.5) {
+          if (hitB || hitG) {
+            const mult = r.quad ? 2.4 : 1.05;
+            castle.blast(r.pos, r.quad ? 140 : 95, mult, r.quad ? 44 : 24);
+            sfxBoom(r.quad);
+            shake = Math.max(shake, r.quad ? 2.2 : 1.0);
+            document.getElementById('dmg').textContent = `${100 - castle.getIntegrity()}%`;
+
+            // QUAKE ROCKET JUMP IMPULSE when blasting near your feet!
+            const toPlayer = pos.clone().sub(r.pos);
+            const dist = toPlayer.length();
+            if (dist < 14) {
+              const push = (1 - dist / 14) * (r.quad ? 44 : 30);
+              toPlayer.normalize();
+              vel.addScaledVector(toPlayer, push);
+              vel.y += push * 0.9;
+              onGround = false;
+            }
+
+            for (let k = 0; k < (r.quad ? 28 : 14); k++) {
+              const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+                map: smokeTex, color: r.quad ? 0x60a5fa : (k < 6 ? 0xff7b00 : 0x332b24),
+                transparent: true, opacity: 0.95, depthWrite: false,
+              }));
+              sp.position.copy(r.pos); sp.scale.set(12, 12, 1);
+              scene.add(sp);
+              fx.push({ mesh: sp, vel: new THREE.Vector3((Math.random() - 0.5) * 18, 10 + Math.random() * 16, (Math.random() - 0.5) * 18), age: 0, maxAge: 1.5 });
+            }
+          }
+          scene.remove(r.mesh); rockets.splice(i, 1);
+        }
+      }
+
+      for (let i = fx.length - 1; i >= 0; i--) {
+        const p = fx[i]; p.age += dt;
+        if (p.age >= p.maxAge) { scene.remove(p.mesh); p.mesh.material.dispose(); fx.splice(i, 1); continue; }
+        p.mesh.position.addScaledVector(p.vel, dt); p.mesh.scale.addScalar(8 * dt);
+        p.mesh.material.opacity = (1 - p.age / p.maxAge) * 0.9;
+      }
+
+      camera.position.copy(pos);
+      if (shake > 0.03) { camera.position.x += (Math.random() - 0.5) * shake; camera.position.y += (Math.random() - 0.5) * shake; shake *= Math.pow(0.05, dt); }
+      camera.rotation.order = 'YXZ';
+      camera.rotation.set(pitch, yaw, 0);
+      renderer.render(scene, camera);
+    }
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+    animate();
+  </script>
+</body>
+</html>

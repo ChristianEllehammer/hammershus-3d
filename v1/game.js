@@ -82,7 +82,7 @@ const I18N = {
 };
 
 let lang = /^da\b/i.test(navigator.language || '') ? 'da' : 'en';
-let invertY = false;
+let invertY = (localStorage.getItem('hammershus_invertY') ?? 'true') === 'true';
 
 function t(key) {
   return I18N[lang][key] || key;
@@ -1272,7 +1272,11 @@ document.getElementById('btn-autodive').addEventListener('click', () => {
 
 document.getElementById('btn-invert').addEventListener('click', () => {
   invertY = !invertY;
+  try { localStorage.setItem('hammershus_invertY', String(invertY)); } catch {}
   document.getElementById('invert-state').textContent = invertY ? t('invertFlipped') : t('invertNormal');
+});
+window.addEventListener('keydown', (e) => {
+  if (e.code === 'KeyI' && !e.repeat) document.getElementById('btn-invert').click();
 });
 
 document.getElementById('btn-mute').addEventListener('click', () => {

@@ -28,6 +28,9 @@ const I18N = {
     fireLbl: 'Missil',
     ejectBtn: 'Eject',
     slomoBtn: 'Slow-Mo (T)',
+    invertYLabel: 'Y-akse (I)',
+    invertOn: 'Inverteret',
+    invertOff: 'Normal',
     allEditions: 'Alle versioner',
     camChase: 'Bagfra',
     camCockpit: 'Cockpit',
@@ -88,6 +91,9 @@ const I18N = {
     fireLbl: 'Missile',
     ejectBtn: 'Eject',
     slomoBtn: 'Slow-Mo (T)',
+    invertYLabel: 'Y-Axis (I)',
+    invertOn: 'Inverted',
+    invertOff: 'Normal',
     allEditions: 'All Editions',
     camChase: 'Chase',
     camCockpit: 'Cockpit',
@@ -613,6 +619,7 @@ const STATE = {
   lastImpactSpeed: 0,
   orbitYawOffset: 0,
   orbitPitchOffset: 0,
+  invertY: (localStorage.getItem('hammershus_invertY') ?? 'true') === 'true',
 };
 
 function updateRecordUI() {
@@ -642,6 +649,10 @@ function applyI18n() {
 }
 
 function updateHudLabels() {
+  const invBtn = document.getElementById('btn-invert-y');
+  const invLbl = document.getElementById('invert-y-state');
+  if (invBtn) invBtn.classList.toggle('active', STATE.invertY);
+  if (invLbl) invLbl.textContent = STATE.invertY ? t('invertOn') : t('invertOff');
   const type = aircraft.getType();
   const planeKey = type === 'jet' ? 'planeJet' : type === 'heavy' ? 'planeHeavy' : 'planeProp';
   document.getElementById('hud-plane-name').textContent = t(planeKey);
@@ -766,6 +777,11 @@ window.addEventListener('keydown', (e) => {
   }
   if (e.code === 'KeyF' && STATE.mode === 'flying') fireMissile();
   if (e.code === 'KeyE' && STATE.mode === 'flying') triggerEject();
+  if (e.code === 'KeyI' && !e.repeat) {
+    STATE.invertY = !STATE.invertY;
+    try { localStorage.setItem('hammershus_invertY', String(STATE.invertY)); } catch {}
+    updateHudLabels();
+  }
   if (e.code === 'Digit1') selectAircraft('jet');
   if (e.code === 'Digit2') selectAircraft('prop');
   if (e.code === 'Digit3') selectAircraft('heavy');
@@ -942,6 +958,11 @@ document.getElementById('btn-slomo-hud').addEventListener('click', () => {
   STATE.manualSlomo = !STATE.manualSlomo;
   document.getElementById('btn-slomo-hud').classList.toggle('active', STATE.manualSlomo);
   document.getElementById('slomo-state').textContent = STATE.manualSlomo ? 'ON' : 'OFF';
+});
+document.getElementById('btn-invert-y').addEventListener('click', () => {
+  STATE.invertY = !STATE.invertY;
+  try { localStorage.setItem('hammershus_invertY', String(STATE.invertY)); } catch {}
+  updateHudLabels();
 });
 document.getElementById('btn-plane-cycle').addEventListener('click', () => {
   const idx = (PLANE_ORDER.indexOf(aircraft.getType()) + 1) % PLANE_ORDER.length;
@@ -1238,6 +1259,8 @@ function updateFlying(dt, rawDt) {
       const horiz = Math.hypot(toKeep.x, toKeep.z);
       const desiredPitch = Math.atan2(toKeep.y, horiz);
       steerY = THREE.MathUtils.clamp((desiredPitch - STATE.pitch) * 3.2, -1, 1);
+    } else if (STATE.invertY) {
+      steerY = -steerY;
     }
 
     STATE.boosting = !!(keys.Space || keys.ShiftLeft || keys.ShiftRight || touchInput.boost || STATE.autoDive);

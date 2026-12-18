@@ -1,0 +1,453 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <title>CASTLE HAMMERSHUS 3D — Wolfenstein 3D (1992)</title>
+  <style>
+    * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; touch-action: none; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+      background: #000;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+    }
+    .top-bar {
+      position: fixed; top: 12px; left: 12px; right: 12px;
+      display: flex; justify-content: space-between; z-index: 20;
+    }
+    .pill {
+      text-decoration: none; color: #f5f2eb; font-size: 12.5px; font-weight: 700;
+      background: rgba(0,0,0,0.72); border: 1px solid rgba(255,255,255,0.22);
+      padding: 7px 13px; border-radius: 999px; cursor: pointer;
+    }
+    .crt {
+      width: min(100vw, calc(100vh * 1.6));
+      aspect-ratio: 16 / 10;
+      background: #000;
+      position: relative;
+      border: 4px solid #222;
+      box-shadow: 0 24px 80px rgba(0,0,0,0.85);
+    }
+    canvas#view {
+      width: 100%; height: 100%; display: block;
+      image-rendering: pixelated; image-rendering: crisp-edges;
+    }
+    .scanlines {
+      position: absolute; inset: 0; pointer-events: none;
+      background: repeating-linear-gradient(0deg, rgba(0,0,0,0.12) 0 1px, transparent 1px 3px);
+    }
+    .hint {
+      position: fixed; bottom: 8px; font-size: 11.5px; color: #9ca3af;
+      background: rgba(0,0,0,0.7); padding: 4px 12px; border-radius: 999px;
+    }
+    .touch-pad {
+      display: none; position: fixed; inset: 0; pointer-events: none; z-index: 25;
+    }
+    .touch-dpad {
+      position: fixed; left: 16px; bottom: 20px; width: 124px; height: 124px; pointer-events: auto;
+    }
+    .touch-dpad button {
+      position: absolute; width: 42px; height: 42px; border-radius: 8px;
+      background: rgba(0,56,168,0.85); border: 2px solid #93c5fd; color: #fff; font-weight: 900; font-size: 16px;
+    }
+    .touch-fire {
+      position: fixed; right: 20px; bottom: 32px; width: 82px; height: 82px; border-radius: 50%;
+      background: #dc2626; border: 3px solid #fef08a; color: #fff; font-weight: 900; font-size: 14px; pointer-events: auto;
+    }
+    @media (pointer: coarse) {
+      .touch-pad { display: block; }
+      .hint { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="top-bar">
+    <a class="pill" href="../../">← All Games</a>
+    <div style="display:flex;gap:8px">
+      <button id="btn-reset" class="pill">↺ Reset Keep</button>
+      <button id="btn-mute" class="pill">🔊 SoundBlaster</button>
+    </div>
+  </div>
+
+  <div class="crt">
+    <canvas id="view" width="320" height="200"></canvas>
+    <div class="scanlines"></div>
+  </div>
+
+  <div class="hint">WASD / Arrows: Walk &amp; Turn · Space / Click: Fire Bazooka at Cracked Brick Walls · R: Reset</div>
+
+  <div class="touch-pad">
+    <div class="touch-dpad">
+      <button style="left:41px;top:0" data-k="up">▲</button>
+      <button style="left:41px;bottom:0" data-k="down">▼</button>
+      <button style="left:0;top:41px" data-k="left">◀</button>
+      <button style="right:0;top:41px" data-k="right">▶</button>
+    </div>
+    <button class="touch-fire" id="touch-fire">FIRE</button>
+  </div>
+
+  <script>
+    // Authentic 1992 Wolfenstein 3D 2.5D DDA Raycasting Engine inside Castle Hammershus!
+    const W = 320, H = 200, VIEW_H = 160; // Bottom 40px = classic blue VGA status bar!
+    const canvas = document.getElementById('view');
+    const ctx = canvas.getContext('2d');
+    ctx.imageSmoothingEnabled = false;
+    const frameBuf = ctx.createImageData(W, VIEW_H);
+
+    // 1. Procedural 64x64 Retro VGA Wall Textures (1=Granite, 2=Red Brick, 3=Dannebrog Wall, 4=Cracked TNT Target!)
+    const TEX = 64;
+    function genTextures() {
+      const list = [null];
+      for (let t = 1; t <= 4; t++) {
+        const buf = new Uint8ClampedArray(TEX * TEX * 4);
+        for (let y = 0; y < TEX; y++) {
+          for (let x = 0; x < TEX; x++) {
+            const idx = (y * TEX + x) * 4;
+            const row = Math.floor(y / 16);
+            const bx = (x + (row % 2) * 16) % 32;
+            const by = y % 16;
+            const mortar = bx < 2 || by < 2;
+            const noise = ((Math.sin(x * 12.98 + y * 78.23) * 43758.5) % 1 + 1) % 1;
+
+            let r = 120, g = 115, b = 108;
+            if (t === 1) {
+              // Bornholm Granite Stone
+              r = mortar ? 52 : 112 + noise * 36;
+              g = mortar ? 50 : 108 + noise * 34;
+              b = mortar ? 48 : 104 + noise * 32;
+            } else if (t === 2) {
+              // Manteltårnet Red Medieval Brick
+              r = mortar ? 62 : 158 + noise * 38;
+              g = mortar ? 54 : 62 + noise * 22;
+              b = mortar ? 46 : 48 + noise * 16;
+            } else if (t === 3) {
+              // Stone Wall with Dannebrog Banner hanging in center!
+              r = mortar ? 52 : 114 + noise * 32;
+              g = mortar ? 50 : 110 + noise * 30;
+              b = mortar ? 48 : 106 + noise * 28;
+              if (x >= 16 && x < 48 && y >= 8 && y < 56) {
+                const cross = (x >= 26 && x < 32) || (y >= 28 && y < 34);
+                r = cross ? 245 : 196;
+                g = cross ? 245 : 22;
+                b = cross ? 245 : 38;
+              }
+            } else if (t === 4) {
+              // Cracked Red Brick Load-Bearing Pillar with Yellow/Black TNT Target!
+              r = mortar ? 40 : 172 + noise * 30;
+              g = mortar ? 30 : 58 + noise * 20;
+              b = mortar ? 24 : 38 + noise * 15;
+              const dx = x - 32, dy = y - 32, d = Math.hypot(dx, dy);
+              if (d < 16 && d > 11) { r = 250; g = 204; b = 21; }
+              else if (d <= 11 && d > 6) { r = 220; g = 38; b = 38; }
+              else if (d <= 6) { r = 254; g = 240; b = 138; }
+              // Dark fracture cracks
+              if (Math.abs((x - 32) - (y - 32) * 0.7) < 2 && d > 15) { r = 24; g = 18; b = 16; }
+            }
+            buf[idx] = r; buf[idx + 1] = g; buf[idx + 2] = b; buf[idx + 3] = 255;
+          }
+        }
+        list.push(buf);
+      }
+      return list;
+    }
+    const textures = genTextures();
+
+    // 2. Castle Hammershus Map (16x16 grid: outer granite walls + red-brick Manteltårnet core with destructible 4-blocks!)
+    const BASE_MAP = [
+      [1,1,1,1,1,1,3,1,1,3,1,1,1,1,1,1],
+      [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+      [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+      [1,0,0,2,2,0,0,0,0,0,0,2,2,0,0,1],
+      [1,0,0,2,0,0,0,4,4,0,0,0,2,0,0,1],
+      [1,0,0,0,0,0,4,2,2,4,0,0,0,0,0,1],
+      [3,0,0,0,0,4,2,4,4,2,4,0,0,0,0,3],
+      [1,0,0,0,0,4,4,4,4,4,4,0,0,0,0,1],
+      [1,0,0,0,0,0,4,2,2,4,0,0,0,0,0,1],
+      [1,0,0,2,0,0,0,4,4,0,0,0,2,0,0,1],
+      [1,0,0,2,2,0,0,0,0,0,0,2,2,0,0,1],
+      [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+      [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+      [1,0,0,1,3,0,0,0,0,0,0,3,1,0,0,1],
+      [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+      [1,1,1,1,1,1,3,1,1,3,1,1,1,1,1,1],
+    ];
+    let map = [];
+    let totalTargets = 0, destroyedTargets = 0, score = 0, ammo = 99;
+    let px = 8.0, py = 13.5, dir = -Math.PI / 2;
+    let muzzle = 0, walkBob = 0, shake = 0, flash = 0, faceState = 'ok', faceTimer = 0;
+    let rockets = [], blasts = [];
+
+    function resetLevel() {
+      map = BASE_MAP.map((row) => [...row]);
+      totalTargets = 0;
+      for (const r of map) for (const c of r) if (c === 4 || c === 2) totalTargets++;
+      destroyedTargets = 0;
+      score = 0; ammo = 99;
+      px = 8.0; py = 13.6; dir = -Math.PI / 2;
+      rockets = []; blasts = [];
+      faceState = 'ok';
+    }
+    resetLevel();
+
+    // Retro SoundBlaster Web Audio SFX
+    let actx = null, muted = false;
+    function unlock() {
+      if (!actx) { const A = window.AudioContext || window.webkitAudioContext; if (A) actx = new A(); }
+      if (actx && actx.state !== 'running') actx.resume().catch(() => {});
+      try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch {}
+    }
+    function sfxRocket() {
+      if (muted || !actx || actx.state !== 'running') return;
+      const now = actx.currentTime;
+      const o = actx.createOscillator(), g = actx.createGain();
+      o.type = 'sawtooth'; o.frequency.setValueAtTime(240, now); o.frequency.exponentialRampToValueAtTime(65, now + 0.18);
+      g.gain.setValueAtTime(0.24, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+      o.connect(g); g.connect(actx.destination); o.start(now); o.stop(now + 0.22);
+    }
+    function sfxBoom() {
+      if (muted || !actx || actx.state !== 'running') return;
+      const now = actx.currentTime;
+      const len = Math.floor(actx.sampleRate * 0.55);
+      const buf = actx.createBuffer(1, len, actx.sampleRate);
+      const d = buf.getChannelData(0);
+      let v = 1;
+      for (let i = 0; i < len; i++) { if (i % 10 === 0) v = Math.random() * 2 - 1; d[i] = v * Math.pow(1 - i / len, 1.3); }
+      const s = actx.createBufferSource(); s.buffer = buf;
+      const lp = actx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(1100, now); lp.frequency.exponentialRampToValueAtTime(120, now + 0.5);
+      const g = actx.createGain(); g.gain.value = 0.45;
+      s.connect(lp); lp.connect(g); g.connect(actx.destination); s.start(now);
+    }
+
+    document.getElementById('btn-mute').onclick = () => { unlock(); muted = !muted; document.getElementById('btn-mute').textContent = muted ? '🔇 Muted' : '🔊 SoundBlaster'; };
+    document.getElementById('btn-reset').onclick = () => { unlock(); resetLevel(); };
+
+    // Input
+    const keys = {};
+    window.addEventListener('keydown', (e) => {
+      unlock(); keys[e.code] = true;
+      if (e.code === 'Space' || e.code === 'KeyF') { e.preventDefault(); fireRocket(); }
+      if (e.code === 'KeyR') resetLevel();
+    });
+    window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+    canvas.addEventListener('pointerdown', () => { unlock(); fireRocket(); });
+
+    const tInp = { up: false, down: false, left: false, right: false };
+    document.querySelectorAll('[data-k]').forEach((b) => {
+      const k = b.dataset.k;
+      b.addEventListener('pointerdown', (e) => { e.preventDefault(); unlock(); tInp[k] = true; });
+      b.addEventListener('pointerup', () => (tInp[k] = false));
+      b.addEventListener('pointerleave', () => (tInp[k] = false));
+    });
+    document.getElementById('touch-fire').addEventListener('pointerdown', (e) => { e.preventDefault(); unlock(); fireRocket(); });
+
+    function fireRocket() {
+      if (muzzle > 2) return;
+      muzzle = 10;
+      ammo = Math.max(0, ammo - 1);
+      if (ammo === 0) ammo = 99;
+      sfxRocket();
+      rockets.push({ x: px + Math.cos(dir) * 0.35, y: py + Math.sin(dir) * 0.35, vx: Math.cos(dir) * 0.24, vy: Math.sin(dir) * 0.24 });
+    }
+
+    function update() {
+      const rotSpd = 0.052, moveSpd = 0.075;
+      if (keys.ArrowLeft || keys.KeyA || tInp.left) dir -= rotSpd;
+      if (keys.ArrowRight || keys.KeyD || tInp.right) dir += rotSpd;
+      let move = 0;
+      if (keys.ArrowUp || keys.KeyW || tInp.up) move += 1;
+      if (keys.ArrowDown || keys.KeyS || tInp.down) move -= 1;
+
+      if (move !== 0) {
+        const nx = px + Math.cos(dir) * moveSpd * move;
+        const ny = py + Math.sin(dir) * moveSpd * move;
+        if (map[Math.floor(py)]?.[Math.floor(nx)] === 0) px = nx;
+        if (map[Math.floor(ny)]?.[Math.floor(px)] === 0) py = ny;
+        walkBob += 0.22;
+      }
+
+      if (muzzle > 0) muzzle--;
+      if (shake > 0) shake *= 0.84;
+      if (flash > 0) flash *= 0.8;
+      if (faceTimer > 0) { faceTimer--; if (faceTimer === 0) faceState = 'ok'; }
+
+      // Update flying bazooka rockets & destroy Hammershus walls!
+      for (let i = rockets.length - 1; i >= 0; i--) {
+        const r = rockets[i];
+        r.x += r.vx; r.y += r.vy;
+        const mx = Math.floor(r.x), my = Math.floor(r.y);
+        const tile = map[my]?.[mx];
+        if (tile === undefined || tile > 0) {
+          sfxBoom();
+          shake = 6; flash = 1.0;
+          blasts.push({ x: r.x - r.vx * 0.5, y: r.y - r.vy * 0.5, age: 0, maxAge: 18 });
+          // Destroy any inner Hammershus keep/brick/target tiles (2 or 4) in a 1-tile splash!
+          let hitKeep = false;
+          for (let dy = -1; dy <= 1; dy++) {
+            for (let dx = -1; dx <= 1; dx++) {
+              const cx = mx + dx, cy = my + dy;
+              if (cy > 0 && cy < 15 && cx > 0 && cx < 15 && (map[cy][cx] === 4 || map[cy][cx] === 2)) {
+                map[cy][cx] = 0;
+                destroyedTargets++;
+                score += 500;
+                hitKeep = true;
+              }
+            }
+          }
+          if (hitKeep) { faceState = 'grin'; faceTimer = 35; }
+          rockets.splice(i, 1);
+        }
+      }
+      for (let i = blasts.length - 1; i >= 0; i--) {
+        blasts[i].age++;
+        if (blasts[i].age >= blasts[i].maxAge) blasts.splice(i, 1);
+      }
+    }
+
+    function render() {
+      const data = frameBuf.data;
+      const zBuf = new Float32Array(W);
+      const fov = Math.PI / 3;
+
+      // Sky ceiling (dark Baltic twilight) + cobblestone floor
+      for (let y = 0; y < VIEW_H; y++) {
+        const isCeil = y < VIEW_H / 2;
+        const distShade = isCeil ? 1 : Math.min(1, (y - VIEW_H / 2) / (VIEW_H / 2));
+        const r = isCeil ? 54 : Math.round(52 + distShade * 48);
+        const g = isCeil ? 60 : Math.round(50 + distShade * 46);
+        const b = isCeil ? 74 : Math.round(48 + distShade * 42);
+        for (let x = 0; x < W; x++) {
+          const i = (y * W + x) * 4;
+          data[i] = r; data[i + 1] = g; data[i + 2] = b; data[i + 3] = 255;
+        }
+      }
+
+      // True DDA Column Raycaster
+      for (let x = 0; x < W; x++) {
+        const rayAngle = dir - fov / 2 + (x / W) * fov;
+        const rdx = Math.cos(rayAngle), rdy = Math.sin(rayAngle);
+        let mx = Math.floor(px), my = Math.floor(py);
+        const ddx = Math.abs(1 / (rdx || 1e-6)), ddy = Math.abs(1 / (rdy || 1e-6));
+        let stepX, stepY, sdx, sdy;
+        if (rdx < 0) { stepX = -1; sdx = (px - mx) * ddx; } else { stepX = 1; sdx = (mx + 1 - px) * ddx; }
+        if (rdy < 0) { stepY = -1; sdy = (py - my) * ddy; } else { stepY = 1; sdy = (my + 1 - py) * ddy; }
+
+        let hit = 0, side = 0, steps = 0;
+        while (!hit && steps++ < 36) {
+          if (sdx < sdy) { sdx += ddx; mx += stepX; side = 0; }
+          else { sdy += ddy; my += stepY; side = 1; }
+          hit = map[my]?.[mx] || 0;
+        }
+        if (!hit) continue;
+
+        const perpDist = Math.max(0.1, (side === 0 ? sdx - ddx : sdy - ddy) * Math.cos(rayAngle - dir));
+        zBuf[x] = perpDist;
+
+        const lineH = Math.floor(VIEW_H / perpDist);
+        const drawStart = Math.max(0, Math.floor((VIEW_H - lineH) / 2));
+        const drawEnd = Math.min(VIEW_H - 1, Math.floor((VIEW_H + lineH) / 2));
+
+        let wallX = side === 0 ? py + ((sdx - ddx) * rdy) : px + ((sdy - ddy) * rdx);
+        wallX -= Math.floor(wallX);
+        const texX = Math.floor(wallX * TEX) & (TEX - 1);
+        const tex = textures[hit] || textures[1];
+        const shade = (side === 1 ? 0.72 : 1.0) * Math.max(0.28, 1 - perpDist * 0.075);
+
+        for (let y = drawStart; y <= drawEnd; y++) {
+          const d = y - (VIEW_H - lineH) / 2;
+          const texY = Math.floor((d / lineH) * TEX) & (TEX - 1);
+          const ti = (texY * TEX + texX) * 4;
+          const bi = (y * W + x) * 4;
+          data[bi] = tex[ti] * shade;
+          data[bi + 1] = tex[ti + 1] * shade;
+          data[bi + 2] = tex[ti + 2] * shade;
+        }
+      }
+
+      ctx.putImageData(frameBuf, Math.round((Math.random() - 0.5) * shake), Math.round((Math.random() - 0.5) * shake));
+
+      // Draw billboarded rockets & pixel fireballs in 3D depth order
+      const drawSprite = (sx, sy, size, color1, color2) => {
+        const dx = sx - px, dy = sy - py;
+        const dist = Math.hypot(dx, dy);
+        let ang = Math.atan2(dy, dx) - dir;
+        while (ang > Math.PI) ang -= Math.PI * 2;
+        while (ang < -Math.PI) ang += Math.PI * 2;
+        if (Math.abs(ang) > fov * 0.7 || dist < 0.25) return;
+        const screenX = Math.round((0.5 + ang / fov) * W);
+        if (screenX < 0 || screenX >= W || dist > zBuf[screenX] + 0.4) return;
+        const r = Math.max(3, Math.round((size / dist) * 60));
+        ctx.fillStyle = color1;
+        ctx.fillRect(screenX - r, VIEW_H / 2 - r, r * 2, r * 2);
+        ctx.fillStyle = color2;
+        ctx.fillRect(screenX - r * 0.55, VIEW_H / 2 - r * 0.55, r * 1.1, r * 1.1);
+      };
+      for (const r of rockets) drawSprite(r.x, r.y, 0.28, '#f97316', '#fef08a');
+      for (const b of blasts) {
+        const s = 0.55 + (b.age / b.maxAge) * 1.1;
+        drawSprite(b.x, b.y, s, b.age < 8 ? '#ef4444' : '#57534e', b.age < 10 ? '#fef08a' : '#292524');
+      }
+
+      if (flash > 0.05) {
+        ctx.fillStyle = `rgba(255,220,140,${(flash * 0.45).toFixed(2)})`;
+        ctx.fillRect(0, 0, W, VIEW_H);
+      }
+
+      // Centered 1992 Pixel-Art Bazooka Viewmodel!
+      const bobX = Math.round(Math.sin(walkBob) * 4);
+      const bobY = Math.round(Math.abs(Math.cos(walkBob)) * 3) + (muzzle > 5 ? 6 : 0);
+      const gx = W / 2 - 22 + bobX, gy = VIEW_H - 46 + bobY;
+      if (muzzle > 6) {
+        ctx.fillStyle = '#fef08a'; ctx.fillRect(gx + 6, gy - 16, 32, 22);
+        ctx.fillStyle = '#f97316'; ctx.fillRect(gx + 12, gy - 22, 20, 14);
+      }
+      ctx.fillStyle = '#3f4f3c'; ctx.fillRect(gx + 6, gy, 32, 48);
+      ctx.fillStyle = '#263024'; ctx.fillRect(gx + 12, gy - 4, 20, 10);
+      ctx.fillStyle = '#111'; ctx.fillRect(gx + 16, gy - 2, 12, 8);
+      ctx.fillStyle = '#78716c'; ctx.fillRect(gx + 2, gy + 14, 40, 8);
+
+      // Authentic Wolfenstein 3D Blue VGA Status Bar (bottom 40px)
+      ctx.fillStyle = '#0038a8'; ctx.fillRect(0, VIEW_H, W, 40);
+      ctx.fillStyle = '#7ea6ff'; ctx.fillRect(0, VIEW_H, W, 2);
+      ctx.fillStyle = '#001c58';
+      [6, 62, 136, 178, 240].forEach((bx, i) => ctx.fillRect(bx, VIEW_H + 5, [50, 68, 36, 56, 74][i], 30));
+
+      const pct = Math.round((destroyedTargets / Math.max(1, totalTargets)) * 100);
+      ctx.font = 'bold 7px monospace'; ctx.fillStyle = '#93c5fd';
+      ctx.fillText('KEEP', 18, VIEW_H + 13);
+      ctx.fillText('SCORE', 78, VIEW_H + 13);
+      ctx.fillText('DESTROYED', 184, VIEW_H + 13);
+      ctx.fillText('AMMO', 262, VIEW_H + 13);
+
+      ctx.font = 'bold 12px monospace'; ctx.fillStyle = '#fef08a';
+      ctx.fillText('1', 27, VIEW_H + 29);
+      ctx.fillText(String(score).padStart(6, '0'), 69, VIEW_H + 29);
+      ctx.fillText(`${pct}%`, 192, VIEW_H + 29);
+      ctx.fillText(String(ammo).padStart(2, '0'), 268, VIEW_H + 29);
+
+      // Animated pixel Pilot Face in center box (136..172)
+      ctx.fillStyle = '#f5cba7'; ctx.fillRect(145, VIEW_H + 10, 18, 20);
+      ctx.fillStyle = '#5c4033'; ctx.fillRect(145, VIEW_H + 8, 18, 5);
+      ctx.fillStyle = '#111';
+      ctx.fillRect(149, VIEW_H + 16, 3, 3); ctx.fillRect(156, VIEW_H + 16, 3, 3);
+      if (faceState === 'grin') {
+        ctx.fillStyle = '#fff'; ctx.fillRect(149, VIEW_H + 23, 10, 4);
+      } else {
+        ctx.fillStyle = '#7c2d12'; ctx.fillRect(150, VIEW_H + 24, 8, 2);
+      }
+
+      if (pct >= 100) {
+        ctx.fillStyle = 'rgba(0,0,0,0.75)'; ctx.fillRect(46, 54, 228, 52);
+        ctx.strokeStyle = '#fef08a'; ctx.lineWidth = 2; ctx.strokeRect(46, 54, 228, 52);
+        ctx.fillStyle = '#fef08a'; ctx.font = 'bold 11px monospace';
+        ctx.fillText('MANTELTÅRNET OBLITERATED!', 68, 76);
+        ctx.fillStyle = '#fff'; ctx.font = 'bold 8px monospace';
+        ctx.fillText('PRESS R TO REBUILD HAMMERSHUS', 80, 94);
+      }
+    }
+
+    function loop() { update(); render(); requestAnimationFrame(loop); }
+    loop();
+  </script>
+</body>
+</html>

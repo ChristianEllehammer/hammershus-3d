@@ -131,7 +131,7 @@ const I18N = {
 };
 
 let lang = /^da\b/i.test(navigator.language || '') ? 'da' : 'en';
-let invertY = false;
+let invertY = (localStorage.getItem('hammershus_invertY') ?? 'true') === 'true';
 const PLANE_ORDER = ['prop', 'jet', 'heavy'];
 const WEATHER_ORDER = ['golden', 'sunset', 'storm'];
 const WEATHER_ICONS = { golden: '☀️', sunset: '🌅', storm: '⛈️' };
@@ -750,7 +750,11 @@ document.getElementById('btn-weather').addEventListener('click', () => {
 
 document.getElementById('btn-invert').addEventListener('click', () => {
   invertY = !invertY;
+  try { localStorage.setItem('hammershus_invertY', String(invertY)); } catch {}
   document.getElementById('invert-state').textContent = invertY ? t('invertFlipped') : t('invertNormal');
+});
+window.addEventListener('keydown', (e) => {
+  if (e.code === 'KeyI' && !e.repeat) document.getElementById('btn-invert').click();
 });
 
 document.getElementById('btn-mute').addEventListener('click', () => {
