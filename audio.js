@@ -1,17 +1,27 @@
-// Procedural Web Audio engine: prop plane hum, wind rush, massive stone explosion & water splash
+// Upgraded Procedural Web Audio Engine
+// Distinct synth engines per aircraft (prop / jet afterburner / twin heavy),
+// Baltic Sea wave ambiance, multi-stage explosions, stone cascade & water splash
 
 export class SoundEngine {
   constructor() {
     this.ctx = null;
     this.muted = false;
     this.started = false;
+    this.noiseBuffer = null;
+
+    this.master = null;
     this.engineOsc1 = null;
     this.engineOsc2 = null;
-    this.engineGain = null;
+    this.jetWhine = null;
     this.engineFilter = null;
-    this.windGain = null;
+    this.engineGain = null;
+    this.jetWhineGain = null;
+    this.afterburnerFilter = null;
+    this.afterburnerGain = null;
     this.windFilter = null;
-    this.noiseBuffer = null;
+    this.windGain = null;
+    this.seaFilter = null;
+    this.seaGain = null;
   }
 
   init() {
@@ -24,29 +34,28 @@ export class SoundEngine {
 
     try {
       this.ctx = new AudioCtx();
-      this.noiseBuffer = this._createNoiseBuffer(3.0);
+      this.noiseBuffer = this._createNoiseBuffer(3.2);
 
-      // Master gain
       this.master = this.ctx.createGain();
-      this.master.gain.value = this.muted ? 0 : 0.75;
+      this.master.gain.value = this.muted ? 0 : 0.8;
       this.master.connect(this.ctx.destination);
 
-      // Prop plane engine (layered sawtooth + triangle through resonant lowpass)
+      // 1. Prop / Heavy engine rumble
       this.engineFilter = this.ctx.createBiquadFilter();
       this.engineFilter.type = 'lowpass';
       this.engineFilter.frequency.value = 240;
-      this.engineFilter.Q.value = 2.2;
+      this.engineFilter.Q.value = 2.0;
 
       this.engineGain = this.ctx.createGain();
       this.engineGain.gain.value = 0.0001;
 
       this.engineOsc1 = this.ctx.createOscillator();
       this.engineOsc1.type = 'sawtooth';
-      this.engineOsc1.frequency.value = 72;
+      this.engineOsc1.frequency.value = 70;
 
       this.engineOsc2 = this.ctx.createOscillator();
       this.engineOsc2.type = 'triangle';
-      this.engineOsc2.frequency.value = 144;
+      this.engineOsc2.frequency.value = 140;
 
       const osc2Gain = this.ctx.createGain();
       osc2Gain.gain.value = 0.45;
@@ -56,45 +65,79 @@ export class SoundEngine {
       osc2Gain.connect(this.engineFilter);
       this.engineFilter.connect(this.engineGain);
       this.engineGain.connect(this.master);
-
       this.engineOsc1.start();
       this.engineOsc2.start();
 
-      // Wind rush
-      const windSource = this.ctx.createBufferSource();
-      windSource.buffer = this.noiseBuffer;
-      windSource.loop = true;
+      // 2. Jet turbine whine
+      this.jetWhine = this.ctx.createOscillator();
+      this.jetWhine.type = 'sine';
+      this.jetWhine.frequency.value = 780;
+      this.jetWhineGain = this.ctx.createGain();
+      this.jetWhineGain.gain.value = 0.0001;
+      this.jetWhine.connect(this.jetWhineGain);
+      this.jetWhineGain.connect(this.master);
+      this.jetWhine.start();
 
+      // 3. Broadband jet afterburner roar
+      const abSrc = this.ctx.createBufferSource();
+      abSrc.buffer = this.noiseBuffer;
+      abSrc.loop = true;
+      this.afterburnerFilter = this.ctx.createBiquadFilter();
+      this.afterburnerFilter.type = 'bandpass';
+      this.afterburnerFilter.frequency.value = 420;
+      this.afterburnerFilter.Q.value = 0.65;
+      this.afterburnerGain = this.ctx.createGain();
+      this.afterburnerGain.gain.value = 0.0001;
+      abSrc.connect(this.afterburnerFilter);
+      this.afterburnerFilter.connect(this.afterburnerGain);
+      this.afterburnerGain.connect(this.master);
+      abSrc.start();
+
+      // 4. Wind rush
+      const windSrc = this.ctx.createBufferSource();
+      windSrc.buffer = this.noiseBuffer;
+      windSrc.loop = true;
       this.windFilter = this.ctx.createBiquadFilter();
       this.windFilter.type = 'bandpass';
-      this.windFilter.frequency.value = 520;
-      this.windFilter.Q.value = 0.9;
-
+      this.windFilter.frequency.value = 540;
+      this.windFilter.Q.value = 0.85;
       this.windGain = this.ctx.createGain();
       this.windGain.gain.value = 0.0001;
-
-      windSource.connect(this.windFilter);
+      windSrc.connect(this.windFilter);
       this.windFilter.connect(this.windGain);
       this.windGain.connect(this.master);
-      windSource.start();
+      windSrc.start();
+
+      // 5. Gentle Baltic Sea coastal ambiance
+      const seaSrc = this.ctx.createBufferSource();
+      seaSrc.buffer = this.noiseBuffer;
+      seaSrc.loop = true;
+      this.seaFilter = this.ctx.createBiquadFilter();
+      this.seaFilter.type = 'lowpass';
+      this.seaFilter.frequency.value = 340;
+      this.seaGain = this.ctx.createGain();
+      this.seaGain.gain.value = 0.025;
+      seaSrc.connect(this.seaFilter);
+      this.seaFilter.connect(this.seaGain);
+      this.seaGain.connect(this.master);
+      seaSrc.start();
 
       this.started = true;
     } catch {
-      // Audio unavailable
+      // Web Audio unavailable
     }
   }
 
   _createNoiseBuffer(durationSec) {
-    const sampleRate = this.ctx.sampleRate;
-    const len = Math.floor(sampleRate * durationSec);
-    const buffer = this.ctx.createBuffer(1, len, sampleRate);
+    const sr = this.ctx.sampleRate;
+    const len = Math.floor(sr * durationSec);
+    const buffer = this.ctx.createBuffer(1, len, sr);
     const data = buffer.getChannelData(0);
     let last = 0;
     for (let i = 0; i < len; i++) {
       const white = Math.random() * 2 - 1;
-      // Warm pink-ish noise blend
-      last = (last + 0.08 * white) / 1.08;
-      data[i] = white * 0.6 + last * 1.4;
+      last = (last + 0.07 * white) / 1.07;
+      data[i] = white * 0.58 + last * 1.45;
     }
     return buffer;
   }
@@ -102,84 +145,123 @@ export class SoundEngine {
   setMuted(muted) {
     this.muted = muted;
     if (this.master && this.ctx) {
-      this.master.gain.setTargetAtTime(muted ? 0 : 0.75, this.ctx.currentTime, 0.04);
+      this.master.gain.setTargetAtTime(muted ? 0 : 0.8, this.ctx.currentTime, 0.04);
     }
   }
 
-  updateFlight(speedNorm, boosting, active) {
+  updateFlight(speedNorm, boosting, active, aircraftType = 'prop', altitude = 90) {
     if (!this.started || !this.ctx) return;
     const now = this.ctx.currentTime;
+
+    // Gentle coastal sea hum louder near the waves or on menu
+    const seaAmt = active ? Math.max(0.006, (1 - Math.min(1, altitude / 90)) * 0.05) : 0.032;
+    this.seaGain.gain.setTargetAtTime(seaAmt, now, 0.15);
+
     if (!active) {
       this.engineGain.gain.setTargetAtTime(0.0001, now, 0.08);
+      this.jetWhineGain.gain.setTargetAtTime(0.0001, now, 0.08);
+      this.afterburnerGain.gain.setTargetAtTime(0.0001, now, 0.08);
       this.windGain.gain.setTargetAtTime(0.0001, now, 0.12);
       return;
     }
 
-    const baseFreq = 66 + speedNorm * 48 + (boosting ? 24 : 0);
-    this.engineOsc1.frequency.setTargetAtTime(baseFreq, now, 0.08);
-    this.engineOsc2.frequency.setTargetAtTime(baseFreq * 2.01, now, 0.08);
-    this.engineFilter.frequency.setTargetAtTime(220 + speedNorm * 320 + (boosting ? 260 : 0), now, 0.08);
-    this.engineGain.gain.setTargetAtTime(boosting ? 0.15 : 0.1, now, 0.08);
+    if (aircraftType === 'jet') {
+      this.engineGain.gain.setTargetAtTime(0.02, now, 0.08);
+      this.jetWhine.frequency.setTargetAtTime(680 + speedNorm * 460 + (boosting ? 260 : 0), now, 0.08);
+      this.jetWhineGain.gain.setTargetAtTime(boosting ? 0.065 : 0.04, now, 0.08);
+      this.afterburnerFilter.frequency.setTargetAtTime(boosting ? 620 : 320, now, 0.08);
+      this.afterburnerGain.gain.setTargetAtTime(boosting ? 0.24 : 0.085, now, 0.08);
+    } else if (aircraftType === 'heavy') {
+      const f = 46 + speedNorm * 28 + (boosting ? 14 : 0);
+      this.engineOsc1.frequency.setTargetAtTime(f, now, 0.08);
+      this.engineOsc2.frequency.setTargetAtTime(f * 1.5, now, 0.08);
+      this.engineFilter.frequency.setTargetAtTime(160 + speedNorm * 190 + (boosting ? 150 : 0), now, 0.08);
+      this.engineGain.gain.setTargetAtTime(boosting ? 0.18 : 0.12, now, 0.08);
+      this.jetWhineGain.gain.setTargetAtTime(0.0001, now, 0.08);
+      this.afterburnerGain.gain.setTargetAtTime(0.0001, now, 0.08);
+    } else {
+      const f = 68 + speedNorm * 46 + (boosting ? 22 : 0);
+      this.engineOsc1.frequency.setTargetAtTime(f, now, 0.08);
+      this.engineOsc2.frequency.setTargetAtTime(f * 2.01, now, 0.08);
+      this.engineFilter.frequency.setTargetAtTime(220 + speedNorm * 320 + (boosting ? 240 : 0), now, 0.08);
+      this.engineGain.gain.setTargetAtTime(boosting ? 0.15 : 0.1, now, 0.08);
+      this.jetWhineGain.gain.setTargetAtTime(0.0001, now, 0.08);
+      this.afterburnerGain.gain.setTargetAtTime(0.0001, now, 0.08);
+    }
 
-    this.windFilter.frequency.setTargetAtTime(380 + speedNorm * 650, now, 0.1);
-    this.windGain.gain.setTargetAtTime(0.03 + speedNorm * 0.06, now, 0.1);
+    this.windFilter.frequency.setTargetAtTime(380 + speedNorm * 720, now, 0.1);
+    this.windGain.gain.setTargetAtTime(0.025 + speedNorm * 0.075, now, 0.1);
   }
 
-  playExplosion(intensity = 1.0) {
+  playExplosion(intensity = 1.0, secondary = false) {
     if (!this.started || !this.ctx || this.muted) return;
     const now = this.ctx.currentTime;
-    const scale = Math.min(1.5, Math.max(0.6, intensity));
+    const scale = Math.min(1.65, Math.max(0.6, intensity)) * (secondary ? 0.62 : 1.0);
 
-    // 1. Sub-bass shockwave thump
+    // 1. Sub-bass chest punch
     const sub = this.ctx.createOscillator();
     const subGain = this.ctx.createGain();
     sub.type = 'sine';
-    sub.frequency.setValueAtTime(125 * scale, now);
-    sub.frequency.exponentialRampToValueAtTime(22, now + 0.75);
-    subGain.gain.setValueAtTime(0.95 * scale, now);
-    subGain.gain.exponentialRampToValueAtTime(0.001, now + 1.15);
+    sub.frequency.setValueAtTime(138 * scale, now);
+    sub.frequency.exponentialRampToValueAtTime(20, now + 0.85);
+    subGain.gain.setValueAtTime(0.98 * scale, now);
+    subGain.gain.exponentialRampToValueAtTime(0.001, now + 1.3);
     sub.connect(subGain);
     subGain.connect(this.master);
     sub.start(now);
-    sub.stop(now + 1.2);
+    sub.stop(now + 1.35);
 
-    // 2. Main detonation roar
+    // 2. Sharp supersonic crack transient
+    if (!secondary) {
+      const crack = this.ctx.createBufferSource();
+      crack.buffer = this.noiseBuffer;
+      const hp = this.ctx.createBiquadFilter();
+      hp.type = 'highpass';
+      hp.frequency.value = 1400;
+      const cg = this.ctx.createGain();
+      cg.gain.setValueAtTime(0.65 * scale, now);
+      cg.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+      crack.connect(hp);
+      hp.connect(cg);
+      cg.connect(this.master);
+      crack.start(now);
+      crack.stop(now + 0.22);
+    }
+
+    // 3. Roaring main blast wave
     const boomSrc = this.ctx.createBufferSource();
     boomSrc.buffer = this.noiseBuffer;
     const boomFilter = this.ctx.createBiquadFilter();
     boomFilter.type = 'lowpass';
-    boomFilter.frequency.setValueAtTime(1800, now);
-    boomFilter.frequency.exponentialRampToValueAtTime(110, now + 2.1);
-
+    boomFilter.frequency.setValueAtTime(2100, now);
+    boomFilter.frequency.exponentialRampToValueAtTime(95, now + 2.4);
     const boomGain = this.ctx.createGain();
     boomGain.gain.setValueAtTime(0.95 * scale, now);
-    boomGain.gain.exponentialRampToValueAtTime(0.001, now + 2.3);
-
+    boomGain.gain.exponentialRampToValueAtTime(0.001, now + 2.6);
     boomSrc.connect(boomFilter);
     boomFilter.connect(boomGain);
     boomGain.connect(this.master);
     boomSrc.start(now);
-    boomSrc.stop(now + 2.4);
+    boomSrc.stop(now + 2.7);
 
-    // 3. Crumbling masonry stone cascade (staggered bandpass cracks)
-    for (let i = 0; i < 6; i++) {
-      const delay = 0.08 + i * 0.14 + Math.random() * 0.08;
+    // 4. Granite castle masonry avalanche cascade
+    const stones = secondary ? 4 : 8;
+    for (let i = 0; i < stones; i++) {
+      const delay = 0.08 + i * 0.16 + Math.random() * 0.1;
       const src = this.ctx.createBufferSource();
       src.buffer = this.noiseBuffer;
       const bp = this.ctx.createBiquadFilter();
       bp.type = 'bandpass';
-      bp.frequency.value = 260 + Math.random() * 680;
-      bp.Q.value = 1.6;
-
+      bp.frequency.value = 210 + Math.random() * 720;
+      bp.Q.value = 1.7;
       const g = this.ctx.createGain();
       g.gain.setValueAtTime(0.0001, now + delay);
-      g.gain.linearRampToValueAtTime(0.32 * scale * (1 - i * 0.1), now + delay + 0.04);
-      g.gain.exponentialRampToValueAtTime(0.001, now + delay + 0.55);
-
+      g.gain.linearRampToValueAtTime(0.32 * scale * (1 - i * 0.08), now + delay + 0.04);
+      g.gain.exponentialRampToValueAtTime(0.001, now + delay + 0.58);
       src.connect(bp);
       bp.connect(g);
       g.connect(this.master);
-      src.start(now + delay, Math.random() * 1.2, 0.65);
+      src.start(now + delay, Math.random() * 1.4, 0.68);
     }
   }
 
@@ -188,21 +270,18 @@ export class SoundEngine {
     const now = this.ctx.currentTime;
     const src = this.ctx.createBufferSource();
     src.buffer = this.noiseBuffer;
-
     const filter = this.ctx.createBiquadFilter();
     filter.type = 'bandpass';
-    filter.frequency.setValueAtTime(1200, now);
-    filter.frequency.exponentialRampToValueAtTime(320, now + 1.2);
+    filter.frequency.setValueAtTime(1350, now);
+    filter.frequency.exponentialRampToValueAtTime(280, now + 1.3);
     filter.Q.value = 0.7;
-
     const gain = this.ctx.createGain();
-    gain.gain.setValueAtTime(0.65, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 1.3);
-
+    gain.gain.setValueAtTime(0.7, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 1.4);
     src.connect(filter);
     filter.connect(gain);
     gain.connect(this.master);
     src.start(now);
-    src.stop(now + 1.35);
+    src.stop(now + 1.45);
   }
 }
