@@ -256,6 +256,11 @@ const castle = createHammershus(scene);
 const aircraft = createAircraftManager(scene);
 const sound = new SoundEngine();
 
+// Unlock Web Audio reliably on the very first user gesture across Chrome, Safari, iOS & Android
+['pointerdown', 'touchstart', 'keydown', 'click'].forEach((evt) => {
+  window.addEventListener(evt, () => sound.init(), { passive: true });
+});
+
 const smokeFireTex = createSmokeFireTexture();
 const blastLight = new THREE.PointLight(0xff7b29, 0, 310, 1.35);
 scene.add(blastLight);
