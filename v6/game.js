@@ -101,14 +101,23 @@ function formatDKK(val) {
   return `${val} KR.`;
 }
 
-function showStuntToast(text) {
+// One small toast at a time. Important toasts (level unlocks, boss phases, damage)
+// are not overwritten by minor ones for a moment, and repeats are dropped.
+let toastLast = { text: '', at: 0, important: false };
+function showStuntToast(text, important = false) {
   const feed = document.getElementById('stunt-feed');
+  if (!feed) return;
+  const now = performance.now();
+  const age = now - toastLast.at;
+  if (text === toastLast.text && age < 1500) return;
+  if (!important && toastLast.important && age < 1200) return;
+  toastLast = { text, at: now, important };
   while (feed.children.length >= 1) feed.firstElementChild.remove();
   const el = document.createElement('div');
-  el.className = 'stunt-toast';
+  el.className = `stunt-toast${important ? ' important' : ''}`;
   el.textContent = text;
   feed.appendChild(el);
-  setTimeout(() => el.remove(), 1700);
+  setTimeout(() => el.remove(), important ? 2000 : 1300);
 }
 
 let hitmarkerTimer = null;
@@ -135,14 +144,14 @@ function spawnScorePopup(worldPos, text, kind = '') {
   const x = (popupProj.x * 0.5 + 0.5) * vw;
   const y = (-popupProj.y * 0.5 + 0.5) * vh;
   if (x < 16 || x > vw - 16 || y < 56 || y > vh - 70) return;
-  while (layer.children.length >= 6) layer.firstElementChild.remove();
+  while (layer.children.length >= 3) layer.firstElementChild.remove();
   const el = document.createElement('div');
   el.className = `fx-pop${kind ? ' ' + kind : ''}`;
   el.textContent = text;
   el.style.left = `${x.toFixed(0)}px`;
   el.style.top = `${y.toFixed(0)}px`;
   layer.appendChild(el);
-  setTimeout(() => el.remove(), 960);
+  setTimeout(() => el.remove(), 800);
 }
 
 // ============================================================================
@@ -339,7 +348,7 @@ function governorTick(dt) {
       else if (now - GOV.lowSince > 2000 && GOV.level < 3) {
         GOV.lowSince = null;
         governorApplyLevel(GOV.level + 1);
-        showStuntToast('⚡ PERFORMANCE: quality scaled to sustain 60 FPS');
+        console.info('[governor] quality scaled to sustain 60 FPS');
       }
     } else {
       GOV.lowSince = null;
@@ -513,7 +522,7 @@ function renderHangarModal() {
       if (!rbStatus.ready) return;
       sound.init();
       const res = performRebirth();
-      if (res.ok) { sound.playVictoryFanfare(); refreshUpgradesFromProfile(); renderHangarModal(); showStuntToast(`♻️ REBIRTH R${res.rebirths} ACTIVATED!`); }
+      if (res.ok) { sound.playVictoryFanfare(); refreshUpgradesFromProfile(); renderHangarModal(); showStuntToast(`♻️ REBIRTH R${res.rebirths} ACTIVATED!`, true); }
     };
   }
 }
@@ -554,7 +563,7 @@ function onPlayerDamage(hitPos, amount = 22, sourceLabel = 'ANTILUFTSKYTS') {
   sound.playExplosion(0.6, true);
   const aEl = document.getElementById('val-armor');
   if (aEl) aEl.textContent = `${jetArmor}%`;
-  showStuntToast(`⚠️ RAMT AF ${sourceLabel}! SKJOLD ${jetArmor}%`);
+  showStuntToast(`⚠️ RAMT · SKJOLD ${jetArmor}%`, true);
   if (jetArmor <= 0) triggerCrash(S.v3a.copy(STATE.pos), 'cliff', 'flak');
 }
 
@@ -566,14 +575,13 @@ function handleExtraEvent(ev) {
   spawnExplosion(ev.pos, 110, 1.15, ev.kind === 'ferry', false, false);
   sound.playExplosion(1.0, true);
   STATE.shake = Math.max(STATE.shake, 2.4);
-  showStuntToast(`${ev.label} +${ev.pts.toLocaleString()}`);
   triggerFlakIfReady();
 }
 
 function triggerFlakIfReady() {
   if (extras.activateFlak()) {
     document.getElementById('badge-flak')?.classList.remove('hidden');
-    showStuntToast('⚠️ ADVARSEL: ANTILUFTSKYTS AKTIVERET!');
+    showStuntToast('⚠️ ANTILUFTSKYTS AKTIV', true);
   }
 }
 
@@ -591,7 +599,6 @@ function addArcadePoints(basePts, label) {
     cEl.classList.toggle('hidden', comboCount < 2);
     cEl.textContent = `×${mult.toFixed(1)}`;
   }
-  if (label && comboCount >= 2) showStuntToast(`+${pts.toLocaleString()} (×${mult.toFixed(1)}) · ${label}`);
   checkLevelAdvanceUnlock();
 }
 
@@ -607,7 +614,7 @@ function checkLevelAdvanceUnlock() {
         hudAdv.classList.remove('hidden');
         if (!nextLevelUnlockedToast) {
           nextLevelUnlockedToast = true;
-          showStuntToast(currentLevel === 1 ? '🎉 LEVEL 2 LÅST OP: FOLKEMØDET!' : '👑 SECRET BOSS LÅST OP: KRØLLEBØLLE!');
+          showStuntToast(currentLevel === 1 ? '🎉 LEVEL 2 LÅST OP: FOLKEMØDET!' : '👑 SECRET BOSS LÅST OP: KRØLLEBØLLE!', true);
         }
       }
     }
@@ -684,9 +691,6 @@ function deployFlares() {
     addArcadePoints(pts, 'FLARE DEFLECT');
     triggerHitmarker(false);
     spawnScorePopup(STATE.pos.clone().addScaledVector(fwd, 18), `✨ FLARE DEFLECT +${pts}`, 'bonus');
-    showStuntToast(`✨ ${deflected}× TRUSSEL AFLEDT MED FLARES!`);
-  } else {
-    showStuntToast('✨ COUNTERMEASURE FLARES!');
   }
 }
 
@@ -720,7 +724,6 @@ function updatePendingKegs(dt) {
       addArcadePoints(4500, k.label);
       triggerHitmarker(true);
       spawnScorePopup(k.pos, `🔥 CHAIN +4,500`, 'crit');
-      showStuntToast(`🔥 CHAIN BLAST · ${k.label}!`);
       styleHUD.onHit(500, k.label);
       recordArcadeProgress(currentLevel === 2 ? 'folkemodet' : 'v5', 100 - castle.getIntegrity(), castle.getTotalDamageDKK());
     }
@@ -776,7 +779,7 @@ function updateBombs(dt) {
           triggerHitmarker(!!res.isCrit);
           spawnScorePopup(b.pos, res.isCrit ? `💥 2× CRIT +${pts.toLocaleString()}` : `+${pts.toLocaleString()}`, res.isCrit ? 'crit' : '');
         }
-        if (res.bossEnraged) { sound.playBossRoar(); document.getElementById('boss-bar')?.classList.add('enraged'); showStuntToast('🔥 KRØLLEBØLLE ER RASENDE! FASE 2!'); }
+        if (res.bossEnraged) { sound.playBossRoar(); document.getElementById('boss-bar')?.classList.add('enraged'); showStuntToast('🔥 KRØLLEBØLLE ER RASENDE! FASE 2!', true); }
         if (res.bossDefeated) setTimeout(() => triggerCrash(b.pos.clone(), 'castle', 'krollebolle'), 800);
         recordArcadeProgress(currentLevel === 3 ? 'boss' : currentLevel === 2 ? 'folkemodet' : 'v5', 100 - castle.getIntegrity(), castle.getTotalDamageDKK());
       } else if (hitSea) {
@@ -791,12 +794,12 @@ function updateBombs(dt) {
 
 function fireMissile() {
   if (STATE.mode !== 'flying' || STATE.ejected || missileCooldown > 0) return;
-  if (missileReloadTimer > 0) { showStuntToast(`⏳ GENLADER MISSILER (${missileReloadTimer.toFixed(1)}s)...`); return; }
+  if (missileReloadTimer > 0) { showStuntToast('⏳ GENLADER...'); return; }
   sound.init();
   missileCooldown = 0.24;
   missileSide = 1 - missileSide;
   missileAmmo = Math.max(0, missileAmmo - 1);
-  if (missileAmmo === 0) { missileReloadTimer = MISSILE_RELOAD_TIME; showStuntToast('🔄 6 MISSILER AFFYRET · GENLADER (3.2s)'); }
+  if (missileAmmo === 0) { missileReloadTimer = MISSILE_RELOAD_TIME; showStuntToast('🔄 GENLADER MISSILER'); }
   syncAmmoUI();
   const spec = aircraft.getSpec();
   aircraft.root.updateMatrixWorld(true);
@@ -1005,7 +1008,7 @@ function triggerEject() {
   aircraft.parachuteGroup.position.copy(STATE.pilotPos);
   STATE.timeScale = 0.45;
   sound.playMissileLaunch();
-  showStuntToast(t('stuntEject'));
+  showStuntToast(t('stuntEject'), true);
 }
 
 function startPreFlight() {
@@ -1266,7 +1269,7 @@ function updateMissiles(dt) {
   if (missileCooldown > 0) missileCooldown -= dt;
   if (missileReloadTimer > 0) {
     missileReloadTimer = Math.max(0, missileReloadTimer - dt);
-    if (missileReloadTimer === 0) { missileAmmo = MAX_MISSILES; showStuntToast('🚀 MISSILER KLAR (6/6)!'); }
+    if (missileReloadTimer === 0) { missileAmmo = MAX_MISSILES; showStuntToast('🚀 MISSILER KLAR'); }
     syncAmmoUI();
   }
   for (let i = missiles.length - 1; i >= 0; i--) {
@@ -1310,8 +1313,8 @@ function updateMissiles(dt) {
         triggerHitmarker(!!res.isCrit);
         styleHUD.onHit(250, block.zone.toUpperCase());
         STATE.shake = Math.max(STATE.shake, 1.5);
-        if (res.isCrit) { showStuntToast(`💥 KRITISK TRÆFFER 2×! -${res.bossDmg} HP`); spawnScorePopup(pt, `💥 2× CRIT -${res.bossDmg} HP`, 'crit'); }
-        if (res.bossEnraged) { sound.playBossRoar(); document.getElementById('boss-bar')?.classList.add('enraged'); showStuntToast('🔥 KRØLLEBØLLE ER RASENDE! FASE 2!'); }
+        if (res.isCrit) { spawnScorePopup(pt, `💥 2× CRIT -${res.bossDmg} HP`, 'crit'); }
+        if (res.bossEnraged) { sound.playBossRoar(); document.getElementById('boss-bar')?.classList.add('enraged'); showStuntToast('🔥 KRØLLEBØLLE ER RASENDE! FASE 2!', true); }
         if (res.blocksBlasted > 0) { const pts = res.blocksBlasted * 350; addArcadePoints(pts, block.zone.toUpperCase()); if (!res.isCrit) spawnScorePopup(pt, `+${pts.toLocaleString()}`); }
         if (res.bossDefeated) setTimeout(() => triggerCrash(pt, 'castle', 'krollebolle'), 800);
         recordArcadeProgress(currentLevel === 3 ? 'boss' : currentLevel === 2 ? 'folkemodet' : 'v5', 100 - castle.getIntegrity(), castle.getTotalDamageDKK());
@@ -1940,7 +1943,7 @@ async function init() {
   } catch (e) {
     console.error('[v6] Init failed:', e);
     hideLoading();
-    showStuntToast('Opstart fejlede — genindlæs siden.');
+    showStuntToast('Opstart fejlede — genindlæs siden.', true);
   }
 }
 
@@ -2105,7 +2108,6 @@ function toggleFullscreen() {
   } else {
     const on = document.body.classList.toggle('cinema-mode');
     window.scrollTo(0, 1);
-    showStuntToast(on ? '⛶ CINEMA FULLSCREEN ON' : '⛶ FULLSCREEN OFF');
   }
 }
 
