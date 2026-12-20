@@ -654,7 +654,6 @@ export async function createWorld(scene, renderer, textures = null) {
     applyWeather: null,
     update: null,
   };
-  worldBuffer.weather = 'golden';
 
   const hemiLight = new THREE.HemisphereLight(0xbce2ff, 0x454f3c, 0.82);
   scene.add(hemiLight);
