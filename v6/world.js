@@ -497,7 +497,7 @@ function createBalticSea(scene, world) {
         vec3 col = mix(baseCol, envRefl, clamp(fresnel * 0.92, 0.04, 0.94));
 
         // Real-time planar reflector (cliffs, jets) layered on top
-        if (uUseReflector > 0.5 && uReflectionMap != null) {
+        if (uUseReflector > 0.5) {
           vec3 reflUV = vec3(R.x * 0.5 + 0.5, R.z * 0.5 + 0.5, 1.0);
           vec3 planarRefl = texture2D(uReflectionMap, reflUV.xy).rgb;
           col = mix(col, planarRefl, fresnel * uUseReflector * 0.5);
@@ -731,7 +731,6 @@ export async function createWorld(scene, renderer, textures = null) {
     envSea.material.color.copy(p.waterDeep);
     if (currentEnvRT) {
       currentEnvRT.dispose();
-      pmrem.disposeRenderTarget(currentEnvRT);
     }
     currentEnvRT = pmrem.fromScene(envScene, 0.035);
     scene.environment = currentEnvRT.texture;
@@ -789,14 +788,13 @@ export async function createWorld(scene, renderer, textures = null) {
     try {
       const hdrUrl = HDR_ROOT + presetKey + '.hdr';
       const hdr = await new Promise((resolve, reject) => {
-        new RGBELoader().load(hdr, resolve, undefined, reject);
+        new RGBELoader().load(hdrUrl, resolve, undefined, reject);
       });
       hdr.mapping = THREE.EquirectangularReflectionMapping;
       envScene.background = hdr;
       envScene.environment = hdr;
       if (currentEnvRT) {
         currentEnvRT.dispose();
-        pmrem.disposeRenderTarget(currentEnvRT);
       }
       currentEnvRT = pmrem.fromScene(envScene, 0.035);
       scene.environment = currentEnvRT.texture;
