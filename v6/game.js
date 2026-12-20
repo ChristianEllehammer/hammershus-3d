@@ -6,7 +6,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { SoundEngine } from './audio.js?v=23';
-import { createWorld, getTerrainHeight } from './world.js?v=25';
+import { createWorld, getTerrainHeight } from './world.js?v=26';
 import { createHammershus } from './castle.js';
 import { createFolkemodet, getFolkemodetTerrainHeight } from './folkemodet.js?v=23';
 import { createKrollebolleBoss, getBossTerrainHeight } from './krollebolle.js?v=23';

@@ -2,8 +2,9 @@ import * as THREE from 'three';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 import {
-  loadPBRSet, preloadPBR, getPBRSet, PBR_ROOT, HDR_ROOT, createGraniteCliffTexture,
-} from './pbr.js?v=23';
+  loadPBRSet, preloadPBR, getPBRSet, PBR_ROOT, HDR_ROOT,
+  createGraniteCliffTexture, createSunFlareTexture, createGodRayTexture, createCloudSpriteTexture,
+} from './pbr.js?v=25';
 
 // ============================================================================
 // Deterministic Northern Bornholm Topography
