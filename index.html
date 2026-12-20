@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./launcher.css?v=21" />
+  <link rel="stylesheet" href="./launcher.css?v=22" />
 </head>
 <body>
   <div class="ambient-bg" aria-hidden="true"></div>
@@ -21,6 +21,7 @@
       </a>
 
       <nav class="header-nav" aria-label="Primary">
+        <a class="nav-link" href="#engines">V6 Engines</a>
         <a class="nav-link" href="#campaign">Campaign</a>
         <a class="nav-link" href="#leaderboard">High Scores</a>
         <a class="nav-link" href="#bonus">Bonus Modes</a>
@@ -49,13 +50,28 @@
           Walk the runway in full Lidl kit, take off over Bornholm, and fly through Hammershus, Folkemødet, and Krøllebølle.
         </p>
         <div class="hero-actions">
-          <a class="btn-primary" href="./v5/">
+          <a class="btn-primary" href="./v6-ultra/">
             <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M3.5 2.3a.8.8 0 0 1 1.2-.7l9 5.7a.8.8 0 0 1 0 1.4l-9 5.7a.8.8 0 0 1-1.2-.7V2.3Z"/></svg>
-            Play Now
+            Play v6 ULTRA (WebGPU)
           </a>
+          <a class="btn-ghost" href="./v5/">Play V5 (Three.js)</a>
           <a class="btn-ghost" href="#leaderboard">🏆 High Scores</a>
         </div>
       </div>
+    </section>
+
+    <!-- Section 0: Next-Gen V6 Engine Ports (Babylon WebGPU ULTRA / Babylon.js / PlayCanvas) -->
+    <section class="section" id="engines" aria-labelledby="engines-heading">
+      <div class="section-head">
+        <div>
+          <p class="section-kicker">NEXT-GEN ENGINE LAB · V6</p>
+          <h2 class="section-title" id="engines-heading">3 Next-Gen V6 Engines</h2>
+        </div>
+        <p class="section-sub">
+          Full zero-build WebGPU &amp; WebGL2 ports of Hammershus 3D sharing your XP, Hangar upgrades, Rebirths &amp; global highscores.
+        </p>
+      </div>
+      <div class="card-grid" id="grid-engines"></div>
     </section>
 
     <!-- Section 1: 3-Level Bornholm Campaign -->
@@ -154,6 +170,6 @@
     </div>
   </footer>
 
-  <script type="module" src="./launcher.js?v=21"></script>
+  <script type="module" src="./launcher.js?v=22"></script>
 </body>
 </html>

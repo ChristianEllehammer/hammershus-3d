@@ -1,7 +1,43 @@
 import { filterScores, syncLeaderboard, levelLabel, escapeHtml } from './v5/leaderboard.js?v=19';
 import { loadPilotProfile, getRankInfo, getLadderTierSpec, UPGRADE_DEFS } from './v5/progression.js?v=21';
 
-const ASSET_VER = '21';
+const ASSET_VER = '22';
+
+const V6_ENGINES = [
+  {
+    id: 'v6-ultra',
+    era: '⚡ WEBGPU ULTRA',
+    isNew: true,
+    featured: true,
+    title: 'v6 ULTRA (WebGPU)',
+    desc: 'Babylon.js WebGPU showcase: 4-cascade shadows, volumetric god rays, Gerstner Baltic Sea + shoreline & ferry wake foam, wet runway mirror reflections, GPU particles, SSAO2 & Mach motion blur.',
+    mechanic: 'WebGPU · ULTRA/MOBILE · 60 FPS',
+    href: './v6-ultra/',
+    thumb: './thumbs/v6-ultra.jpg',
+  },
+  {
+    id: 'v6-babylon',
+    era: 'BABYLON.JS',
+    isNew: true,
+    featured: true,
+    title: 'v6 Babylon.js',
+    desc: 'Full zero-build Babylon.js 7.39 WebGPU/WebGL2 port with ACES tone mapping, 2048px cascaded shadows, sun god rays, TrailMesh vortices & Shift+I Inspector.',
+    mechanic: 'Babylon 7 · ACES · Inspector',
+    href: './v6-babylon/',
+    thumb: './thumbs/v6-babylon.jpg',
+  },
+  {
+    id: 'v6-playcanvas',
+    era: 'PLAYCANVAS',
+    isNew: true,
+    featured: true,
+    title: 'v6 PlayCanvas',
+    desc: 'Code-first PlayCanvas Engine 2.5 port with clustered dynamic lighting, PMREM env atlas, hardware-instanced debris & silky 60 FPS mobile flight.',
+    mechanic: 'PlayCanvas 2.5 · Clustered Lights',
+    href: './v6-playcanvas/',
+    thumb: './thumbs/v6-playcanvas.jpg',
+  },
+];
 
 const CAMPAIGN = [
   {
@@ -84,9 +120,19 @@ const EVOLUTION = [
 
 const CHANGELOG = [
   {
-    ver: 'v5.9',
-    tag: 'LATEST · LADDER & REBIRTHS',
+    ver: 'v6.0',
+    tag: 'LATEST · 3 NEXT-GEN ENGINES',
     latest: true,
+    title: 'v6 ULTRA (WebGPU), Babylon.js & PlayCanvas Ports',
+    items: [
+      'New v6 ULTRA (WebGPU): adaptive ULTRA/MOBILE Babylon.js WebGPU showcase with 4-cascade shadows, volumetric sun god rays, Gerstner wave Baltic Sea with shoreline & Færgen foam wake, wet Runway 09 mirror reflections, GPU particles, SSAO2, and Mach motion blur.',
+      'New v6 Babylon.js & v6 PlayCanvas: complete zero-build ESM engine ports featuring all 3 aircraft, 3D Fighter Cockpit w/ Lidl freshener, all 3 Bornholm maps, Lidl runway preflight, predictive AA Flak, and 60 FPS mobile support.',
+      '100% shared progression: your Pilot XP, 10 Bornholm Ranks, Coins, Hangar Upgrades, Ladder Tiers, Rebirths, and Global Cloud Highscores sync seamlessly across V5 and all three V6 engines.',
+    ],
+  },
+  {
+    ver: 'v5.9',
+    tag: 'LADDER & REBIRTHS',
     title: 'Harder Combat, Infinite Ladder Tiers & Rebirth Prestige',
     items: [
       'Infinite Ladder Difficulty Progression (Tier 1 Kadet → Veteran → Elite → Mareridt → Helvede → Apokalypse → Tier 50): clearing your highest tier unlocks the next with bigger score/XP/coin multipliers.',
@@ -215,7 +261,15 @@ function buildCard(item) {
 
   const stage = document.createElement('div');
   stage.className = 'card-stage';
-  stage.appendChild(createLoopVideo(item.clip, item.thumb));
+  if (item.clip) {
+    stage.appendChild(createLoopVideo(item.clip, item.thumb));
+  } else {
+    const img = document.createElement('img');
+    img.src = `${item.thumb}?v=${ASSET_VER}`;
+    img.alt = item.title;
+    img.loading = 'lazy';
+    stage.appendChild(img);
+  }
 
   const era = document.createElement('span');
   era.className = 'era-pill' + (item.isNew ? ' is-new' : '');
@@ -264,6 +318,9 @@ if (heroMedia) {
   heroMedia.appendChild(hv);
   safePlay(hv);
 }
+
+const gEngines = document.getElementById('grid-engines');
+if (gEngines) V6_ENGINES.forEach((item) => gEngines.appendChild(buildCard(item)));
 
 const gCamp = document.getElementById('grid-campaign');
 if (gCamp) CAMPAIGN.forEach((item) => gCamp.appendChild(buildCard(item)));

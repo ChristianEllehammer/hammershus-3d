@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Hammershus 3D · V6 ULTRA WebGPU Showcase</title>
+  <meta name="description" content="Next-Gen Babylon.js WebGPU ULTRA Showcase — Flyv F-22 jagerfly over Østersøen mod Hammershus, Folkemødet og Krøllebølle uden minimumshøjde." />
+  <meta name="theme-color" content="#091522" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230d2330'/%3E%3Cpath d='M16 44V26h6v5h5v-9h10v9h5v-5h6v18z' fill='%23d8c4a0'/%3E%3Cpath d='M10 19l44 10-16 6-4 10-6-9-18-17z' fill='%23ef4444'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="style.css?v=22" />
+  <script type="importmap">
+  {
+    "imports": {
+      "@babylonjs/core": "https://cdn.jsdelivr.net/npm/@babylonjs/core@7.39.0/+esm",
+      "@babylonjs/materials": "https://cdn.jsdelivr.net/npm/@babylonjs/materials@7.39.0/+esm"
+    }
+  }
+  </script>
+</head>
+<body>
+  <canvas id="scene"></canvas>
+
+  <!-- Style-Specific Game HUD Mount -->
+  <div id="style-hud" class="style-hud" aria-hidden="true"></div>
+
+  <!-- Impact Flash, Damage Flash & Speed Vignette -->
+  <div id="impact-flash" class="impact-flash" aria-hidden="true"></div>
+  <div id="damage-vignette" class="damage-vignette" aria-hidden="true"></div>
+  <div id="speed-vignette" class="speed-vignette" aria-hidden="true"></div>
+
+  <!-- Secret Boss Health Bar (visible ONLY on Level 3 Krøllebølle) -->
+  <div id="boss-bar" class="boss-bar hidden" aria-live="polite">
+    <div class="boss-bar-head">
+      <span>👑 KRØLLEBØLLE · BORNHOLMS TROLD</span>
+      <strong id="boss-hp-txt">100%</strong>
+    </div>
+    <div class="boss-bar-track"><div id="boss-hp-fill" class="boss-bar-fill"></div></div>
+  </div>
+
+  <!-- Live 3D-Projected Floating Score Popups & Incoming Threat Indicators -->
+  <div id="fx-popups" class="fx-popups" aria-hidden="true"></div>
+  <div id="threat-ring" class="threat-ring hidden" aria-hidden="true"></div>
+
+  <!-- Hitmarker Crosshair Flash -->
+  <div id="hitmarker" class="hitmarker" aria-hidden="true">
+    <span></span><span></span><span></span><span></span>
+  </div>
+
+  <!-- Live Stunt Feed -->
+  <div id="stunt-feed" class="stunt-feed" aria-live="polite"></div>
+
+  <!-- Clean Top-Left Back Button (Always visible on menu & flight, never clashes!) -->
+  <a id="btn-back-menu" class="back-pill" href="../">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+    <span id="ver-active-pill">All Editions</span>
+  </a>
+
+  <!-- Aviation True-Horizon Pitch Ladder -->
+  <div id="flight-hud-center" class="flight-hud-center hidden" aria-hidden="true">
+    <div class="pitch-mask">
+      <div id="horizon-bars" class="pitch-ladder">
+        <div class="pl-rung pl-climb" data-deg="30"><span>+30</span><i></i><i></i><span>+30</span></div>
+        <div class="pl-rung pl-climb" data-deg="20"><span>+20</span><i></i><i></i><span>+20</span></div>
+        <div class="pl-rung pl-climb" data-deg="10"><span>+10</span><i></i><i></i><span>+10</span></div>
+        <div class="pl-horizon" data-deg="0"><span>0°</span><b></b><b></b><span>0°</span></div>
+        <div class="pl-rung pl-dive" data-deg="-10"><span>-10</span><i></i><i></i><span>-10</span></div>
+        <div class="pl-rung pl-dive" data-deg="-20"><span>-20</span><i></i><i></i><span>-20</span></div>
+        <div class="pl-rung pl-dive" data-deg="-30"><span>-30</span><i></i><i></i><span>-30</span></div>
+      </div>
+    </div>
+    <div class="boresight"></div>
+    <div id="pitch-readout" class="pitch-readout">0°</div>
+  </div>
+
+  <!-- Live Enemy Tactical Markers Layer -->
+  <div id="enemy-markers" class="enemy-markers hidden" aria-hidden="true"></div>
+
+  <!-- Compact Primary Target Lock Reticle -->
+  <div id="reticle" class="reticle hidden" aria-hidden="true">
+    <div class="reticle-diamond"></div>
+    <div class="reticle-label">
+      <span id="reticle-dist">320 m</span>
+    </div>
+  </div>
+
+  <!-- Pre-Flight 3rd-Person Lidl Drip Runway UI -->
+  <div id="preflight-ui" class="preflight-ui hidden">
+    <div class="pf-pill" id="pf-prompt">🚶 Gå hen til flyet</div>
+    <button id="btn-pf-skip" class="pf-skip" type="button">Spring over</button>
+    <button id="btn-pf-board" class="pf-board hidden" type="button">🔧 Løsn bolte &amp; stig ombord</button>
+  </div>
+
+  <!-- Zero-Overlap Top HUD -->
+  <header id="hud" class="hud hidden">
+    <div class="hud-left">
+      <div class="live-prog-pill" id="live-prog-pill">
+        <span class="lp-tier" id="hud-tier-tag">T1</span>
+        <span class="lp-sep"></span>
+        <span class="lp-score">⭐ <strong id="hud-live-score">0</strong></span>
+        <span class="lp-sep"></span>
+        <span class="lp-dmg">
+          <span class="lp-dmg-txt" id="hud-live-dmg">0%</span>
+          <span class="lp-bar"><i id="hud-live-dmg-fill"></i></span>
+        </span>
+        <span class="lp-combo hidden" id="badge-combo">×1.5</span>
+      </div>
+      <div class="sub-badges">
+        <span class="mini-badge mini-flak hidden" id="badge-flak">⚠️ FLAK <span id="val-armor">100%</span></span>
+        <button id="btn-next-level-hud" class="mini-badge mini-advance hidden" type="button">▶ NÆSTE LEVEL</button>
+      </div>
+    </div>
+
+    <!-- Clean 4-icon top-right bar (never overlapped!): Fullscreen, Reset, Sound, Options -->
+    <div class="hud-right">
+      <button id="btn-fullscreen" class="circle-btn" title="Fullscreen (V)" aria-label="Fullscreen">⛶</button>
+      <button id="btn-reset-hud" class="circle-btn" title="Reset (R)" aria-label="Reset">
+        <svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+      </button>
+      <button id="btn-mute" class="circle-btn" title="Sound" aria-label="Mute">🔊</button>
+      <button id="btn-settings" class="circle-btn" title="Options" aria-label="Options">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.66 0-1.25.4-1.51 1z"/></svg>
+      </button>
+
+      <!-- Clean Collapsible Options Popover -->
+      <div id="settings-popover" class="settings-popover hidden">
+        <button id="btn-graphics-tier" class="pop-row active">
+          <span data-i18n="graphicsLabel">Grafik</span>
+          <strong id="hud-graphics-val">ULTRA</strong>
+        </button>
+        <button id="btn-plane-cycle" class="pop-row">
+          <span data-i18n="planeLabel">Fly</span>
+          <strong id="hud-plane-name">F-22 Stealth</strong>
+        </button>
+        <button id="btn-cam" class="pop-row">
+          <span data-i18n="camLabel">Kamera (C)</span>
+          <strong id="hud-cam-name">Bagfra</strong>
+        </button>
+        <button id="btn-weather" class="pop-row">
+          <span data-i18n="weatherLabel">Vejr</span>
+          <strong id="hud-weather-icon">☀️</strong>
+        </button>
+        <button id="btn-autodive" class="pop-row">
+          <span data-i18n="autoDive">Auto-sigt på borg</span>
+          <strong id="autodive-state">OFF</strong>
+        </button>
+        <button id="btn-slomo-hud" class="pop-row">
+          <span data-i18n="slomoBtn">Slow-Mo (T)</span>
+          <strong id="slomo-state">OFF</strong>
+        </button>
+        <button id="btn-invert-y" class="pop-row active">
+          <span data-i18n="invertYLabel">Y-akse (I)</span>
+          <strong id="invert-y-state">Inverteret</strong>
+        </button>
+        <button id="btn-lang" class="pop-row">
+          <span data-i18n="langLabel">Sprog</span>
+          <strong id="hud-lang-val">EN</strong>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Clean Desktop Flight Action Bar (Bottom-Center) -->
+  <div id="action-dock" class="action-dock hidden">
+    <button id="btn-fire-desk" class="dock-btn dock-primary">🚀 <span id="desk-ammo-lbl">Missil (6/6)</span> <kbd>F</kbd></button>
+    <button id="btn-carpet-desk" class="dock-btn">💣 <span data-i18n="carpetLbl">Tæppe 5×</span> <kbd>G</kbd></button>
+    <button id="btn-flare-desk" class="dock-btn dock-flare">✨ <span data-i18n="flareLbl">Flares</span> <kbd>Q</kbd></button>
+    <button id="btn-slomo-dock" class="dock-btn dock-slomo">⏱ <span>Slow-Mo</span> <kbd>T</kbd></button>
+    <button id="btn-eject-hud" class="dock-btn dock-danger">🪂 <span data-i18n="ejectBtn">Eject</span> <kbd>E</kbd></button>
+  </div>
+
+  <!-- Mobile / Touch Controls: Primary Missile bottom-right, Mach & Slow-Mo small circles right above it! -->
+  <div id="touch-ui" class="touch-ui hidden">
+    <div id="stick-zone" class="stick-zone">
+      <div class="stick-base">
+        <div id="stick-knob" class="stick-knob"></div>
+      </div>
+    </div>
+    <div class="touch-actions-grid">
+      <div class="touch-side-col">
+        <button id="btn-eject-touch" class="action-circle mini-act eject-circle" aria-label="Eject">🪂</button>
+        <button id="btn-flare-touch" class="action-circle mini-act flare-circle" aria-label="Countermeasure Flares">✨</button>
+        <button id="btn-carpet-touch" class="action-circle mini-act carpet-circle" aria-label="Carpet Bomb">💣</button>
+      </div>
+      <div class="touch-main-col">
+        <div class="touch-secondary-row">
+          <button id="btn-boost-touch" class="action-circle sec-round boost-sec" aria-label="Mach Boost">⚡</button>
+          <button id="btn-slomo-touch" class="action-circle sec-round slomo-circle" aria-label="Slow-Mo">⏱</button>
+        </div>
+        <button id="btn-fire-touch" class="action-circle primary-missile" aria-label="Fire Missile">
+          <span class="pm-ico">🚀</span>
+          <span class="pm-ammo" id="touch-ammo-lbl">6/6</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Clean Focused Launch Card -->
+  <section id="start-overlay" class="overlay">
+    <div class="card start-card">
+      <div class="card-top-bar">
+        <span class="eyebrow" id="start-eyebrow">BABYLON.JS WEBGPU · ULTRA SHOWCASE</span>
+        <div class="weather-pills" role="group" aria-label="Weather">
+          <button class="w-pill active" data-weather="golden" title="Golden Hour">☀️</button>
+          <button class="w-pill" data-weather="sunset" title="Sunset">🌅</button>
+          <button class="w-pill" data-weather="storm" title="Storm">⛈️</button>
+        </div>
+      </div>
+
+      <h1 id="start-title">Hammershus <span>3D</span></h1>
+
+      <!-- Compact Pilot Rank, XP & Hangar Upgrades Strip -->
+      <div class="pilot-strip" id="start-pilot-strip">
+        <div class="pilot-strip-info">
+          <div class="pilot-strip-top">
+            <span class="pilot-rank-badge" id="start-rank-lbl">🧢 LVL 1 · Lidl Rekrut</span>
+            <span class="pilot-coins" id="start-coins-lbl">🪙 0</span>
+          </div>
+          <div class="pilot-xp-track"><div class="pilot-xp-fill" id="start-xp-fill"></div></div>
+        </div>
+        <button id="btn-open-hangar-start" class="btn-hangar" type="button">
+          🛠️ <span data-i18n="hangarBtn">Hangar</span>
+          <i class="hangar-dot hidden" id="hangar-dot-start"></i>
+        </button>
+      </div>
+
+      <p class="subtitle" id="start-subtitle" data-i18n="startSub">
+        Ingen minimumshøjde. Vælg bane, sværhedsgrad og fly — og let fra Bornholms landingsbane.
+      </p>
+
+      <div class="map-picker map-picker-3" role="radiogroup" aria-label="Map Level">
+        <button class="map-card active" data-level="1" type="button">
+          <span class="map-tag">LEVEL 1</span>
+          <strong>🏰 Hammershus</strong>
+          <small>Borg · Færge · Keramik</small>
+        </button>
+        <button class="map-card" data-level="2" type="button">
+          <span class="map-tag map-tag-2">LEVEL 2</span>
+          <strong>⛵ Folkemødet</strong>
+          <small>Allinge · Domen · Skibe</small>
+        </button>
+        <button class="map-card map-card-boss" data-level="3" type="button">
+          <span class="map-tag map-tag-3">BOSS</span>
+          <strong>👑 Krøllebølle</strong>
+          <small>Bornholms Kongetrold</small>
+        </button>
+      </div>
+
+      <!-- Ladder Difficulty Tier Stepper (Clear highest tier to unlock next!) -->
+      <div class="ladder-bar" id="ladder-bar" aria-label="Ladder Difficulty Tier">
+        <button id="btn-tier-prev" class="tier-step" type="button" aria-label="Lower Tier">◀</button>
+        <div class="ladder-center">
+          <div class="ladder-top">
+            <strong id="ladder-title">🔥 TIER 1 · KADET</strong>
+            <span class="ladder-mult" id="ladder-mult">1.0× SCORE</span>
+          </div>
+          <div class="ladder-meta" id="ladder-meta">Clear 40% · Flak 18 dmg · Boss 1.0×</div>
+        </div>
+        <button id="btn-tier-next" class="tier-step" type="button" aria-label="Higher Tier">▶</button>
+      </div>
+
+      <div class="plane-picker" role="radiogroup" aria-label="Aircraft">
+        <button class="plane-card active" data-plane="jet">
+          <span class="plane-icon">✈️</span>
+          <strong data-i18n="planeJet">F-22 Stealth</strong>
+          <small data-i18n="planeJetDesc">Mach 1 · Missiler</small>
+        </button>
+        <button class="plane-card" data-plane="prop">
+          <span class="plane-icon">🛩️</span>
+          <strong data-i18n="planeProp">Sportsfly</strong>
+          <small data-i18n="planePropDesc">Adræt · Stunts</small>
+        </button>
+        <button class="plane-card" data-plane="heavy">
+          <span class="plane-icon">🛫</span>
+          <strong data-i18n="planeHeavy">Tungt Fly</strong>
+          <small data-i18n="planeHeavyDesc">Maks. skade</small>
+        </button>
+      </div>
+
+      <div class="start-actions">
+        <button id="btn-start" class="btn-primary" data-i18n="startBtn">▶ Start flyvetur</button>
+        <button id="btn-lang-start" class="btn-ghost">English</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Impact / Result Overlay (NO Keep Rubble / Fortsæt på ruiner!) -->
+  <section id="result-overlay" class="overlay result-overlay hidden">
+    <div class="card result-card">
+      <div class="result-badges-row">
+        <div class="result-badge" id="result-badge">💥 MANTELTÅRNET RAMT!</div>
+        <div class="result-badge result-ach hidden" id="result-ach">🏆 NY REKORD</div>
+      </div>
+      <h2 id="result-title">Hammershus er jævnet med jorden!</h2>
+      <p id="result-desc" class="subtitle"></p>
+
+      <div class="result-grid result-grid-4">
+        <div class="result-stat">
+          <span class="stat-label" data-i18n="destruction">ØDELAGT</span>
+          <strong id="res-dmg">82%</strong>
+        </div>
+        <div class="result-stat">
+          <span class="stat-label">SCORE</span>
+          <strong id="res-score">0</strong>
+        </div>
+        <div class="result-stat">
+          <span class="stat-label" data-i18n="impactSpeed">FART</span>
+          <strong id="res-speed">720 km/t</strong>
+        </div>
+        <div class="result-stat">
+          <span class="stat-label" data-i18n="damageCost">SKADE</span>
+          <strong id="res-dkk">48,2 M KR.</strong>
+        </div>
+      </div>
+      <div id="res-bonuses" class="res-bonuses hidden"></div>
+
+      <!-- XP, Rank Progress & Coins Earned Card -->
+      <div class="xp-reward-box" id="xp-reward-box">
+        <div class="xp-reward-head">
+          <span class="xp-rank-name" id="res-rank-lbl">🧢 LVL 1 · Lidl Rekrut</span>
+          <div class="xp-gains">
+            <span class="xp-gain-pill" id="res-xp-gain">+0 XP</span>
+            <span class="coin-gain-pill" id="res-coin-gain">+0 🪙</span>
+          </div>
+        </div>
+        <div class="pilot-xp-track xp-track-lg"><div class="pilot-xp-fill" id="res-xp-fill"></div></div>
+        <div class="xp-reward-foot">
+          <span id="res-xp-sub">0 / 600 XP</span>
+          <span class="lvlup-pill hidden" id="res-lvlup-pill">🎉 LEVEL UP! +500 🪙</span>
+        </div>
+      </div>
+
+      <!-- High Score Name Entry / Skip -->
+      <div id="score-submit-box" class="score-submit-box">
+        <div class="score-grade" id="res-grade">A</div>
+        <input id="player-name-input" class="name-input" type="text" maxlength="18" placeholder="Dit navn til High Score..." autocomplete="nickname" />
+        <button id="btn-save-score" class="btn-save-score" type="button">Gem</button>
+        <button id="btn-skip-score" class="btn-skip-score" type="button">Spring over</button>
+      </div>
+
+      <!-- Inline High Score Leaderboard (Today / Week / Month / All Time) -->
+      <div id="result-lb" class="result-lb hidden">
+        <div class="lb-tabs" id="res-lb-tabs">
+          <button class="lb-tab active" data-period="today" type="button">I dag</button>
+          <button class="lb-tab" data-period="week" type="button">Uge</button>
+          <button class="lb-tab" data-period="month" type="button">Måned</button>
+          <button class="lb-tab" data-period="all" type="button">Alle</button>
+        </div>
+        <div id="res-lb-rows" class="lb-rows"></div>
+      </div>
+
+      <div class="result-actions">
+        <button id="btn-advance-result" class="btn-advance hidden" type="button">⛵ Næste Level: Folkemødet →</button>
+        <div class="result-actions-row">
+          <button id="btn-rebuild" class="btn-primary" data-i18n="rebuildBtn">Spil igen (R)</button>
+          <button id="btn-open-hangar-res" class="btn-secondary btn-hangar-res" type="button">
+            🛠️ <span data-i18n="hangarBtn">Hangar</span>
+            <i class="hangar-dot hidden" id="hangar-dot-res"></i>
+          </button>
+          <button id="btn-runway-again" class="btn-secondary" data-i18n="runwayBtn">🚶 Bane</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Hangar & Aircraft Upgrades Modal -->
+  <section id="hangar-overlay" class="overlay hangar-overlay hidden" aria-label="Aircraft Upgrades Hangar">
+    <div class="card hangar-card">
+      <div class="hangar-head">
+        <div>
+          <span class="eyebrow">BORNHOLM HANGAR · UPGRADES</span>
+          <h2 id="hangar-title">🛠️ Fly-Opgraderinger</h2>
+        </div>
+        <button id="btn-close-hangar" class="hangar-close" type="button" aria-label="Close Hangar">✕</button>
+      </div>
+
+      <div class="hangar-wallet">
+        <div class="hw-rank">
+          <strong id="hangar-rank-lbl">🧢 LVL 1 · Lidl Rekrut</strong>
+          <div class="pilot-xp-track"><div class="pilot-xp-fill" id="hangar-xp-fill"></div></div>
+        </div>
+        <div class="hw-coins">
+          <span class="hw-coin-val" id="hangar-coins-lbl">🪙 0</span>
+        </div>
+      </div>
+
+      <div class="upgrade-grid" id="upgrade-grid"></div>
+
+      <!-- ♻️ REBIRTH / PRESTIGE CARD -->
+      <div class="rebirth-box" id="hangar-rebirth-box">
+        <div class="rb-head">
+          <div>
+            <strong id="rb-title">♻️ REBIRTH · PRESTIGE</strong>
+            <span class="rb-badge" id="rb-count-badge">R0</span>
+          </div>
+          <span class="rb-perm" id="rb-perm-lbl">Permanent: 1.00× Bonus · 1.00× Skade</span>
+        </div>
+        <p class="rb-desc" id="rb-desc">Nulstil XP, mønter &amp; opgraderinger for +35% permanent Score/XP/🪙 og +15% skade for evigt (beholder Ladder Tiers!).</p>
+        <button id="btn-do-rebirth" class="btn-rebirth" type="button" disabled>🔒 Kræver LVL 4 eller Tier 2</button>
+      </div>
+
+      <button id="btn-hangar-done" class="btn-primary hangar-done-btn" type="button">✓ Tilbage</button>
+    </div>
+  </section>
+
+  <script type="module" src="game.js?v=22"></script>
+</body>
+</html>

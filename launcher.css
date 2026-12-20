@@ -590,7 +590,8 @@ a:focus-visible, button:focus-visible {
   overflow: hidden;
 }
 
-.card-stage video {
+.card-stage video,
+.card-stage img {
   width: 100%;
   height: 100%;
   object-fit: cover;
@@ -598,7 +599,8 @@ a:focus-visible, button:focus-visible {
   transition: transform 0.35s ease;
 }
 
-.game-card:hover .card-stage video { transform: scale(1.03); }
+.game-card:hover .card-stage video,
+.game-card:hover .card-stage img { transform: scale(1.03); }
 
 .era-pill {
   position: absolute;
