@@ -5,23 +5,24 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
-import { SoundEngine } from './audio.js?v=23';
-import { createWorld, getTerrainHeight } from './world.js?v=26';
+import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
+import { SoundEngine } from './audio.js?v=40';
+import { createWorld, getTerrainHeight } from './world.js?v=40';
 import { createHammershus } from './castle.js';
-import { createFolkemodet, getFolkemodetTerrainHeight } from './folkemodet.js?v=23';
-import { createKrollebolleBoss, getBossTerrainHeight } from './krollebolle.js?v=23';
-import { createBornholmExtras } from './extras.js?v=23';
-import { createRunwayPreFlight } from './runway.js?v=23';
-import { saveScore, syncLeaderboard, filterScores, getSavedPlayerName, levelLabel, computeGrade, escapeHtml } from './leaderboard.js?v=23';
+import { createFolkemodet, getFolkemodetTerrainHeight } from './folkemodet.js?v=40';
+import { createKrollebolleBoss, getBossTerrainHeight } from './krollebolle.js?v=40';
+import { createBornholmExtras } from './extras.js?v=40';
+import { createRunwayPreFlight } from './runway.js?v=40';
+import { saveScore, syncLeaderboard, filterScores, getSavedPlayerName, levelLabel, computeGrade, escapeHtml } from './leaderboard.js?v=40';
 import {
   UPGRADE_DEFS, loadPilotProfile, setSelectedTier, getLadderTierSpec,
   getRankInfo, getRebirthBonuses, getRebirthStatus, performRebirth,
   getUpgradeMultipliers, canAffordAnyUpgrade, buyUpgrade, awardMissionProgress,
-} from './progression.js?v=23';
-import { createAircraftManager } from './aircraft.js?v=23';
-import { createSmokeFireTexture } from './pbr.js?v=23';
-import { preloadPBR, getPBRSet } from './pbr.js?v=23';
-import { getActiveStyleId, applyStyleToWorld, initStyleHUD, GAME_STYLES } from './styles.js?v=23';
+} from './progression.js?v=40';
+import { createAircraftManager } from './aircraft.js?v=40';
+import { createSmokeFireTexture } from './pbr.js?v=40';
+import { preloadPBR, getPBRSet } from './pbr.js?v=40';
+import { getActiveStyleId, applyStyleToWorld, initStyleHUD, GAME_STYLES } from './styles.js?v=40';
 
 // ============================================================================
 // Localization (DA / EN) — identical to v5
@@ -187,15 +188,21 @@ composer.addPass(new RenderPass(scene, camera));
 // Ground-Truth Ambient Occlusion (Desktop ULTRA only; governor may switch it off)
 let gtaoPass = null;
 const WANT_GTAO = true;
-gtaoPass = new GTAOPass(scene, camera, false, false);
+gtaoPass = new GTAOPass(
+  scene, camera,
+  Math.max(1, Math.floor(window.innerWidth * maxDPR)),
+  Math.max(1, Math.floor(window.innerHeight * maxDPR)),
+  undefined,
+  { radius: 4.5, distanceExponent: 1.2, thickness: 2.4, scale: 1.15, samples: 16, distanceFallOff: 1.0 },
+  { lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 4, radiusExponent: 1, rings: 2, samples: 16 }
+);
 gtaoPass.enabled = false; // enabled by governor based on mode
-gtaoPass.radius = 8;
-gtaoPass.sampleDistance = 0.005;
+gtaoPass.blendIntensity = 0.9;
 composer.addPass(gtaoPass);
 
 const bloomPass = new UnrealBloomPass(
   new THREE.Vector2(Math.max(256, Math.floor(window.innerWidth * 0.5)), Math.max(256, Math.floor(window.innerHeight * 0.5))),
-  0.34, 0.62, 0.94
+  0.24, 0.5, 1.45
 );
 composer.addPass(bloomPass);
 
@@ -204,7 +211,7 @@ const CinematicShader = {
     tDiffuse: { value: null }, uResolution: { value: new THREE.Vector2(window.innerWidth, window.innerHeight) },
     uTime: { value: 0 }, uChromatic: { value: 0.0007 }, uVignette: { value: 0.25 },
     uSaturation: { value: 1.15 }, uContrast: { value: 1.07 }, uPixelSize: { value: 1.0 },
-    uStyleMode: { value: 0.0 }, uScanlines: { value: 0.0 },
+    uStyleMode: { value: 0.0 }, uScanlines: { value: 0.0 }, uSpeedBlur: { value: 0.0 },
   },
   vertexShader: `
     varying vec2 vUv;
@@ -224,6 +231,7 @@ const CinematicShader = {
     uniform float uPixelSize;
     uniform float uStyleMode;
     uniform float uScanlines;
+    uniform float uSpeedBlur;
     varying vec2 vUv;
     float rand(vec2 co) { return fract(sin(dot(co.xy, vec2(12.9898, 78.233))) * 43758.5453); }
     void main() {
@@ -238,7 +246,20 @@ const CinematicShader = {
       float r = texture2D(tDiffuse, uv + offset).r;
       float g = texture2D(tDiffuse, uv).g;
       float b = texture2D(tDiffuse, uv - offset).b;
-      vec3 col = vec3(r, g, b);
+      vec3 sharpCol = vec3(r, g, b);
+      vec3 col = sharpCol;
+      if (uSpeedBlur > 0.002) {
+        vec3 acc = vec3(0.0);
+        float tot = 0.0;
+        for (int i = 0; i < 8; i++) {
+          float f = float(i) / 7.0;
+          vec2 suv = clamp(uv - dir * (f * uSpeedBlur * 0.085), 0.001, 0.999);
+          float w = 1.0 - f * 0.55;
+          acc += texture2D(tDiffuse, suv).rgb * w;
+          tot += w;
+        }
+        col = mix(sharpCol, acc / tot, clamp(uSpeedBlur * 0.7, 0.0, 0.7));
+      }
       if (uPixelSize <= 1.05) {
         vec2 px = 1.0 / max(uResolution, vec2(1.0));
         vec3 n = texture2D(tDiffuse, uv + vec2(0.0, px.y)).rgb;
@@ -291,6 +312,11 @@ const CinematicShader = {
 const cinematicPass = new ShaderPass(CinematicShader);
 composer.addPass(cinematicPass);
 composer.addPass(new OutputPass());
+const smaaPass = new SMAAPass(
+  Math.max(1, Math.floor(window.innerWidth * maxDPR)),
+  Math.max(1, Math.floor(window.innerHeight * maxDPR))
+);
+composer.addPass(smaaPass);
 
 // ============================================================================
 // Automatic FPS Governor (ULTRA vs MOBILE + live fallback)
@@ -322,11 +348,15 @@ function governorApplyLevel(level) {
   GOV.level = Math.max(0, Math.min(GOV_MAX, level));
   const m = GOV.activeMode;
   const desktop = m === 'ULTRA';
-  if (world.sea && world.sea.reflector) world.sea.reflector.visible = desktop && GOV.level < 1;
-  // GTAO
+  if (world.sea) {
+    const useRefl = desktop && GOV.level < 1;
+    if (typeof world.sea.setReflectionEnabled === 'function') world.sea.setReflectionEnabled(useRefl);
+    else if (world.sea.reflector) world.sea.reflector.visible = useRefl;
+  }
+  // GTAO (enabled on desktop ULTRA until level 3 fallback)
   if (gtaoPass) gtaoPass.enabled = desktop && GOV.level < 3;
-  // Shadow map size
-  const shadowSize = (GOV.level >= 4 || m === 'MOBILE') ? 1024 : 2048;
+  // Shadow map size: crisp 3072 on ULTRA, stepped down by the governor
+  const shadowSize = (GOV.level >= 4 || m === 'MOBILE') ? 1024 : (GOV.level >= 3 ? 2048 : 3072);
   if (world.sunLight && world.sunLight.shadow && world.sunLight.shadow.mapSize.x !== shadowSize) {
     world.sunLight.shadow.mapSize.set(shadowSize, shadowSize);
     world.sunLight.shadow.map?.dispose();
@@ -1887,8 +1917,9 @@ async function init() {
     // 2. Build world (loads HDRI → PMREM environment)
     showLoading(40, 'Indlæser HDRI himmel & miljø…');
     world = await createWorld(scene, renderer, {
-      cliff: getPBRSet('granite'),
-      ground: getPBRSet('terrain'),
+      cliff: getPBRSet('rock'),
+      ground: getPBRSet('grass'),
+      path: getPBRSet('gravel'),
     });
 
     // 3. Maps & extras
@@ -2095,6 +2126,8 @@ function animate() {
   const targetCA = STATE.shake > 0.1 ? Math.min(0.0038, 0.0009 + STATE.shake * 0.0009) : STATE.mode === 'flying' && STATE.boosting ? 0.0022 : 0.0006;
   cinematicPass.uniforms.uChromatic.value += (targetCA - cinematicPass.uniforms.uChromatic.value) * Math.min(1, rawDt * 8);
   cinematicPass.uniforms.uVignette.value = STATE.mode === 'flying' && STATE.boosting ? 0.36 : 0.23;
+  const targetBlur = STATE.mode === 'flying' && STATE.boosting ? 1.0 : (STATE.mode === 'flying' && STATE.speed > 95 ? 0.35 : 0.0);
+  cinematicPass.uniforms.uSpeedBlur.value += (targetBlur - cinematicPass.uniforms.uSpeedBlur.value) * Math.min(1, rawDt * 5.5);
 
   composer.render();
   governorTick(rawDt);

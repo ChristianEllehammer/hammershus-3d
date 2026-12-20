@@ -4,17 +4,17 @@ import * as THREE from 'three';
 // v6 PBR / HDRI ASSET LOADER — Real CC0 Poly Haven textures + procedural fallbacks
 // ============================================================================
 // v6/ lives at repo root; assets/ sits one level up.
-//   textures: assets/pbr/<set>/{diff,nor_gl,rough}.jpg   (1k, SRGB/NoColorSpace)
+//   textures: assets/pbr/<set>/{diff,nor_gl,rough}.webp  (1–2k, SRGB/NoColorSpace)
 //   hdris:    assets/hdr/{golden,sunset,storm}.hdr        (1k RGBE)
 // All jpg maps: SRGB on diffuse, NoColorSpace on normal/roughness,
-// RepeatWrapping, anisotropy = min(8, renderer max).
+// RepeatWrapping, anisotropy = min(16, renderer max).
 
 export const PBR_ROOT = '../assets/pbr/';
 export const HDR_ROOT = '../assets/hdr/';
 
-let maxAnisotropy = 8;
+let maxAnisotropy = 16;
 export function setAnisotropyCap(cap) {
-  maxAnisotropy = Math.min(8, Math.max(1, Number(cap) || 8));
+  maxAnisotropy = Math.min(16, Math.max(1, Number(cap) || 16));
 }
 
 const cache = new Map();
@@ -42,25 +42,131 @@ export function loadTexture(url, colorSpace = THREE.SRGBColorSpace) {
 export async function loadPBRSet(setName) {
   const base = PBR_ROOT + setName + '/';
   const [map, normalMap, roughnessMap] = await Promise.all([
-    loadTexture(base + 'diff.jpg', THREE.SRGBColorSpace),
-    loadTexture(base + 'nor_gl.jpg', THREE.NoColorSpace),
-    loadTexture(base + 'rough.jpg', THREE.NoColorSpace),
+    loadTexture(base + 'diff.webp', THREE.SRGBColorSpace),
+    loadTexture(base + 'nor_gl.webp', THREE.NoColorSpace),
+    loadTexture(base + 'rough.webp', THREE.NoColorSpace),
   ]);
   return { map, normalMap, roughnessMap };
 }
 
 // Preload every PBR set used by v6. Returns once all are cached.
 export async function preloadPBR() {
-  const sets = ['granite', 'stone', 'asphalt', 'metal', 'terrain'];
+  const sets = ['granite', 'stone', 'asphalt', 'metal', 'terrain', 'grass', 'rock', 'masonry', 'gravel'];
   await Promise.all(sets.map((s) => loadPBRSet(s)));
+}
+
+// ---------------------------------------------------------------------------
+// World-space triplanar PBR material injector (used for castle masonry &
+// sea-stack boulders so box/icosahedron meshes never stretch their UVs).
+// Samples the full PBR set (diffuse + normal + roughness) in world space and
+// adds large-scale weather/moss mottling so repeated blocks never look flat.
+// ---------------------------------------------------------------------------
+export function applyWorldTriplanar(material, pbrSet, opts = {}) {
+  if (!pbrSet) return material;
+  const scale = opts.scale ?? 0.06;
+  const bump = opts.bump ?? 1.25;
+  const roughMul = opts.roughMul ?? 1.0;
+  const mottle = opts.mottle ?? 0.24;
+  const wetY = opts.wetY ?? null;
+  const mossAmount = opts.moss ?? 0.0;
+  const tint = opts.tint ?? new THREE.Color(0xffffff);
+
+  material.map = null;
+  material.normalMap = null;
+  material.roughnessMap = null;
+  material.color = new THREE.Color(0xffffff);
+
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.uTriMap = { value: pbrSet.map };
+    shader.uniforms.uTriNorm = { value: pbrSet.normalMap };
+    shader.uniforms.uTriRough = { value: pbrSet.roughnessMap };
+    shader.uniforms.uTriScale = { value: scale };
+    shader.uniforms.uTriBump = { value: bump };
+    shader.uniforms.uTriRoughMul = { value: roughMul };
+    shader.uniforms.uTriMottle = { value: mottle };
+    shader.uniforms.uTriTint = { value: tint };
+    shader.uniforms.uTriMoss = { value: mossAmount };
+    shader.uniforms.uTriWetY = { value: wetY === null ? -999.0 : wetY };
+
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `#include <common>
+        varying vec3 vTriWP;
+        varying vec3 vTriWN;`)
+      .replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
+        vec4 triWp = modelMatrix * vec4(transformed, 1.0);
+        vTriWP = triWp.xyz;
+        vTriWN = normalize(mat3(modelMatrix) * objectNormal);`);
+
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>
+        uniform sampler2D uTriMap;
+        uniform sampler2D uTriNorm;
+        uniform sampler2D uTriRough;
+        uniform float uTriScale;
+        uniform float uTriBump;
+        uniform float uTriRoughMul;
+        uniform float uTriMottle;
+        uniform vec3 uTriTint;
+        uniform float uTriMoss;
+        uniform float uTriWetY;
+        varying vec3 vTriWP;
+        varying vec3 vTriWN;
+        float triHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123); }
+        float triNoise(vec2 p) {
+          vec2 i = floor(p), f = fract(p);
+          vec2 u = f * f * (3.0 - 2.0 * f);
+          return mix(mix(triHash(i), triHash(i + vec2(1.0, 0.0)), u.x),
+                     mix(triHash(i + vec2(0.0, 1.0)), triHash(i + vec2(1.0, 1.0)), u.x), u.y);
+        }`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        vec3 triSign = sign(vTriWN);
+        vec3 triAbs = abs(vTriWN);
+        vec3 triW = pow(triAbs, vec3(4.0));
+        triW /= max(0.0001, triW.x + triW.y + triW.z);
+        float triS = uTriScale;
+        vec3 triCol = texture2D(uTriMap, vTriWP.zy * triS).rgb * triW.x
+                    + texture2D(uTriMap, vTriWP.xz * triS).rgb * triW.y
+                    + texture2D(uTriMap, vTriWP.xy * triS).rgb * triW.z;
+        float triMacro = triNoise(vTriWP.xz * 0.055 + vTriWP.y * 0.07);
+        float triFine = triNoise(vTriWP.zy * 0.31 + vTriWP.x * 0.19);
+        float triWeather = triMacro * 0.65 + triFine * 0.35;
+        triCol *= uTriTint * (1.0 - uTriMottle + uTriMottle * 2.0 * triWeather);
+        float triWet = 1.0 - smoothstep(uTriWetY, uTriWetY + 4.5, vTriWP.y);
+        triCol *= mix(1.0, 0.55, triWet);
+        if (uTriMoss > 0.0) {
+          float mossMask = smoothstep(0.55, 0.88, triWeather) * smoothstep(0.15, 0.85, vTriWN.y + 0.25) * uTriMoss;
+          triCol = mix(triCol, vec3(0.18, 0.25, 0.11), mossMask);
+        }
+        diffuseColor.rgb *= triCol;`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+        float triR = texture2D(uTriRough, vTriWP.zy * triS).r * triW.x
+                   + texture2D(uTriRough, vTriWP.xz * triS).r * triW.y
+                   + texture2D(uTriRough, vTriWP.xy * triS).r * triW.z;
+        roughnessFactor = clamp(triR * uTriRoughMul, 0.04, 1.0);
+        float triWetR = 1.0 - smoothstep(uTriWetY, uTriWetY + 4.5, vTriWP.y);
+        roughnessFactor = mix(roughnessFactor, 0.22, triWetR);`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        vec3 tnX = texture2D(uTriNorm, vTriWP.zy * triS).xyz * 2.0 - 1.0;
+        vec3 tnY = texture2D(uTriNorm, vTriWP.xz * triS).xyz * 2.0 - 1.0;
+        vec3 tnZ = texture2D(uTriNorm, vTriWP.xy * triS).xyz * 2.0 - 1.0;
+        vec3 pwX = vec3(triSign.x * tnX.z, tnX.y, tnX.x);
+        vec3 pwY = vec3(tnY.x, triSign.y * tnY.z, tnY.y);
+        vec3 pwZ = vec3(tnZ.x, tnZ.y, triSign.z * tnZ.z);
+        vec3 triWorldN = normalize(pwX * triW.x + pwY * triW.y + pwZ * triW.z);
+        normal = normalize(mat3(viewMatrix) * triWorldN);`);
+  };
+  material.customProgramCacheKey = () =>
+    `triplanar-${scale}-${bump}-${roughMul}-${mottle}-${wetY}-${mossAmount}-${tint.getHexString()}`;
+  material.needsUpdate = true;
+  return material;
 }
 
 // Synchronous accessor for already-cached sets (null until preloaded).
 export function getPBRSet(setName) {
   const base = PBR_ROOT + setName + '/';
-  const map = cache.get(base + 'diff.jpg');
-  const normalMap = cache.get(base + 'nor_gl.jpg');
-  const roughnessMap = cache.get(base + 'rough.jpg');
+  const map = cache.get(base + 'diff.webp');
+  const normalMap = cache.get(base + 'nor_gl.webp');
+  const roughnessMap = cache.get(base + 'rough.webp');
   if (!map || !normalMap || !roughnessMap) return null;
   return { map, normalMap, roughnessMap };
 }

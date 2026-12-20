@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { getPBRSet } from './pbr.js?v=23';
+import { getPBRSet } from './pbr.js?v=40';
 
 // Real brushed aerospace metal PBR (Poly Haven 'metal' set). Null until preloaded.
 const metalPBR = getPBRSet('metal');

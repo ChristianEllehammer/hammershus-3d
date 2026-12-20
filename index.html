@@ -7,11 +7,22 @@
   <meta name="description" content="3-level Bornholm flight campaign (Hammershus, Folkemødet Allinge Harbour, Secret Boss Krøllebølle), live High Score Leaderboard, and standout retro/voxel bonus modes." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./launcher.css?v=23" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230d1117'/%3E%3Cpath d='M30.5 16 21 13.4 14 4.2h-4.1l3.2 9.2-7.6-.5L2.6 9.3H.4L2.5 16 .4 22.7h2.2l2.9-3.6 7.6-.5-3.2 9.2H14l7-9.2 9.5-2.6Z' fill='%23ff8c5b'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="./launcher.css?v=26" />
+  <link rel="stylesheet" href="./motion.css?v=4" />
 </head>
 <body>
   <div class="ambient-bg" aria-hidden="true"></div>
+
+  <!-- Announcement bar (game-site pattern) -->
+  <div class="announce" role="region" aria-label="Latest update">
+    <div class="shell announce-inner">
+      <span class="announce-tag">NEW</span>
+      <span class="announce-text">v6.1 — Four next-gen engine stacks live: WebGPU, Babylon.js, PlayCanvas &amp; Three.js</span>
+      <a class="announce-link" href="#changelog">Read the update →</a>
+    </div>
+  </div>
 
   <header class="site-header">
     <div class="shell header-inner">
@@ -21,21 +32,28 @@
       </a>
 
       <nav class="header-nav" aria-label="Primary">
-        <a class="nav-link" href="#engines">V6 Engines</a>
+        <a class="nav-link" href="#engines">Engines</a>
         <a class="nav-link" href="#campaign">Campaign</a>
         <a class="nav-link" href="#leaderboard">High Scores</a>
         <a class="nav-link" href="#bonus">Bonus Modes</a>
         <a class="nav-link" href="#changelog">Changelog</a>
+      </nav>
+
+      <div class="header-actions">
         <button id="global-invert-y" class="y-toggle" type="button" title="Toggle Y-axis inversion across all games">
           <span class="y-dot" aria-hidden="true"></span>
           <span id="global-invert-label">Y-Axis: Inverted</span>
         </button>
-      </nav>
+        <a class="header-play" href="./v6-ultra/">
+          <svg width="11" height="11" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M3.5 2.3a.8.8 0 0 1 1.2-.7l9 5.7a.8.8 0 0 1 0 1.4l-9 5.7a.8.8 0 0 1-1.2-.7V2.3Z"/></svg>
+          Play Free
+        </a>
+      </div>
     </div>
   </header>
 
   <main class="shell">
-    <!-- Clean Cinematic Hero -->
+    <!-- Hero -->
     <section class="hero" aria-label="Featured campaign">
       <div class="hero-media" id="hero-media"></div>
       <div class="hero-scrim" aria-hidden="true"></div>
@@ -50,28 +68,42 @@
           Walk the runway in full Lidl kit, take off over Bornholm, and fly through Hammershus, Folkemødet, and Krøllebølle.
         </p>
         <div class="hero-actions">
-          <a class="btn-primary" href="./v6/">
+          <a class="btn-primary" href="./v6-ultra/">
             <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M3.5 2.3a.8.8 0 0 1 1.2-.7l9 5.7a.8.8 0 0 1 0 1.4l-9 5.7a.8.8 0 0 1-1.2-.7V2.3Z"/></svg>
-            Play v6 FLAGSHIP (Three.js)
+            Play Free · v6 ULTRA (WebGPU)
           </a>
-          <a class="btn-ghost" href="./v5/">Play V5 (Three.js)</a>
-          <a class="btn-ghost" href="#leaderboard">🏆 High Scores</a>
+          <button class="btn-ghost btn-trailer" type="button" data-trailer>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+            Watch Trailer
+          </button>
         </div>
+        <div class="hero-alt">
+          <span>Also on the runway:</span>
+          <a href="./v6/">v6 FLAGSHIP (Three.js)</a>
+          <a href="./v5/">V5</a>
+          <a href="#leaderboard">🏆 High Scores</a>
+        </div>
+        <ul class="hero-meta" aria-label="Game facts">
+          <li><b>4</b> engines</li>
+          <li><b>3</b> maps</li>
+          <li><b>60</b> FPS</li>
+          <li><b>Free</b> in browser</li>
+        </ul>
       </div>
     </section>
 
-    <!-- Section 0: Flagship V6 Engine (Three.js) -->
+    <!-- Section 0: V6 Engine Lab -->
     <section class="section" id="engines" aria-labelledby="engines-heading">
       <div class="section-head">
         <div>
-          <p class="section-kicker">FLAGSHIP V6 ENGINE · THREE.JS</p>
-          <h2 class="section-title" id="engines-heading">v6 FLAGSHIP — AAA Bornholm Flight</h2>
+          <p class="section-kicker">NEXT-GEN ENGINE LAB · V6</p>
+          <h2 class="section-title" id="engines-heading">4 Next-Gen V6 Engines</h2>
         </div>
         <p class="section-sub">
-          Real HDRI skies, 1K PBR textures, triplanar cliff mapping, volumetric cloud deck, real-time water reflections &amp; GTAO — locked 60 FPS on desktop &amp; mobile. Your XP, Hangar upgrades &amp; global highscores carry over from V5.
+          Pick your renderer: Babylon.js WebGPU ULTRA, Babylon.js, PlayCanvas, or the Three.js HDRI flagship. Every stack shares your XP, Hangar upgrades, Rebirths &amp; global highscores.
         </p>
       </div>
-      <div class="card-grid" id="grid-engines"></div>
+      <div class="engine-lab" id="grid-engines"></div>
     </section>
 
     <!-- Section 1: 3-Level Bornholm Campaign -->
@@ -87,6 +119,14 @@
       </div>
       <div class="home-pilot-bar" id="home-pilot-bar"></div>
       <div class="card-grid" id="grid-campaign"></div>
+      <div class="controls-strip" aria-label="Flight controls">
+        <span class="cs-label">FLIGHT CONTROLS</span>
+        <span class="cs-item"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Steer</span>
+        <span class="cs-item"><kbd>Space</kbd> Mach</span>
+        <span class="cs-item"><kbd>C</kbd> Cockpit</span>
+        <span class="cs-item"><kbd>Q</kbd> Flares</span>
+        <span class="cs-item"><kbd>R</kbd> Reset</span>
+      </div>
     </section>
 
     <!-- Section 2: Live High Score Leaderboard (Today / Week / Month / All Time) -->
@@ -116,6 +156,7 @@
             <button class="f-pill" data-lvl="3" type="button">Krøllebølle</button>
           </div>
         </div>
+        <div class="lb-podium" id="home-lb-podium" aria-label="Top three pilots"></div>
         <div class="home-lb-table" id="home-lb-rows"></div>
       </div>
     </section>
@@ -170,6 +211,21 @@
     </div>
   </footer>
 
-  <script type="module" src="./launcher.js?v=23"></script>
+  <!-- Trailer modal (AAA game-site pattern) -->
+  <div class="trailer-modal" id="trailer-modal" hidden>
+    <div class="trailer-backdrop" data-trailer-close></div>
+    <div class="trailer-dialog" role="dialog" aria-modal="true" aria-label="Hammershus 3D trailer">
+      <button class="trailer-close" type="button" data-trailer-close aria-label="Close trailer">✕</button>
+      <video id="trailer-video" controls playsinline preload="metadata" poster="./thumbs/v5.jpg"></video>
+      <div class="trailer-caption">
+        <span class="trailer-tag">TRAILER</span>
+        <span id="trailer-title">Hammershus 3D — Bornholm flight &amp; demolition</span>
+        <span class="trailer-count" id="trailer-count"></span>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./launcher.js?v=26"></script>
+  <script type="module" src="./motion.js?v=4"></script>
 </body>
 </html>

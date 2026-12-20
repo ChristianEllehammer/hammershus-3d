@@ -1,0 +1,539 @@
+/* ============================================================
+   Hammershus 3D — Motion layer
+   Flight HUD · hero flyby · scroll reveals · pointer tilt
+   ============================================================ */
+
+/* ---------- 1. Ambient aurora drift ---------- */
+.ambient-bg { overflow: hidden; }
+
+.ambient-bg::before,
+.ambient-bg::after {
+  content: '';
+  position: absolute;
+  width: 62vmax;
+  height: 62vmax;
+  border-radius: 50%;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.ambient-bg::before {
+  top: -28vmax;
+  left: -22vmax;
+  background: radial-gradient(circle at 50% 50%, rgba(255, 95, 51, 0.16), transparent 62%);
+  animation: auroraDriftA 28s ease-in-out infinite alternate;
+}
+
+.ambient-bg::after {
+  right: -28vmax;
+  bottom: -34vmax;
+  background: radial-gradient(circle at 50% 50%, rgba(45, 118, 210, 0.15), transparent 62%);
+  animation: auroraDriftB 34s ease-in-out infinite alternate;
+}
+
+@keyframes auroraDriftA {
+  from { transform: translate3d(0, 0, 0) scale(1); }
+  to   { transform: translate3d(9vw, 7vh, 0) scale(1.1); }
+}
+
+@keyframes auroraDriftB {
+  from { transform: translate3d(0, 0, 0) scale(1); }
+  to   { transform: translate3d(-10vw, -8vh, 0) scale(1.12); }
+}
+
+/* ---------- 2. Hero entrance + parallax ---------- */
+.hero-eyebrow { animation: heroRise 0.8s cubic-bezier(0.16, 1, 0.3, 1) 0.05s both; }
+.hero-title   { animation: heroRise 1.05s cubic-bezier(0.16, 1, 0.3, 1) 0.12s both; }
+.hero-desc    { animation: heroRise 0.9s cubic-bezier(0.16, 1, 0.3, 1) 0.24s both; }
+.hero-actions { animation: heroRise 0.9s cubic-bezier(0.16, 1, 0.3, 1) 0.36s both; }
+.hero-alt     { animation: heroRise 0.9s cubic-bezier(0.16, 1, 0.3, 1) 0.44s both; }
+.hero-meta    { animation: heroRise 0.9s cubic-bezier(0.16, 1, 0.3, 1) 0.52s both; }
+
+@keyframes heroRise {
+  from { opacity: 0; transform: translateY(26px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.hero-media video {
+  animation: heroVideoIn 2.2s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes heroVideoIn {
+  from { transform: scale(1.09); }
+  to   { transform: scale(1); }
+}
+
+/* Extra bleed so scroll/pointer parallax never exposes an edge */
+.hero-media {
+  inset: -32px 0;
+  transform: translate3d(calc(var(--hx, 0) * 9px), calc(var(--hy, 0) * 6px + var(--sy, 0) * 1px), 0);
+  will-change: transform;
+}
+
+.hero-scrim {
+  background:
+    linear-gradient(90deg, rgba(7, 10, 16, 0.94) 0%, rgba(7, 10, 16, 0.6) 50%, rgba(7, 10, 16, 0.12) 100%),
+    linear-gradient(180deg, rgba(7, 10, 16, 0.14) 0%, rgba(7, 10, 16, 0.85) 100%);
+  pointer-events: none;
+}
+
+/* Hero flyby jet svg */
+.hero-flyby {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  overflow: visible;
+  opacity: 0;
+}
+
+.hero-flyby .hff-trail { filter: drop-shadow(0 0 6px rgba(255, 140, 91, 0.55)); }
+.hero-flyby .hff-jet   { filter: drop-shadow(0 0 8px rgba(255, 255, 255, 0.65)); }
+
+/* Scroll cue */
+.hero-scroll-cue {
+  position: absolute;
+  right: clamp(18px, 3vw, 36px);
+  bottom: clamp(18px, 3vw, 30px);
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  color: rgba(255, 255, 255, 0.62);
+  pointer-events: none;
+  animation: cueIn 1s ease 1.5s both;
+}
+
+.hero-scroll-cue i {
+  display: block;
+  position: relative;
+  width: 16px;
+  height: 26px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.38);
+}
+
+.hero-scroll-cue i::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 5px;
+  width: 3px;
+  height: 7px;
+  margin-left: -1.5px;
+  border-radius: 2px;
+  background: var(--accent-bright);
+  animation: cueWheel 1.7s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@keyframes cueWheel {
+  0%   { transform: translateY(0); opacity: 1; }
+  70%  { transform: translateY(9px); opacity: 0; }
+  100% { transform: translateY(9px); opacity: 0; }
+}
+
+@keyframes cueIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* ---------- 3. Flight HUD ---------- */
+.flight-hud {
+  position: fixed;
+  left: 50%;
+  bottom: 18px;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  width: min(780px, calc(100vw - 28px));
+  padding: 12px 20px 13px;
+  border-radius: 18px;
+  background: rgba(8, 12, 19, 0.84);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 20px 55px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
+  backdrop-filter: blur(18px) saturate(150%);
+  color: var(--text);
+  font-family: var(--font-mono);
+  opacity: 0;
+  transform: translate(-50%, 22px) scale(0.985);
+  pointer-events: none;
+  transition: opacity 0.35s ease, transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1), border-color 0.25s ease, box-shadow 0.25s ease;
+  will-change: transform, opacity;
+}
+
+.flight-hud.is-visible {
+  opacity: 1;
+  transform: translate(-50%, 0) scale(1);
+  pointer-events: auto;
+}
+
+.flight-hud.is-boosting {
+  border-color: rgba(255, 140, 91, 0.55);
+  box-shadow: 0 20px 55px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 95, 51, 0.25), 0 0 34px rgba(255, 95, 51, 0.3);
+}
+
+.flight-hud.is-landed {
+  border-color: rgba(255, 140, 91, 0.42);
+}
+
+.fh-telemetry {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex-shrink: 0;
+}
+
+.fh-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 62px;
+}
+
+.fh-lbl {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  color: var(--text-muted);
+  line-height: 1;
+}
+
+.fh-val {
+  display: flex;
+  align-items: baseline;
+  gap: 3px;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1;
+  color: #ffffff;
+  font-variant-numeric: tabular-nums;
+}
+
+.fh-val b { font-weight: 700; }
+
+.fh-val i {
+  font-style: normal;
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.fh-route {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.fh-caption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  height: 16px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.fh-cap-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.fh-wp { color: var(--accent-bright); }
+
+.fh-name {
+  color: #ffffff;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fh-badge {
+  flex-shrink: 0;
+  font-size: 9px;
+  letter-spacing: 0.16em;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #ffffff;
+  opacity: 0;
+  transform: translateY(3px) scale(0.92);
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.flight-hud.is-boosting .fh-badge {
+  opacity: 1;
+  transform: none;
+}
+
+.flight-hud.is-landed .fh-badge {
+  opacity: 1;
+  transform: none;
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--accent-bright);
+  box-shadow: inset 0 0 0 1px rgba(255, 140, 91, 0.35);
+}
+
+.fh-track {
+  position: relative;
+  height: 18px;
+}
+
+.fh-track::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 2px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.12);
+  transform: translateY(-50%);
+}
+
+.fh-fill {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  height: 2px;
+  width: 0%;
+  border-radius: 2px;
+  background: linear-gradient(90deg, rgba(255, 95, 51, 0.1), var(--accent-bright));
+  box-shadow: 0 0 10px rgba(255, 95, 51, 0.55);
+  transform: translateY(-50%);
+}
+
+.fh-tick {
+  position: absolute;
+  top: 50%;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  margin: 0;
+  transform: translate(-50%, -50%);
+  display: grid;
+  place-items: center;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  z-index: 1;
+}
+
+.fh-tick::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+  background: #1a2230;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  transform: rotate(45deg);
+  transition: background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+}
+
+.fh-tick:hover::before {
+  background: #ffffff;
+  border-color: #ffffff;
+  transform: rotate(45deg) scale(1.25);
+}
+
+.fh-tick.is-passed::before {
+  background: var(--accent);
+  border-color: var(--accent-bright);
+}
+
+.fh-tick.is-active::before {
+  background: var(--accent-bright);
+  border-color: #ffffff;
+  box-shadow: 0 0 10px var(--accent-bright);
+  transform: rotate(45deg) scale(1.2);
+}
+
+.fh-tick:focus-visible {
+  outline: 2px solid var(--accent-bright);
+  outline-offset: 0;
+  border-radius: 50%;
+}
+
+.fh-plane {
+  position: absolute;
+  top: 50%;
+  left: 0%;
+  z-index: 2;
+  width: 24px;
+  height: 24px;
+  margin: -12px 0 0 -12px;
+  display: grid;
+  place-items: center;
+  color: #ffffff;
+  pointer-events: none;
+  filter: drop-shadow(0 0 6px rgba(255, 140, 91, 0.85));
+  transform: rotate(var(--tilt, 0deg));
+  transition: transform 0.12s linear, filter 0.2s ease;
+}
+
+.fh-plane svg {
+  width: 22px;
+  height: 22px;
+  display: block;
+  overflow: visible;
+}
+
+.fh-plane::after {
+  content: '';
+  position: absolute;
+  left: -22px;
+  top: 50%;
+  width: 26px;
+  height: 3px;
+  margin-top: -1.5px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, transparent, rgba(255, 140, 91, 0.95));
+  opacity: 0;
+  transition: opacity 0.18s ease;
+}
+
+.flight-hud.is-boosting .fh-plane {
+  filter: drop-shadow(0 0 9px rgba(255, 140, 91, 1)) drop-shadow(0 0 18px rgba(255, 95, 51, 0.8));
+}
+
+.flight-hud.is-boosting .fh-plane::after { opacity: 1; }
+
+/* Speed lines on fast scroll */
+.speedlines {
+  position: fixed;
+  inset: 0;
+  z-index: 48;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.22s ease;
+  background: radial-gradient(ellipse at center, transparent 52%, rgba(255, 95, 51, 0.12) 100%);
+}
+
+.speedlines::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(90deg, transparent 0 44px, rgba(255, 255, 255, 0.16) 44px 45px, transparent 45px 88px);
+  -webkit-mask-image: radial-gradient(ellipse 72% 72% at 50% 50%, transparent 52%, #000 100%);
+  mask-image: radial-gradient(ellipse 72% 72% at 50% 50%, transparent 52%, #000 100%);
+  animation: streakShift 0.5s linear infinite;
+}
+
+body.is-boosting .speedlines { opacity: 1; }
+
+@keyframes streakShift {
+  from { background-position: 0 0; }
+  to   { background-position: -88px 0; }
+}
+
+/* Room so the fixed HUD never covers the footer */
+html.has-flight .site-footer { padding-bottom: 118px; }
+
+/* Anchor jumps land below the sticky header */
+.section[id] { scroll-margin-top: 88px; }
+
+/* ---------- 4. Leaderboard row cascade ---------- */
+@keyframes hlbRowIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.hlb-row { animation: hlbRowIn 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.hlb-row:nth-child(1)  { animation-delay: 0ms; }
+.hlb-row:nth-child(2)  { animation-delay: 45ms; }
+.hlb-row:nth-child(3)  { animation-delay: 90ms; }
+.hlb-row:nth-child(4)  { animation-delay: 135ms; }
+.hlb-row:nth-child(5)  { animation-delay: 180ms; }
+.hlb-row:nth-child(6)  { animation-delay: 225ms; }
+.hlb-row:nth-child(7)  { animation-delay: 270ms; }
+.hlb-row:nth-child(8)  { animation-delay: 315ms; }
+.hlb-row:nth-child(9)  { animation-delay: 360ms; }
+.hlb-row:nth-child(10) { animation-delay: 405ms; }
+.hlb-row:nth-child(n+11) { animation-delay: 450ms; }
+
+/* ---------- 5. Card tilt + pointer spotlight ---------- */
+.game-card { position: relative; }
+
+.game-card:hover {
+  transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translateY(-6px) scale(1.01);
+  will-change: transform;
+}
+
+.game-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(420px circle at var(--mx, 50%) var(--my, 50%), rgba(255, 140, 91, 0.16), transparent 62%);
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+.game-card:hover::after { opacity: 1; }
+
+/* ---------- 6. Responsive ---------- */
+@media (max-width: 760px) {
+  .fh-hdg { display: none; }
+  .hero-scroll-cue { display: none; }
+}
+
+@media (max-width: 640px) {
+  .flight-hud {
+    bottom: 10px;
+    gap: 12px;
+    width: calc(100vw - 16px);
+    padding: 9px 12px 10px;
+    border-radius: 14px;
+  }
+  .fh-telemetry { gap: 10px; }
+  .fh-cell { min-width: 0; }
+  .fh-lbl { font-size: 8px; }
+  .fh-val { font-size: 14px; }
+  .fh-val i { font-size: 9px; }
+  .fh-route { gap: 6px; }
+  .fh-caption { font-size: 9px; letter-spacing: 0.1em; }
+  .fh-tick { width: 18px; height: 18px; }
+  .fh-plane { width: 20px; height: 20px; margin: -10px 0 0 -10px; }
+  .fh-plane svg { width: 18px; height: 18px; }
+  html.has-flight .site-footer { padding-bottom: 96px; }
+}
+
+/* ---------- 7. Reduced motion ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .ambient-bg::before,
+  .ambient-bg::after,
+  .hero-eyebrow,
+  .hero-title,
+  .hero-desc,
+  .hero-actions,
+  .hero-alt,
+  .hero-meta,
+  .hero-media video,
+  .hero-scroll-cue,
+  .hero-scroll-cue i::after,
+  .hlb-row {
+    animation: none !important;
+  }
+  .speedlines { display: none; }
+  .hero-flyby { display: none; }
+  .flight-hud { transition: opacity 0.2s ease; }
+  .game-card:hover { transform: translateY(-4px); }
+}

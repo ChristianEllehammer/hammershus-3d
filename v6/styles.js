@@ -11,7 +11,7 @@ export const GAME_STYLES = {
     nameEn: 'Ultimate Sandbox',
     era: '2026',
     badge: 'V4 · ULTIMATE',
-    shader: { pixelSize: 1.0, mode: 0, scanlines: 0.0, contrast: 1.07, saturation: 1.15, bloomStrength: 0.46 },
+    shader: { pixelSize: 1.0, mode: 0, scanlines: 0.0, contrast: 1.08, saturation: 1.16, bloomStrength: 0.24 },
     audioMode: 'modern',
     speedMult: 1.0,
     blastMult: 1.0,
@@ -209,7 +209,13 @@ export function applyStyleToWorld(styleId, scene, world, bloomPass, cinematicPas
   cinematicPass.uniforms.uContrast.value = cfg.shader.contrast;
   cinematicPass.uniforms.uSaturation.value = cfg.shader.saturation;
 
-  if (styleId === 'ultimate') return cfg;
+  if (styleId === 'ultimate') {
+    if (world.sky) world.sky.mesh.visible = false;
+    return cfg;
+  }
+
+  // Retro / stylized skins use the procedural sky dome instead of HDRI skies
+  if (world.sky) world.sky.mesh.visible = true;
 
   // Override sky, fog, sun & Baltic Sea palette cleanly
   const skyTop = new THREE.Color(cfg.skyTop);

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { getPBRSet, applyWorldTriplanar } from './pbr.js?v=40';
 
 // ============================================================================
 // LEVEL 3 · SECRET BOSS: GIGANTISK KRØLLEBØLLE (BORNHOLMS TROLD)
@@ -42,8 +43,16 @@ export function createKrollebolleBoss(scene) {
   }
   tGeo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
   tGeo.computeVertexNormals();
-  const terrain = new THREE.Mesh(tGeo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 }));
+  const bossTerrainMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1.0, metalness: 0.0, envMapIntensity: 0.7 });
+  const rockSet = getPBRSet('rock') || getPBRSet('grass');
+  if (rockSet) {
+    applyWorldTriplanar(bossTerrainMat, rockSet, {
+      scale: 0.036, bump: 1.2, roughMul: 0.95, mottle: 0.28, moss: 0.1, tint: new THREE.Color(0xb5b3b8),
+    });
+  }
+  const terrain = new THREE.Mesh(tGeo, bossTerrainMat);
   terrain.receiveShadow = true;
+  terrain.castShadow = true;
   root.add(terrain);
 
   // Standing ancient granite monoliths around Krøllebølle's lair

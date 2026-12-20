@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Reflector } from 'three/addons/objects/Reflector.js';
-import { getPBRSet, PBR_ROOT } from './pbr.js?v=23';
+import { getPBRSet, PBR_ROOT } from './pbr.js?v=40';
 
 // Real asphalt PBR (Poly Haven 'asphalt' set). Null until preloaded.
 const asphaltPBR = getPBRSet('asphalt');

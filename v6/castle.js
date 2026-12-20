@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { getTerrainHeight } from './world.js';
-import { getPBRSet, createMasonryPBR } from './pbr.js?v=23';
+import { getPBRSet, createMasonryPBR, applyWorldTriplanar } from './pbr.js?v=40';
 
 // Build real arched masonry segment geometry (ExtrudeGeometry with semi-circular vault cut-out!)
 function createStoneArchGeometry(width, height, depth, archRadius) {
@@ -34,20 +34,45 @@ function createTurretDrumGeo(rTop, rBot, h) {
 }
 
 export function createHammershus(scene) {
-  // Real 'stone' PBR set for Hammershus masonry (keeps / keep walls / curtain walls / Slotsbroen).
-  // Falls back to procedural masonry if PBR textures haven't finished preloading.
-  const stonePBR = getPBRSet('stone');
-  const stoneMap = stonePBR ? stonePBR.map : createMasonryPBR('#857463', '#6e5e4f', '#3d352d', { rows: 5, mossy: false, seed: 23, repeat: 1 }).map;
-  const stoneNorm = stonePBR ? stonePBR.normalMap : createMasonryPBR('#857463', '#6e5e4f', '#3d352d', { rows: 5, mossy: false, seed: 23, repeat: 1 }).normalMap;
-  const stoneRough = stonePBR ? stonePBR.roughnessMap : createMasonryPBR('#857463', '#6e5e4f', '#3d352d', { rows: 5, mossy: false, seed: 23, repeat: 1 }).roughnessMap;
+  // Real medieval-block PBR set mapped in world space so every wall, tower
+  // and viaduct keeps crisp, unstretched masonry with weathered mottling.
+  const stonePBR = getPBRSet('masonry') || getPBRSet('stone');
+  const fallback = stonePBR ? null : createMasonryPBR('#857463', '#6e5e4f', '#3d352d', { rows: 5, mossy: false, seed: 23, repeat: 1 });
+
+  function makeStone(tintHex, envInt = 0.8, moss = 0.16) {
+    const m = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      roughness: 1.0,
+      metalness: 0.02,
+      envMapIntensity: envInt,
+    });
+    if (stonePBR) {
+      applyWorldTriplanar(m, stonePBR, {
+        scale: 0.062,
+        bump: 1.25,
+        roughMul: 0.92,
+        mottle: 0.25,
+        moss,
+        tint: new THREE.Color(tintHex),
+      });
+    } else {
+      m.map = fallback.map;
+      m.normalMap = fallback.normalMap;
+      m.roughnessMap = fallback.roughnessMap;
+      m.normalScale.set(1.6, 1.6);
+      m.roughness = 0.88;
+    }
+    return m;
+  }
 
   const materials = [
-    new THREE.MeshStandardMaterial({ map: stoneMap, normalMap: stoneNorm, roughnessMap: stoneRough, normalScale: new THREE.Vector2(1.6, 1.6), roughness: 0.88, metalness: 0.05, envMapIntensity: 0.7 }),
-    new THREE.MeshStandardMaterial({ map: stoneMap, normalMap: stoneNorm, roughnessMap: stoneRough, normalScale: new THREE.Vector2(1.7, 1.7), roughness: 0.9, metalness: 0.06, envMapIntensity: 0.7 }),
-    new THREE.MeshStandardMaterial({ map: stoneMap, normalMap: stoneNorm, roughnessMap: stoneRough, normalScale: new THREE.Vector2(1.5, 1.5), roughness: 0.86, metalness: 0.05, envMapIntensity: 0.7 }),
-    new THREE.MeshStandardMaterial({ map: stoneMap, normalMap: stoneNorm, roughnessMap: stoneRough, normalScale: new THREE.Vector2(1.85, 1.85), roughness: 0.84, metalness: 0.05, envMapIntensity: 0.65 }),
-    new THREE.MeshStandardMaterial({ color: 0x4b3525, roughness: 0.92, metalness: 0.04 }), // weathered oak
-    new THREE.MeshStandardMaterial({ map: stoneMap, normalMap: stoneNorm, roughnessMap: stoneRough, normalScale: new THREE.Vector2(1.6, 1.6), roughness: 0.88, metalness: 0.05, envMapIntensity: 0.7 }),
+    makeStone(0xd9dde0, 0.84, 0.18), // grey coastal granite
+    makeStone(0xcbd2d8, 0.86, 0.20), // cool weathered stone
+    makeStone(0xc0c7cd, 0.82, 0.22),
+    makeStone(0xb4bcc2, 0.82, 0.16), // darker upper courses
+    new THREE.MeshStandardMaterial({ color: 0x3f2a1b, roughness: 0.9, metalness: 0.03, envMapIntensity: 0.35 }), // weathered oak
+    makeStone(0xd2d8dc, 0.84, 0.22),
+    new THREE.MeshStandardMaterial({ color: 0x090807, roughness: 0.96, metalness: 0.0, envMapIntensity: 0.05 }), // deep window recess
   ];
 
   const group = new THREE.Group();
@@ -116,9 +141,11 @@ export function createHammershus(scene) {
       const bx = keepX - 6.4 + i * 3.2;
       if (isRoof && (i === 1 || i === 3)) continue;
       if ((fl === 2 || fl === 5) && (i === 1 || i === 3)) {
-        // Real curved Gothic window arch!
+        // Real curved Gothic window arch with dark recessed interior
         addPart(windowArchGeo, bx, y, keepZ - 6.4, 1, 1, 1, 0, isBrick ? 3 : 0, 'keep', 520000);
         addPart(windowArchGeo, bx, y, keepZ + 6.4, 1, 1, 1, 0, isBrick ? 3 : 2, 'keep', 520000);
+        addPart(unitBox, bx, y - 0.2, keepZ - 5.05, 3.35, 3.9, 0.16, 0, 6, 'keep', 1000);
+        addPart(unitBox, bx, y - 0.2, keepZ + 5.05, 3.35, 3.9, 0.16, 0, 6, 'keep', 1000);
         continue;
       }
       const m1 = isBrick ? (i === 0 || i === 4 ? 0 : 3) : (fl + i) % 3;
@@ -133,6 +160,8 @@ export function createHammershus(scene) {
       if ((fl === 3 || fl === 5) && j === 2) {
         addPart(windowArchGeo, keepX - 7.6, y, bz, 0.94, 1, 1, Math.PI / 2, 3, 'keep', 520000);
         addPart(windowArchGeo, keepX + 7.6, y, bz, 0.94, 1, 1, Math.PI / 2, 3, 'keep', 520000);
+        addPart(unitBox, keepX - 6.22, y - 0.2, bz, 0.16, 3.9, 3.15, 0, 6, 'keep', 1000);
+        addPart(unitBox, keepX + 6.22, y - 0.2, bz, 0.16, 3.9, 3.15, 0, 6, 'keep', 1000);
         continue;
       }
       const mW = isBrick ? 3 : (fl + j) % 3;
@@ -148,6 +177,21 @@ export function createHammershus(scene) {
   addPart(unitBox, keepX, corniceY, keepZ + 7.0, 16.8, 0.9, 1.2, 0, 2, 'keep', 380000);
   addPart(unitBox, keepX - 8.2, corniceY, keepZ, 1.2, 0.9, 14.8, 0, 2, 'keep', 380000);
   addPart(unitBox, keepX + 8.2, corniceY, keepZ, 1.2, 0.9, 14.8, 0, 2, 'keep', 380000);
+
+  // Crenellated merlons along the keep parapet (with a few ruined gaps)
+  const keepMerlonY = corniceY + 1.55;
+  for (let k = 0; k < 6; k++) {
+    if (k === 4) continue;
+    const mx = keepX - 7.0 + k * 2.8;
+    addPart(unitBox, mx, keepMerlonY, keepZ - 7.0, 1.55, 2.25, 1.15, 0, k % 2 === 0 ? 1 : 0, 'keep', 120000);
+    addPart(unitBox, mx, keepMerlonY, keepZ + 7.0, 1.55, 2.25, 1.15, 0, k % 2 === 0 ? 0 : 2, 'keep', 120000);
+  }
+  for (let k = 0; k < 5; k++) {
+    if (k === 1) continue;
+    const mz = keepZ - 5.4 + k * 2.7;
+    addPart(unitBox, keepX - 8.2, keepMerlonY, mz, 1.15, 2.25, 1.55, 0, k % 2 === 0 ? 2 : 1, 'keep', 120000);
+    addPart(unitBox, keepX + 8.2, keepMerlonY, mz, 1.15, 2.25, 1.55, 0, k % 2 === 0 ? 0 : 3, 'keep', 120000);
+  }
 
   // Heavy weathered oak interior beams & ruined gable spine
   for (let b = 0; b < 3; b++) {
@@ -168,6 +212,49 @@ export function createHammershus(scene) {
       addPart(unitBox, keepX + ox, keepBase + fl * 3.8 + 1.9, keepZ + oz, 2.7 * taper, 3.7, 2.7 * taper, 0, idx % 3, 'keep', 290000);
     }
   });
+
+  // Creeping ivy & lichen drapery on weathered keep walls
+  const ivyMat = (() => {
+    const ic = document.createElement('canvas');
+    ic.width = 256; ic.height = 512;
+    const ictx = ic.getContext('2d');
+    ictx.clearRect(0, 0, 256, 512);
+    const randI = (() => { let s = 4242; return () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646; })();
+    for (let k = 0; k < 380; k++) {
+      const v = Math.pow(randI(), 0.72); // denser near bottom
+      const spread = 0.5 - v * 0.28;
+      const cx = 128 + (randI() - 0.5) * 256 * Math.max(0.22, spread);
+      const cy = 500 - v * 470;
+      const rad = 5 + randI() * 11;
+      const shade = 28 + Math.floor(randI() * 54);
+      ictx.fillStyle = `rgba(${Math.floor(shade * 0.72)}, ${shade + 18}, ${Math.floor(shade * 0.5)}, ${0.62 + randI() * 0.34})`;
+      ictx.beginPath();
+      const lobes = 4 + Math.floor(randI() * 3);
+      for (let l = 0; l < lobes; l++) {
+        const a = (l / lobes) * Math.PI * 2 + randI();
+        const rr = rad * (0.55 + randI() * 0.55);
+        ictx.ellipse(cx + Math.cos(a) * rad * 0.55, cy + Math.sin(a) * rad * 0.5, rr * 0.75, rr * 0.45, a, 0, Math.PI * 2);
+      }
+      ictx.fill();
+    }
+    const tex = new THREE.CanvasTexture(ic);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return new THREE.MeshStandardMaterial({
+      map: tex, alphaTest: 0.35, side: THREE.DoubleSide, roughness: 0.92, metalness: 0.0, envMapIntensity: 0.35,
+    });
+  })();
+  function addIvy(w, h, x, y, z, rotY) {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), ivyMat);
+    m.position.set(x, y, z);
+    m.rotation.y = rotY;
+    m.renderOrder = 2;
+    group.add(m);
+  }
+  addIvy(7.2, 17.5, keepX - 4.4, keepBase + 12.5, keepZ + 7.56, 0);
+  addIvy(4.6, 11.0, keepX + 5.3, keepBase + 8.2, keepZ + 7.56, 0);
+  addIvy(6.2, 14.0, keepX - 8.76, keepBase + 10.5, keepZ + 1.8, -Math.PI / 2);
+  addIvy(5.4, 12.0, keepX + 8.76, keepBase + 9.6, keepZ - 2.4, Math.PI / 2);
+  addIvy(6.6, 11.5, keepX - 1.8, keepBase + 7.4, keepZ - 7.56, Math.PI);
 
   // =========================================================================
   // 2. REAL CYLINDRICAL MEDIEVAL BASTION TOWERS (No square boxes!)

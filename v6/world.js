@@ -2,9 +2,9 @@ import * as THREE from 'three';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 import {
-  loadPBRSet, preloadPBR, getPBRSet, PBR_ROOT, HDR_ROOT,
+  loadPBRSet, preloadPBR, getPBRSet, PBR_ROOT, HDR_ROOT, applyWorldTriplanar,
   createGraniteCliffTexture, createSunFlareTexture, createGodRayTexture, createCloudSpriteTexture,
-} from './pbr.js?v=25';
+} from './pbr.js?v=40';
 
 // ============================================================================
 // Deterministic Northern Bornholm Topography
@@ -57,6 +57,12 @@ export function getTerrainHeight(x, z) {
     fbm(x * 0.038, z * 0.038, 4) * 8.5 +
     fbm(x * 0.11, z * 0.11, 2) * 2.8;
   const crags = cragNoise * smoothstep(22, 48, rCastle) * (1 - smoothstep(50, 86, rCastle));
+  // Radial granite ribs + fractured ledges along the sea cliff band
+  const cliffBand = smoothstep(24, 39, rCastle) * (1 - smoothstep(48, 78, rCastle));
+  const cliffRibs =
+    Math.sin(Math.atan2(z, x) * 15.0 + fbm(x * 0.02, z * 0.02, 2) * 3.4) * 1.5 +
+    fbm(x * 0.17 + 4.3, z * 0.17 - 2.1, 2) * 2.2;
+  const cragsTotal = crags + cliffRibs * cliffBand;
 
   // 2. Mainland Bornholm rolling heathland & Slotslyngen ridge
   const eastMask =
@@ -92,7 +98,7 @@ export function getTerrainHeight(x, z) {
   const isthmusDz = (z + 135) / 118;
   const isthmus = Math.exp(-(isthmusDx * isthmusDx + isthmusDz * isthmusDz)) * 27;
 
-  let h = Math.max(castleMesa + crags, rollingHills, capeHeight, isthmus) - ravineCarve - bayCarve;
+  let h = Math.max(castleMesa + cragsTotal, rollingHills, capeHeight, isthmus) - ravineCarve - bayCarve;
 
   // Flat-ish fortified plateau on top of Hammershus
   const flatTop = 1 - smoothstep(23, 37, rCastle);
@@ -114,66 +120,66 @@ export function getTerrainHeight(x, z) {
 // ============================================================================
 export const WEATHER_PRESETS = {
   golden: {
-    sunPos: new THREE.Vector3(-480, 148, -210),
-    sunColor: new THREE.Color(0xffe0b5),
-    sunIntensity: 3.6,
-    hemiSky: new THREE.Color(0xb8dcff),
-    hemiGround: new THREE.Color(0x5a6450),
-    hemiIntensity: 1.18,
-    skyTop: new THREE.Color(0x133e7a),
-    skyMid: new THREE.Color(0x5c96cc),
-    skyHorizon: new THREE.Color(0xf6d3ae),
-    fogColor: new THREE.Color(0xdccbb8),
-    fogDensity: 0.00056,
-    waterDeep: new THREE.Color(0x07263d),
-    waterShallow: new THREE.Color(0x18748a),
-    waterSpec: new THREE.Color(0xffe2b0),
+    sunPos: new THREE.Vector3(-430, 235, -300),
+    sunColor: new THREE.Color(0xffe2bd),
+    sunIntensity: 3.25,
+    hemiSky: new THREE.Color(0xbcd7f5),
+    hemiGround: new THREE.Color(0x5d6650),
+    hemiIntensity: 0.38,
+    skyTop: new THREE.Color(0x1e5fa8),
+    skyMid: new THREE.Color(0x6ea6d8),
+    skyHorizon: new THREE.Color(0xf1dfc6),
+    fogColor: new THREE.Color(0xcfd3d0),
+    fogDensity: 0.00024,
+    waterDeep: new THREE.Color(0x0a3a58),
+    waterShallow: new THREE.Color(0x2a98a8),
+    waterSpec: new THREE.Color(0xffe9c4),
     cloudTint: new THREE.Color(0xfff1de),
-    flareOpacity: 0.9,
-    godRayOpacity: 0.22,
-    exposure: 1.12,
+    flareOpacity: 0.32,
+    godRayOpacity: 0.0,
+    exposure: 0.95,
     rain: false,
   },
   sunset: {
-    sunPos: new THREE.Vector3(-560, 74, -175),
-    sunColor: new THREE.Color(0xff9c5b),
-    sunIntensity: 3.7,
-    hemiSky: new THREE.Color(0x9ab2d9),
-    hemiGround: new THREE.Color(0x4b4039),
-    hemiIntensity: 1.05,
-    skyTop: new THREE.Color(0x132247),
-    skyMid: new THREE.Color(0x52658c),
-    skyHorizon: new THREE.Color(0xf59d62),
-    fogColor: new THREE.Color(0xc99375),
-    fogDensity: 0.00064,
-    waterDeep: new THREE.Color(0x091c33),
-    waterShallow: new THREE.Color(0x28546e),
-    waterSpec: new THREE.Color(0xffb56b),
+    sunPos: new THREE.Vector3(-540, 80, -170),
+    sunColor: new THREE.Color(0xffa366),
+    sunIntensity: 3.05,
+    hemiSky: new THREE.Color(0x9daed9),
+    hemiGround: new THREE.Color(0x53443c),
+    hemiIntensity: 0.45,
+    skyTop: new THREE.Color(0x1c2c55),
+    skyMid: new THREE.Color(0x62708f),
+    skyHorizon: new THREE.Color(0xf4a06e),
+    fogColor: new THREE.Color(0xc59a86),
+    fogDensity: 0.00030,
+    waterDeep: new THREE.Color(0x102c48),
+    waterShallow: new THREE.Color(0x3c768e),
+    waterSpec: new THREE.Color(0xffc17d),
     cloudTint: new THREE.Color(0xffbfa0),
-    flareOpacity: 0.95,
-    godRayOpacity: 0.28,
-    exposure: 1.10,
+    flareOpacity: 0.45,
+    godRayOpacity: 0.0,
+    exposure: 0.95,
     rain: false,
   },
   storm: {
-    sunPos: new THREE.Vector3(-260, 230, -180),
-    sunColor: new THREE.Color(0xc4d6eb),
-    sunIntensity: 1.75,
-    hemiSky: new THREE.Color(0x7389a1),
-    hemiGround: new THREE.Color(0x2c3632),
-    hemiIntensity: 1.08,
+    sunPos: new THREE.Vector3(-260, 240, -180),
+    sunColor: new THREE.Color(0xc9d9ec),
+    sunIntensity: 1.9,
+    hemiSky: new THREE.Color(0x7f95ab),
+    hemiGround: new THREE.Color(0x323c38),
+    hemiIntensity: 0.95,
     skyTop: new THREE.Color(0x111c2b),
     skyMid: new THREE.Color(0x3a4a5e),
     skyHorizon: new THREE.Color(0x708396),
-    fogColor: new THREE.Color(0x5f7285),
-    fogDensity: 0.00088,
-    waterDeep: new THREE.Color(0x061926),
-    waterShallow: new THREE.Color(0x183f52),
+    fogColor: new THREE.Color(0x687a8c),
+    fogDensity: 0.00058,
+    waterDeep: new THREE.Color(0x0a2534),
+    waterShallow: new THREE.Color(0x21536a),
     waterSpec: new THREE.Color(0xe2f0ff),
     cloudTint: new THREE.Color(0x63758a),
-    flareOpacity: 0.08,
+    flareOpacity: 0.0,
     godRayOpacity: 0.0,
-    exposure: 1.06,
+    exposure: 0.95,
     rain: true,
   },
 };
@@ -247,9 +253,9 @@ function createSkyDomeMesh(radius = 2050, presetKey = 'golden') {
 // ============================================================================
 // Real PBR Triplanar Terrain (terrain on flats, granite on steep cliffs)
 // ============================================================================
-function buildTriplanarTerrain(scene, textures) {
+function buildTriplanarTerrain(scene, textures = {}) {
   const size = 1200;
-  const segs = 230;
+  const segs = 300;
   const geo = new THREE.PlaneGeometry(size, size, segs, segs);
   geo.rotateX(-Math.PI / 2);
   geo.translate(90, 0, 10);
@@ -260,24 +266,31 @@ function buildTriplanarTerrain(scene, textures) {
   }
   geo.computeVertexNormals();
 
-  const cliff = textures.cliff || getPBRSet('granite') || null;
-  const ground = textures.ground || getPBRSet('terrain') || null;
+  const cliff = textures.cliff || getPBRSet('rock') || getPBRSet('granite') || null;
+  const ground = textures.ground || getPBRSet('grass') || getPBRSet('terrain') || null;
+  const path = textures.path || getPBRSet('gravel') || null;
   const hasPBR = !!cliff && !!ground;
 
   const baseMat = new THREE.MeshStandardMaterial({
     color: 0xffffff,
-    roughness: 0.86,
-    metalness: 0.05,
-    envMapIntensity: 0.75,
+    roughness: 1.0,
+    metalness: 0.0,
+    envMapIntensity: 0.85,
   });
 
-  // Inject world-space triplanar projection + real PBR maps via onBeforeCompile
+  // Inject world-space triplanar splat mapping: grass heath, granite cliffs,
+  // gravel path + shoreline wet rock, with real PBR normals & roughness.
   baseMat.onBeforeCompile = (shader) => {
-    const uCliffMap = cliff ? cliff.map : null;
-    const uGroundMap = ground ? ground.map : null;
-
-    if (uCliffMap) shader.uniforms.uCliffMap = { value: uCliffMap };
-    if (uGroundMap) shader.uniforms.uGroundMap = { value: uGroundMap };
+    if (hasPBR) {
+      shader.uniforms.uCliffMap = { value: cliff.map };
+      shader.uniforms.uCliffNorm = { value: cliff.normalMap };
+      shader.uniforms.uCliffRough = { value: cliff.roughnessMap };
+      shader.uniforms.uGroundMap = { value: ground.map };
+      shader.uniforms.uGroundNorm = { value: ground.normalMap };
+      shader.uniforms.uGroundRough = { value: ground.roughnessMap };
+      shader.uniforms.uPathMap = { value: path ? path.map : ground.map };
+      shader.uniforms.uPathNorm = { value: path ? path.normalMap : ground.normalMap };
+    }
 
     shader.vertexShader = shader.vertexShader
       .replace(
@@ -289,27 +302,53 @@ function buildTriplanarTerrain(scene, textures) {
       .replace(
         '#include <worldpos_vertex>',
         `#include <worldpos_vertex>
-         vec4 triWp = modelMatrix * vec4(transformed, 1.0);
-         vTriWorldPos = triWp.xyz;
+         vec4 terrWp = modelMatrix * vec4(transformed, 1.0);
+         vTriWorldPos = terrWp.xyz;
          vTriWorldNormal = normalize(mat3(modelMatrix) * objectNormal);`
       );
 
     const texDecl = hasPBR
-      ? `uniform sampler2D uCliffMap;\nuniform sampler2D uGroundMap;\n`
+      ? `uniform sampler2D uCliffMap;
+         uniform sampler2D uCliffNorm;
+         uniform sampler2D uCliffRough;
+         uniform sampler2D uGroundMap;
+         uniform sampler2D uGroundNorm;
+         uniform sampler2D uGroundRough;
+         uniform sampler2D uPathMap;
+         uniform sampler2D uPathNorm;
+         float terHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123); }
+         float terNoise(vec2 p) {
+           vec2 i = floor(p), f = fract(p);
+           vec2 u = f * f * (3.0 - 2.0 * f);
+           return mix(mix(terHash(i), terHash(i + vec2(1.0, 0.0)), u.x),
+                      mix(terHash(i + vec2(0.0, 1.0)), terHash(i + vec2(1.0, 1.0)), u.x), u.y);
+         }
+         float terFbm(vec2 p) {
+           float s = 0.0, a = 0.5;
+           for (int i = 0; i < 4; i++) { s += a * terNoise(p); p = p * 2.03 + vec2(11.7, 5.3); a *= 0.5; }
+           return s;
+         }`
       : '';
     const texSample = hasPBR
       ? `
-         vec3 cliffX = texture2D(uCliffMap, vTriWorldPos.zy * 0.034).rgb;
-         vec3 cliffY = texture2D(uCliffMap, vTriWorldPos.xz * 0.034).rgb;
-         vec3 cliffZ = texture2D(uCliffMap, vTriWorldPos.xy * 0.034).rgb;
+         vec3 cliffX = texture2D(uCliffMap, vTriWorldPos.zy * 0.030).rgb;
+         vec3 cliffY = texture2D(uCliffMap, vTriWorldPos.xz * 0.030).rgb;
+         vec3 cliffZ = texture2D(uCliffMap, vTriWorldPos.xy * 0.030).rgb;
          vec3 cliffCol = cliffX * triW.x + cliffY * triW.y + cliffZ * triW.z;
-         vec3 gX = texture2D(uGroundMap, vTriWorldPos.zy * 0.022).rgb;
-         vec3 gY = texture2D(uGroundMap, vTriWorldPos.xz * 0.022).rgb;
-         vec3 gZ = texture2D(uGroundMap, vTriWorldPos.xy * 0.022).rgb;
-         vec3 groundCol = gX * triW.x + gY * triW.y + gZ * triW.z;`
+         vec3 cliffDetail = texture2D(uCliffMap, vTriWorldPos.zy * 0.105).rgb * triW.x
+                          + texture2D(uCliffMap, vTriWorldPos.xz * 0.105).rgb * triW.y
+                          + texture2D(uCliffMap, vTriWorldPos.xy * 0.105).rgb * triW.z;
+         cliffCol = mix(cliffCol, cliffDetail, 0.30);
+         vec3 gBase = texture2D(uGroundMap, vTriWorldPos.xz * 0.018).rgb;
+         vec3 gMid = texture2D(uGroundMap, vTriWorldPos.xz * 0.067).rgb;
+         vec3 groundCol = mix(gBase, gMid, 0.34);
+         vec3 pathCol = texture2D(uPathMap, vTriWorldPos.xz * 0.055).rgb;
+         vec3 pathDetail = texture2D(uPathMap, vTriWorldPos.xz * 0.16).rgb;
+         pathCol = mix(pathCol, pathDetail, 0.35);`
       : `
          vec3 cliffCol = vec3(0.62, 0.56, 0.48);
-         vec3 groundCol = vec3(0.42, 0.5, 0.34);`;
+         vec3 groundCol = vec3(0.30, 0.42, 0.20);
+         vec3 pathCol = vec3(0.55, 0.50, 0.40);`;
 
     shader.fragmentShader = shader.fragmentShader
       .replace(
@@ -322,27 +361,67 @@ function buildTriplanarTerrain(scene, textures) {
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
-         vec3 wN = abs(normalize(vTriWorldNormal));
-         vec3 triW = pow(wN, vec3(4.0));
+         vec3 absN = abs(normalize(vTriWorldNormal));
+         vec3 triW = pow(absN, vec3(4.0));
          triW /= max(0.0001, triW.x + triW.y + triW.z);
-         float rockScale = 0.034;
-         float groundScale = 0.022;
          ${texSample}
-         // Blend ground on flat slopes vs fractured granite on steep cliff slopes
-         float slopeRock = smoothstep(0.80, 0.56, vTriWorldNormal.y);
+         float macro = terFbm(vTriWorldPos.xz * 0.011 + vec2(4.2, 1.7));
+         float midNoise = terFbm(vTriWorldPos.xz * 0.042 + vec2(9.1, 3.3));
+         // Lush green vs sun-dried golden coastal heath
+         vec3 dryTint = vec3(1.28, 1.10, 0.78);
+         vec3 lushTint = vec3(0.86, 1.08, 0.78);
+         float lush = smoothstep(0.32, 0.70, macro + (midNoise - 0.5) * 0.22);
+         groundCol *= mix(dryTint, lushTint, lush) * (0.88 + 0.34 * macro);
+         cliffCol *= mix(vec3(0.94, 0.96, 1.02), vec3(1.06, 1.01, 0.93), macro);
+         // Grass vs fractured granite by slope + natural rock outcrops on the heath
+         float slopeRock = smoothstep(0.86, 0.58, vTriWorldNormal.y);
+         float rockPatch = smoothstep(0.58, 0.78, midNoise) * smoothstep(0.50, 0.86, terNoise(vTriWorldPos.xz * 0.12)) * 0.72;
+         float rockMask = clamp(slopeRock + rockPatch * (1.0 - slopeRock), 0.0, 1.0);
+         vec3 landCol = mix(groundCol, cliffCol, rockMask);
+         // Winding gravel path from the runway to Slotsbroen
          float pathDist = abs(vTriWorldPos.z - 5.5 - sin((vTriWorldPos.x - 64.0) * 0.05) * 6.0);
-         float onPath = step(64.0, vTriWorldPos.x) * step(vTriWorldPos.x, 175.0) * (1.0 - smoothstep(2.2, 4.2, pathDist)) * smoothstep(38.0, 50.0, vTriWorldPos.y);
-         vec3 landCol = mix(groundCol, cliffCol, slopeRock);
-         landCol = mix(landCol, vec3(0.56, 0.51, 0.42), onPath * 0.78);
-         float wetBand = 1.0 - smoothstep(0.6, 5.2, vTriWorldPos.y);
-         landCol = mix(landCol, cliffCol * 0.45, wetBand);
-         diffuseColor.rgb *= landCol;`
+         float onPath = step(64.0, vTriWorldPos.x) * step(vTriWorldPos.x, 175.0) * (1.0 - smoothstep(2.2, 4.4, pathDist)) * smoothstep(38.0, 50.0, vTriWorldPos.y);
+         landCol = mix(landCol, pathCol * vec3(1.05, 1.0, 0.92), onPath * 0.86);
+         // Weathered wet rock & sand band at the waterline
+         float wetBand = 1.0 - smoothstep(0.6, 5.8, vTriWorldPos.y);
+         float sandBand = (1.0 - smoothstep(0.4, 2.8, vTriWorldPos.y)) * smoothstep(-0.4, 1.0, vTriWorldPos.y);
+         landCol = mix(landCol, cliffCol * vec3(0.48, 0.47, 0.45), wetBand * 0.85);
+         landCol = mix(landCol, vec3(0.58, 0.53, 0.44) * (0.8 + 0.3 * macro), sandBand * 0.55);
+         diffuseColor.rgb = landCol;`
       )
       .replace(
         '#include <roughnessmap_fragment>',
         `#include <roughnessmap_fragment>
-         float wetRough = 1.0 - smoothstep(0.4, 4.8, vTriWorldPos.y);
-         roughnessFactor = mix(roughnessFactor, 0.24, wetRough);`
+         ${hasPBR ? `
+         float wetRough = 1.0 - smoothstep(0.4, 5.2, vTriWorldPos.y);
+         float rockR = texture2D(uCliffRough, vTriWorldPos.zy * 0.030).r * triW.x
+                     + texture2D(uCliffRough, vTriWorldPos.xz * 0.030).r * triW.y
+                     + texture2D(uCliffRough, vTriWorldPos.xy * 0.030).r * triW.z;
+         float groundR = texture2D(uGroundRough, vTriWorldPos.xz * 0.018).r;
+         float roughMix = mix(groundR, rockR, rockMask);
+         roughMix = mix(roughMix, 0.82, onPath * 0.6);
+         roughnessFactor = clamp(roughMix * 0.92 + 0.06, 0.12, 1.0);
+         roughnessFactor = mix(roughnessFactor, 0.2, wetRough);` : ''}`
+      )
+      .replace(
+        '#include <normal_fragment_maps>',
+        `#include <normal_fragment_maps>
+         ${hasPBR ? `
+         vec3 gn = texture2D(uGroundNorm, vTriWorldPos.xz * 0.022).xyz * 2.0 - 1.0;
+         vec3 gn2 = texture2D(uGroundNorm, vTriWorldPos.xz * 0.105).xyz * 2.0 - 1.0;
+         gn = vec3(gn.x + gn2.x * 0.45, gn.z, gn.y + gn2.y * 0.45);
+         vec3 triSignT = sign(vTriWorldNormal);
+         vec3 bx = texture2D(uCliffNorm, vTriWorldPos.zy * 0.030).xyz * 2.0 - 1.0;
+         vec3 by = texture2D(uCliffNorm, vTriWorldPos.xz * 0.030).xyz * 2.0 - 1.0;
+         vec3 bz = texture2D(uCliffNorm, vTriWorldPos.xy * 0.030).xyz * 2.0 - 1.0;
+         vec3 pwX = vec3(triSignT.x * bx.z, bx.y, bx.x);
+         vec3 pwY = vec3(by.x, triSignT.y * by.z, by.y);
+         vec3 pwZ = vec3(bz.x, bz.y, triSignT.z * bz.z);
+         vec3 rockWorldN = normalize(pwX * triW.x + pwY * triW.y + pwZ * triW.z);
+         vec3 grassWorldN = normalize(vec3(gn.x * 0.95, 1.0, gn.y * 0.95));
+         vec3 baseN = normalize(vTriWorldNormal);
+         vec3 worldN = normalize(mix(grassWorldN, rockWorldN, rockMask) + baseN * 0.65);
+         normal = normalize(mat3(viewMatrix) * worldN);` : ''}`
       );
   };
 
@@ -358,7 +437,7 @@ function buildTriplanarTerrain(scene, textures) {
 // optional real-time planar Reflector (Desktop ULTRA)
 // ============================================================================
 function createBalticSea(scene, world) {
-  const texSize = 256;
+  const texSize = 384;
   const worldSpan = 1200;
   const data = new Uint8Array(texSize * texSize * 4);
   for (let py = 0; py < texSize; py++) {
@@ -376,10 +455,9 @@ function createBalticSea(scene, world) {
   heightTex.minFilter = THREE.LinearFilter;
   heightTex.needsUpdate = true;
 
-  const geo = new THREE.PlaneGeometry(4000, 4000, 120, 120);
-  geo.rotateX(-Math.PI / 2);
+  const geo = new THREE.PlaneGeometry(4000, 4000, 160, 160);
 
-  const uniforms = {
+  const makeValues = () => ({
     uTime: { value: 0 },
     uWaveScale: { value: 1.0 },
     uSunDir: { value: WEATHER_PRESETS.golden.sunPos.clone().normalize() },
@@ -392,209 +470,223 @@ function createBalticSea(scene, world) {
     uFogDensity: { value: WEATHER_PRESETS.golden.fogDensity },
     uHeightMap: { value: heightTex },
     uEnvMap: { value: null },
-    uReflectionMap: { value: null },
+    uHasEnv: { value: 0.0 },
     uUseReflector: { value: 0.0 },
-    uFoamColor: { value: new THREE.Color(0x95faff) },
-  };
-
-  const mat = new THREE.ShaderMaterial({
-    uniforms,
-    vertexShader: `
-      uniform float uTime;
-      uniform float uWaveScale;
-      varying vec3 vWorldPos;
-      varying float vWaveH;
-      float wave(vec2 p, float t) {
-        float w = 0.0;
-        w += sin(p.x * 0.031 + p.y * 0.014 + t * 1.45) * 0.54;
-        w += cos(p.y * 0.042 - p.x * 0.017 - t * 1.2) * 0.45;
-        w += sin((p.x * 0.064 + p.y * 0.054) + t * 2.18) * 0.25;
-        return w * uWaveScale;
-      }
-      void main() {
-        vec4 wp = modelMatrix * vec4(position, 1.0);
-        float h = wave(wp.xz, uTime);
-        wp.y += h;
-        vWorldPos = wp.xyz;
-        vWaveH = h;
-        gl_Position = projectionMatrix * viewMatrix * wp;
-      }
-    `,
-    fragmentShader: `
-      uniform float uTime;
-      uniform float uWaveScale;
-      uniform vec3 uSunDir;
-      uniform vec3 uSunColor;
-      uniform vec3 uDeepColor;
-      uniform vec3 uShallowColor;
-      uniform vec3 uSkyColor;
-      uniform vec3 uHorizonColor;
-      uniform vec3 uFogColor;
-      uniform float uFogDensity;
-      uniform sampler2D uHeightMap;
-      uniform sampler2D uEnvMap;
-      uniform sampler2D uReflectionMap;
-      uniform float uUseReflector;
-      uniform vec3 uFoamColor;
-      varying vec3 vWorldPos;
-      varying float vWaveH;
-
-      vec3 waveNormalAndFoam(vec2 p, float t, float detailFade, out float microH) {
-        vec2 grad = vec2(0.0);
-        float hSum = 0.0;
-        vec2 d0 = vec2( 0.86,  0.51); float f0 = 0.095; float a0 = 0.24; float s0 = 1.55;
-        vec2 d1 = vec2(-0.62,  0.78); float f1 = 0.165; float a1 = 0.16; float s1 = 1.95;
-        vec2 d2 = vec2( 0.34, -0.94); float f2 = 0.290; float a2 = 0.10; float s2 = 2.45;
-        vec2 d3 = vec2(-0.95, -0.31); float f3 = 0.520; float a3 = 0.055; float s3 = 3.10;
-        vec2 d4 = vec2( 0.71, -0.70); float f4 = 0.960; float a4 = 0.028 * detailFade; float s4 = 3.90;
-        vec2 d5 = vec2(-0.26,  0.96); float f5 = 1.750; float a5 = 0.015 * detailFade; float s5 = 4.70;
-        float ph;
-        ph = dot(p, d0) * f0 + t * s0; hSum += sin(ph) * a0; grad += d0 * (cos(ph) * f0 * a0);
-        ph = dot(p, d1) * f1 - t * s1; hSum += sin(ph) * a1; grad += d1 * (cos(ph) * f1 * a1);
-        ph = dot(p, d2) * f2 + t * s2; hSum += sin(ph) * a2; grad += d2 * (cos(ph) * f2 * a2);
-        ph = dot(p, d3) * f3 - t * s3; hSum += sin(ph) * a3; grad += d3 * (cos(ph) * f3 * a3);
-        ph = dot(p, d4) * f4 + t * s4; hSum += sin(ph) * a4; grad += d4 * (cos(ph) * f4 * a4);
-        ph = dot(p, d5) * f5 - t * s5; hSum += sin(ph) * a5; grad += d5 * (cos(ph) * f5 * a5);
-        microH = hSum;
-        float strength = 1.35 * uWaveScale * (0.4 + 0.6 * detailFade);
-        return normalize(vec3(-grad.x * strength, 1.0, -grad.y * strength));
-      }
-
-      void main() {
-        vec2 p = vWorldPos.xz;
-        float dist = length(cameraPosition - vWorldPos);
-        float detailFade = 1.0 / (1.0 + dist * 0.0022);
-        float microH = 0.0;
-        vec3 N = waveNormalAndFoam(p, uTime, detailFade, microH);
-        vec3 V = normalize(cameraPosition - vWorldPos);
-        vec3 L = normalize(uSunDir);
-
-        vec2 uv = (p - vec2(90.0, 10.0)) / 1200.0 + 0.5;
-        float terrainH = -16.0;
-        float edgeFade = smoothstep(0.0, 0.08, uv.x) * smoothstep(1.0, 0.92, uv.x)
-                       * smoothstep(0.0, 0.08, uv.y) * smoothstep(1.0, 0.92, uv.y);
-        if (edgeFade > 0.001) {
-          float sampledH = texture2D(uHeightMap, clamp(uv, 0.0, 1.0)).r * 36.0 - 16.0;
-          terrainH = mix(-16.0, sampledH, edgeFade);
-        }
-        float shallowFactor = smoothstep(-3.2, 1.2, terrainH) * edgeFade;
-
-        vec3 baseCol = mix(uDeepColor, uShallowColor, shallowFactor * 0.88);
-        float sss = pow(max(dot(V, -L + N * 0.55), 0.0), 4.0) * max(0.0, vWaveH + microH + 0.35) * 0.52;
-        baseCol += vec3(0.05, 0.45, 0.48) * sss;
-
-        // Fresnel HDRI sky reflection
-        vec3 R = reflect(-V, N);
-        vec3 envRefl = mix(uHorizonColor * 1.05, uSkyColor, smoothstep(0.0, 0.48, max(R.y, 0.0)));
-        #ifdef USE_ENVMAP
-          if (uEnvMap != null) {
-            vec3 envSample = texture2D(uEnvMap, R.xz).rgb;
-            envRefl = mix(envRefl, envSample, 0.5);
-          }
-        #endif
-        float ndv = max(dot(N, V), 0.0);
-        float fresnel = 0.02 + 0.98 * pow(1.0 - ndv, 5.0);
-        vec3 col = mix(baseCol, envRefl, clamp(fresnel * 0.92, 0.04, 0.94));
-
-        // Real-time planar reflector (cliffs, jets) layered on top
-        if (uUseReflector > 0.5) {
-          vec3 reflUV = vec3(R.x * 0.5 + 0.5, R.z * 0.5 + 0.5, 1.0);
-          vec3 planarRefl = texture2D(uReflectionMap, reflUV.xy).rgb;
-          col = mix(col, planarRefl, fresnel * uUseReflector * 0.5);
-        }
-
-        // GGX microfacet sparkling sun glitter
-        vec3 H = normalize(L + V);
-        float ndh = max(dot(N, H), 0.0);
-        float alpha = mix(0.032, 0.095, 1.0 - detailFade);
-        float a2 = alpha * alpha;
-        float denom = ndh * ndh * (a2 - 1.0) + 1.0;
-        float ggx = a2 / (3.14159 * denom * denom + 0.0001);
-        col += uSunColor * min(ggx * 0.14, 4.2) * max(dot(N, L), 0.0);
-        col += uSunColor * pow(ndh, 36.0) * 0.24;
-
-        // Depth-based shoreline whitewater foam
-        float shoreWave = sin(terrainH * 3.0 - uTime * 3.0 + microH * 4.5);
-        float foamEdge = smoothstep(-0.95, 0.42, terrainH) * (1.0 - smoothstep(0.5, 2.0, terrainH)) * edgeFade;
-        float foam = smoothstep(0.14, 0.72, foamEdge + shoreWave * 0.26 * foamEdge);
-        float crestFoam = smoothstep(0.75, 1.25, vWaveH + microH * 0.8) * 0.26 * detailFade;
-        col = mix(col, uFoamColor, clamp(foam * 0.86 + crestFoam, 0.0, 0.92));
-
-        float fogFactor = 1.0 - exp(-pow(dist * uFogDensity, 2.0));
-        col = mix(col, uFogColor, clamp(fogFactor, 0.0, 1.0));
-
-        gl_FragColor = vec4(col, 1.0);
-      }
-    `,
+    uFoamColor: { value: new THREE.Color(0xe6f4f2) },
   });
 
-  const mesh = new THREE.Mesh(geo, mat);
-  scene.add(mesh);
+  const waterVertex = `
+    uniform mat4 textureMatrix;
+    uniform float uTime;
+    uniform float uWaveScale;
+    varying vec4 vReflCoord;
+    varying vec3 vWorldPos;
+    varying float vWaveH;
+    float wave(vec2 p, float t) {
+      float w = 0.0;
+      w += sin(p.x * 0.031 + p.y * 0.014 + t * 1.45) * 0.54;
+      w += cos(p.y * 0.042 - p.x * 0.017 - t * 1.2) * 0.45;
+      w += sin((p.x * 0.064 + p.y * 0.054) + t * 2.18) * 0.25;
+      return w * uWaveScale;
+    }
+    void main() {
+      vec4 wp = modelMatrix * vec4(position, 1.0);
+      float h = wave(wp.xz, uTime);
+      wp.y += h;
+      vec4 localPos = vec4(position, 1.0);
+      localPos.z += h;
+      vReflCoord = textureMatrix * localPos;
+      vWorldPos = wp.xyz;
+      vWaveH = h;
+      gl_Position = projectionMatrix * viewMatrix * wp;
+    }
+  `;
 
-  // Real-time planar Reflector for Desktop ULTRA (reflects cliffs & low jets)
+  const waterFragment = `
+    uniform float uTime;
+    uniform float uWaveScale;
+    uniform vec3 uSunDir;
+    uniform vec3 uSunColor;
+    uniform vec3 uDeepColor;
+    uniform vec3 uShallowColor;
+    uniform vec3 uSkyColor;
+    uniform vec3 uHorizonColor;
+    uniform vec3 uFogColor;
+    uniform float uFogDensity;
+    uniform sampler2D uHeightMap;
+    uniform sampler2D uEnvMap;
+    uniform float uHasEnv;
+    uniform sampler2D tDiffuse;
+    uniform float uUseReflector;
+    uniform vec3 uFoamColor;
+    varying vec4 vReflCoord;
+    varying vec3 vWorldPos;
+    varying float vWaveH;
+
+    vec3 waveNormalAndFoam(vec2 p, float t, float detailFade, out float microH) {
+      vec2 grad = vec2(0.0);
+      float hSum = 0.0;
+      vec2 d0 = vec2( 0.86,  0.51); float f0 = 0.095; float a0 = 0.24; float s0 = 1.55;
+      vec2 d1 = vec2(-0.62,  0.78); float f1 = 0.165; float a1 = 0.16; float s1 = 1.95;
+      vec2 d2 = vec2( 0.34, -0.94); float f2 = 0.290; float a2 = 0.10; float s2 = 2.45;
+      vec2 d3 = vec2(-0.95, -0.31); float f3 = 0.520; float a3 = 0.055; float s3 = 3.10;
+      vec2 d4 = vec2( 0.71, -0.70); float f4 = 0.960; float a4 = 0.028 * detailFade; float s4 = 3.90;
+      vec2 d5 = vec2(-0.26,  0.96); float f5 = 1.750; float a5 = 0.015 * detailFade; float s5 = 4.70;
+      float ph;
+      ph = dot(p, d0) * f0 + t * s0; hSum += sin(ph) * a0; grad += d0 * (cos(ph) * f0 * a0);
+      ph = dot(p, d1) * f1 - t * s1; hSum += sin(ph) * a1; grad += d1 * (cos(ph) * f1 * a1);
+      ph = dot(p, d2) * f2 + t * s2; hSum += sin(ph) * a2; grad += d2 * (cos(ph) * f2 * a2);
+      ph = dot(p, d3) * f3 - t * s3; hSum += sin(ph) * a3; grad += d3 * (cos(ph) * f3 * a3);
+      ph = dot(p, d4) * f4 + t * s4; hSum += sin(ph) * a4; grad += d4 * (cos(ph) * f4 * a4);
+      ph = dot(p, d5) * f5 - t * s5; hSum += sin(ph) * a5; grad += d5 * (cos(ph) * f5 * a5);
+      microH = hSum;
+      float strength = 1.55 * uWaveScale * (0.4 + 0.6 * detailFade);
+      return normalize(vec3(-grad.x * strength, 1.0, -grad.y * strength));
+    }
+
+    vec3 equirectUV(vec3 d) {
+      return vec3(atan(d.z, d.x) * 0.15915494 + 0.5, asin(clamp(d.y, -1.0, 1.0)) * 0.31830989 + 0.5, 0.0);
+    }
+
+    void main() {
+      vec2 p = vWorldPos.xz;
+      float dist = length(cameraPosition - vWorldPos);
+      float detailFade = 1.0 / (1.0 + dist * 0.0022);
+      float microH = 0.0;
+      vec3 N = waveNormalAndFoam(p, uTime, detailFade, microH);
+      vec3 V = normalize(cameraPosition - vWorldPos);
+      vec3 L = normalize(uSunDir);
+
+      vec2 uv = (p - vec2(90.0, 10.0)) / 1200.0 + 0.5;
+      float terrainH = -16.0;
+      float edgeFade = smoothstep(0.0, 0.08, uv.x) * smoothstep(1.0, 0.92, uv.x)
+                     * smoothstep(0.0, 0.08, uv.y) * smoothstep(1.0, 0.92, uv.y);
+      if (edgeFade > 0.001) {
+        float sampledH = texture2D(uHeightMap, clamp(uv, 0.0, 1.0)).r * 36.0 - 16.0;
+        terrainH = mix(-16.0, sampledH, edgeFade);
+      }
+      float shallowFactor = smoothstep(-4.5, 1.4, terrainH) * edgeFade;
+
+      vec3 baseCol = mix(uDeepColor, uShallowColor, pow(shallowFactor, 0.72));
+      float sss = pow(max(dot(V, -L + N * 0.55), 0.0), 4.0) * max(0.0, vWaveH + microH + 0.35) * 0.55;
+      baseCol += vec3(0.06, 0.48, 0.46) * sss * (0.4 + 0.6 * shallowFactor);
+
+      // Fresnel reflection: HDRI sky + real-time planar reflector
+      vec3 R = reflect(-V, N);
+      vec3 envRefl = mix(uHorizonColor * 1.04, uSkyColor, smoothstep(0.0, 0.42, max(R.y, 0.0)));
+      if (uHasEnv > 0.5) {
+        vec3 envSample = texture2D(uEnvMap, equirectUV(normalize(R)).xy).rgb;
+        envRefl = mix(envRefl, min(envSample, vec3(3.4)), 0.82);
+      }
+      float ndv = max(dot(N, V), 0.0);
+      float fresnel = 0.025 + 0.975 * pow(1.0 - ndv, 5.0);
+      vec3 col = mix(baseCol, envRefl, clamp(fresnel * 1.05, 0.04, 0.97));
+
+      if (uUseReflector > 0.5) {
+        vec2 ruv = vReflCoord.xy / max(vReflCoord.w, 0.0001);
+        ruv += N.xz * (0.045 / (1.0 + dist * 0.003));
+        vec3 planarRefl = texture2D(tDiffuse, clamp(ruv, 0.002, 0.998)).rgb;
+        col = mix(col, planarRefl, clamp(fresnel * 1.15, 0.0, 0.92));
+      }
+
+      // GGX microfacet sparkling sun glitter
+      vec3 H = normalize(L + V);
+      float ndh = max(dot(N, H), 0.0);
+      float alpha = mix(0.028, 0.085, 1.0 - detailFade);
+      float a2 = alpha * alpha;
+      float denom = ndh * ndh * (a2 - 1.0) + 1.0;
+      float ggx = a2 / (3.14159 * denom * denom + 0.0001);
+      col += uSunColor * min(ggx * 0.13, 2.8) * max(dot(N, L), 0.0);
+      col += uSunColor * pow(ndh, 40.0) * 0.22;
+
+      // Depth-based shoreline whitewater foam
+      float shoreWave = sin(terrainH * 3.2 - uTime * 3.0 + microH * 4.5);
+      float foamEdge = smoothstep(-1.15, 0.42, terrainH) * (1.0 - smoothstep(0.4, 2.2, terrainH)) * edgeFade;
+      float foam = smoothstep(0.16, 0.74, foamEdge + shoreWave * 0.28 * foamEdge);
+      float crestFoam = smoothstep(0.78, 1.3, vWaveH + microH * 0.8) * 0.22 * detailFade;
+      col = mix(col, uFoamColor, clamp(foam * 0.88 + crestFoam, 0.0, 0.92));
+
+      float fogFactor = 1.0 - exp(-pow(dist * uFogDensity, 2.0));
+      col = mix(col, uFogColor, clamp(fogFactor, 0.0, 1.0));
+
+      gl_FragColor = vec4(col, 1.0);
+    }
+  `;
+
+  const shaderDef = {
+    name: 'BalticWaterShader',
+    uniforms: {
+      color: { value: null },
+      tDiffuse: { value: null },
+      textureMatrix: { value: null },
+      ...makeValues(),
+    },
+    vertexShader: waterVertex,
+    fragmentShader: waterFragment,
+  };
+
+  // Planar Reflector IS the water surface (full custom water shader sampling
+  // the reflector's render target). Falls back to an HDRI-only ShaderMaterial.
+  let mesh;
   let reflector = null;
-  world.useReflector = false;
+  let reflectionEnabled = true;
+  let activeUniforms;
   try {
-    const { Reflector } = require('three/addons/objects/Reflector.js');
     reflector = new Reflector(geo, {
+      shader: shaderDef,
       clipBias: 0.003,
       textureWidth: 1024,
       textureHeight: 1024,
-      color: 0x7490b8,
+      color: 0xffffff,
+      multisample: 4,
     });
     reflector.rotation.x = -Math.PI / 2;
-    reflector.position.y = 0.05;
-    scene.add(reflector);
-    world.useReflector = true;
-    world.reflector = reflector;
-    uniforms.uUseReflector.value = 1.0;
-    uniforms.uReflectionMap.value = reflector.getRenderTarget().texture;
+    reflector.position.y = 0.02;
+    mesh = reflector;
+    activeUniforms = reflector.material.uniforms;
+    activeUniforms.uUseReflector.value = 1.0;
+    activeUniforms.uHeightMap.value = heightTex;
+    activeUniforms.uEnvMap.value = null;
+    activeUniforms.uHasEnv.value = 0.0;
+    const origOBR = reflector.onBeforeRender.bind(reflector);
+    reflector.onBeforeRender = function (r, s, c) {
+      if (!reflectionEnabled) return;
+      origOBR(r, s, c);
+    };
   } catch (e) {
     console.warn('[v6] Reflector unavailable, falling back to HDRI reflections:', e.message);
+    const mat = new THREE.ShaderMaterial({
+      uniforms: shaderDef.uniforms,
+      vertexShader: waterVertex,
+      fragmentShader: waterFragment,
+    });
+    mesh = new THREE.Mesh(geo, mat);
+    mesh.rotation.x = -Math.PI / 2;
+    activeUniforms = mat.uniforms;
+    activeUniforms.uUseReflector.value = 0.0;
   }
+  scene.add(mesh);
 
-  return { mesh, uniforms, reflector };
+  const setReflectionEnabled = (on) => {
+    reflectionEnabled = !!on && !!reflector;
+    activeUniforms.uUseReflector.value = reflectionEnabled ? 1.0 : 0.0;
+  };
+
+  return {
+    mesh,
+    uniforms: activeUniforms,
+    reflector,
+    setReflectionEnabled,
+    useReflector: !!reflector,
+  };
 }
 
 // ============================================================================
 // Volumetric 3D Cloud Deck (altitude-banded 260m–440m)
 // ============================================================================
 function buildVolumetricCloudsAndGulls(scene, world) {
-  const cloudTex = createCloudSpriteTexture();
-  const p = WEATHER_PRESETS[world.weather];
-  const layerCount = 5;
-  const layers = [];
-  const yBands = [260, 300, 340, 380, 440];
-  for (let li = 0; li < layerCount; li++) {
-    const g = new THREE.Group();
-    const count = 8;
-    for (let i = 0; i < count; i++) {
-      const idx = li * count + i;
-      const mat = new THREE.SpriteMaterial({
-        map: cloudTex,
-        color: p.cloudTint.clone(),
-        transparent: true,
-        opacity: 0.55 + (idx % 3) * 0.12,
-        depthWrite: false,
-      });
-      const sp = new THREE.Sprite(mat);
-      const sx = 140 + (idx % 7) * 60;
-      const sy = 70 + (idx % 5) * 50;
-      sp.scale.set(sx, sy, 1);
-      sp.position.set(
-        ((idx * 37) % 1800) - 900,
-        yBands[li] + ((idx * 13) % 60) - 30,
-        ((idx * 91) % 1800) - 900
-      );
-      g.add(sp);
-      world.cloudSprites.push(sp);
-    }
-    g.position.set(0, yBands[li], 0);
-    scene.add(g);
-    layers.push({ group: g, speed: 1.0 + li * 0.4, y: yBands[li] });
-    world.clouds.push({ group: g, speed: 1.0 + li * 0.4 });
-  }
-  world.cloudLayers = layers;
+  // Real HDRI pure skies now carry the clouds; only animate gulls here.
+  world.cloudLayers = [];
 
   const gullMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc, side: THREE.DoubleSide });
   const wingGeo = new THREE.PlaneGeometry(1.5, 0.4);
@@ -652,6 +744,9 @@ export async function createWorld(scene, renderer, textures = null) {
     useReflector: false,
     reflector: null,
     landGroup: null,
+    hdrTex: null,
+    envRT: null,
+    hdriReady: false,
     applyWeather: null,
     update: null,
   };
@@ -663,20 +758,29 @@ export async function createWorld(scene, renderer, textures = null) {
   const sunLight = new THREE.DirectionalLight(0xffd299, 3.4);
   sunLight.position.copy(WEATHER_PRESETS.golden.sunPos);
   sunLight.castShadow = true;
-  sunLight.shadow.mapSize.set(2048, 2048);
-  sunLight.shadow.camera.near = 120;
-  sunLight.shadow.camera.far = 1040;
-  const dShadow = 135;
+  sunLight.shadow.mapSize.set(3072, 3072);
+  sunLight.shadow.camera.near = 20;
+  sunLight.shadow.camera.far = 1100;
+  const dShadow = 145;
   sunLight.shadow.camera.left = -dShadow;
   sunLight.shadow.camera.right = dShadow;
   sunLight.shadow.camera.top = dShadow;
   sunLight.shadow.camera.bottom = -dShadow;
-  sunLight.shadow.bias = -0.00038;
-  sunLight.shadow.normalBias = 0.04;
+  sunLight.shadow.bias = -0.00028;
+  sunLight.shadow.normalBias = 0.035;
   scene.add(sunLight);
+  scene.add(sunLight.target);
   world.sunLight = sunLight;
 
+  // Cool sky fill from the anti-solar side (classic warm-key / cool-fill lighting)
+  const fillLight = new THREE.DirectionalLight(0x9ec5ff, 0.3);
+  fillLight.position.set(420, 160, 320);
+  scene.add(fillLight);
+  world.fillLight = fillLight;
+
+  // Procedural sky dome kept only as a fallback if HDRI loading fails.
   world.sky = createSkyDomeMesh(2050, 'golden');
+  world.sky.mesh.visible = false;
   scene.add(world.sky.mesh);
 
   const flareMat = new THREE.SpriteMaterial({
@@ -693,27 +797,15 @@ export async function createWorld(scene, renderer, textures = null) {
   scene.add(sunFlare);
   world.sunFlare = sunFlare;
 
-  const godRayTex = createGodRayTexture();
-  const raySpots = [
-    [-65, 130, -35, 140, 240],
-    [12, 138, 18, 155, 250],
-    [-125, 118, 45, 130, 220],
-  ];
-  raySpots.forEach(([rx, ry, rz, rw, rh]) => {
-    const rMat = new THREE.MeshBasicMaterial({
-      map: godRayTex, color: 0xffd9a0, transparent: true, opacity: 0.24,
-      blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
-    });
-    const rMesh = new THREE.Mesh(new THREE.PlaneGeometry(rw, rh), rMat);
-    rMesh.position.set(rx, ry, rz);
-    rMesh.rotation.set(0.18, 0.65, -0.58);
-    scene.add(rMesh);
-    world.godRays.push(rMesh);
-  });
-
+  // God-ray billboards disabled: real HDRI skies supply clean atmospheric light.
   const seaRes = createBalticSea(scene, world);
   scene.add(seaRes.mesh);
-  world.sea = { mesh: seaRes.mesh, uniforms: seaRes.uniforms, reflector: seaRes.reflector };
+  world.sea = {
+    mesh: seaRes.mesh,
+    uniforms: seaRes.uniforms,
+    reflector: seaRes.reflector,
+    setReflectionEnabled: seaRes.setReflectionEnabled,
+  };
   world.reflector = seaRes.reflector;
   world.useReflector = seaRes.useReflector;
 
@@ -735,7 +827,10 @@ export async function createWorld(scene, renderer, textures = null) {
     currentEnvRT = pmrem.fromScene(envScene, 0.035);
     scene.environment = currentEnvRT.texture;
     scene.background = currentEnvRT.texture;
-    world.sea.uniforms.uEnvMap.value = currentEnvRT.texture;
+    world.sky.mesh.visible = true;
+    world.hdriReady = false;
+    if (world.sea.uniforms.uEnvMap) world.sea.uniforms.uEnvMap.value = null;
+    if (world.sea.uniforms.uHasEnv) world.sea.uniforms.uHasEnv.value = 0.0;
     if (world.sea.uniforms.uSkyColor) world.sea.uniforms.uSkyColor.value.copy(p.skyMid);
     if (world.sea.uniforms.uHorizonColor) world.sea.uniforms.uHorizonColor.value.copy(p.skyHorizon);
     if (world.sea.uniforms.uFogColor) world.sea.uniforms.uFogColor.value.copy(p.fogColor);
@@ -757,6 +852,7 @@ export async function createWorld(scene, renderer, textures = null) {
     envSky.uniforms.uSunDir.value.copy(p.sunPos).normalize();
     envSky.uniforms.uSunColor.value.copy(p.sunColor);
 
+    world.sunDir = p.sunPos.clone().normalize();
     sunLight.position.copy(p.sunPos);
     sunLight.color.copy(p.sunColor);
     sunLight.intensity = p.sunIntensity;
@@ -765,15 +861,16 @@ export async function createWorld(scene, renderer, textures = null) {
     hemiLight.groundColor.copy(p.hemiGround);
     hemiLight.intensity = p.hemiIntensity;
 
-    const sunDir = p.sunPos.clone().normalize();
+    const sunDir = world.sunDir;
+    if (world.fillLight) {
+      world.fillLight.position.set(-sunDir.x * 420, 170, -sunDir.z * 420);
+      world.fillLight.intensity = presetKey === 'storm' ? 0.26 : 0.32;
+      world.fillLight.color.setHex(presetKey === 'sunset' ? 0x8fb0ff : 0xa7ccff);
+    }
     sunFlare.position.copy(sunDir).multiplyScalar(1450);
     sunFlare.material.opacity = p.flareOpacity;
     sunFlare.material.color.copy(p.sunColor);
-
-    world.godRays.forEach((gr) => {
-      gr.material.opacity = p.godRayOpacity;
-      gr.material.color.copy(p.sunColor);
-    });
+    sunFlare.scale.set(300, 190, 1);
 
     scene.fog = new THREE.FogExp2(p.fogColor.getHex(), p.fogDensity);
 
@@ -784,22 +881,24 @@ export async function createWorld(scene, renderer, textures = null) {
 
     renderer.toneMappingExposure = p.exposure;
 
-    // Load real HDRI -> PMREM environment
+    // Load real HDRI -> crisp equirect background + PMREM environment + water IBL
     try {
       const hdrUrl = HDR_ROOT + presetKey + '.hdr';
       const hdr = await new Promise((resolve, reject) => {
         new RGBELoader().load(hdrUrl, resolve, undefined, reject);
       });
       hdr.mapping = THREE.EquirectangularReflectionMapping;
-      envScene.background = hdr;
-      envScene.environment = hdr;
-      if (currentEnvRT) {
-        currentEnvRT.dispose();
-      }
-      currentEnvRT = pmrem.fromScene(envScene, 0.035);
+      if (currentEnvRT) currentEnvRT.dispose();
+      currentEnvRT = pmrem.fromEquirectangular(hdr);
       scene.environment = currentEnvRT.texture;
-      scene.background = currentEnvRT.texture;
-      world.sea.uniforms.uEnvMap.value = currentEnvRT.texture;
+      scene.background = hdr;
+      scene.backgroundIntensity = 0.5;
+      scene.environmentIntensity = 0.58;
+      world.hdrTex = hdr;
+      world.hdriReady = true;
+      world.sky.mesh.visible = false;
+      world.sea.uniforms.uEnvMap.value = hdr;
+      world.sea.uniforms.uHasEnv.value = 1.0;
     } catch (e) {
       console.warn('[v6] HDRI load failed for ' + presetKey + ', using procedural env:', e.message);
       rebuildEnvMap(presetKey);
@@ -808,6 +907,13 @@ export async function createWorld(scene, renderer, textures = null) {
 
   world.update = (elapsed, rawDt, focusPos) => {
     world.sea.uniforms.uTime.value = elapsed;
+    if (world.timeUniform) world.timeUniform.value = elapsed;
+    // Keep the sun shadow frustum centered on the action (castle in menu, jet in flight)
+    if (world.sunDir && focusPos) {
+      sunLight.target.position.set(focusPos.x, Math.max(8, focusPos.y - 18), focusPos.z);
+      sunLight.position.copy(world.sunDir).multiplyScalar(520).add(sunLight.target.position);
+      sunLight.target.updateMatrixWorld();
+    }
     for (const c of world.clouds) {
       c.group.position.x += c.speed * rawDt * (world.weather === 'storm' ? 2.5 : 1.0);
       if (c.group.position.x > 840) c.group.position.x = -840;
@@ -877,9 +983,11 @@ export async function createWorld(scene, renderer, textures = null) {
   await world.applyWeather('golden');
 
   // Build land (triplanar terrain uses real PBR textures when preloaded)
+  const timeUniform = { value: 0 };
+  world.timeUniform = timeUniform;
   buildTriplanarTerrain(landGroup, textures);
   buildSeaStacksAndHammerhavn(landGroup, world);
-  buildForestAndFlora(landGroup);
+  buildForestAndFlora(landGroup, timeUniform);
   buildVolumetricCloudsAndGulls(scene, world);
   buildRainSystem(scene, world);
 
@@ -890,31 +998,32 @@ export async function createWorld(scene, renderer, textures = null) {
 // Sea Stacks, Hammerhavn Village, Ferry & Lighthouse (unchanged from v5)
 // ============================================================================
 function buildSeaStacksAndHammerhavn(scene, world) {
-  const granite = getPBRSet('granite') || null;
-  const rockMat = granite
-    ? new THREE.MeshStandardMaterial({
-        map: granite.map,
-        normalMap: granite.normalMap,
-        normalScale: new THREE.Vector2(1.8, 1.8),
-        roughness: 0.48,
-        metalness: 0.08,
-        envMapIntensity: 0.95,
-      })
-    : (() => {
-        const tex = createGraniteCliffTexture();
-        return new THREE.MeshStandardMaterial({
-          map: tex.map, normalMap: tex.normalMap,
-          normalScale: new THREE.Vector2(1.8, 1.8),
-          roughness: 0.48, metalness: 0.08, envMapIntensity: 0.95,
-        });
-      })();
+  const granite = getPBRSet('rock') || getPBRSet('granite') || null;
+  const rockMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    roughness: 0.82,
+    metalness: 0.02,
+    envMapIntensity: 0.85,
+  });
+  if (granite) {
+    applyWorldTriplanar(rockMat, granite, {
+      scale: 0.055, bump: 1.45, roughMul: 0.95, mottle: 0.26, wetY: 0.5, moss: 0.12,
+    });
+  } else {
+    const tex = createGraniteCliffTexture();
+    rockMat.map = tex.map;
+    rockMat.normalMap = tex.normalMap;
+    rockMat.normalScale.set(1.8, 1.8);
+    rockMat.roughness = 0.6;
+  }
 
-  const stackGeo = new THREE.IcosahedronGeometry(1, 2);
+  const stackGeo = new THREE.IcosahedronGeometry(1, 3);
   const sp = stackGeo.attributes.position;
   for (let i = 0; i < sp.count; i++) {
     const x = sp.getX(i), y = sp.getY(i), z = sp.getZ(i);
-    const jag = 1 + 0.28 * Math.sin(x * 3.4 + z * 2.9) * Math.cos(y * 2.8);
-    sp.setXYZ(i, x * jag, y * jag, z * jag);
+    const jag = 1 + 0.26 * Math.sin(x * 3.4 + z * 2.9) * Math.cos(y * 2.8)
+                  + 0.12 * Math.sin(y * 5.1 + x * 1.7) * Math.cos(z * 4.3);
+    sp.setXYZ(i, x * jag, y * jag * 0.92, z * jag);
   }
   stackGeo.computeVertexNormals();
 
@@ -943,6 +1052,22 @@ function buildSeaStacksAndHammerhavn(scene, world) {
       rockList.push({
         x, y: Math.max(-0.5, y), z,
         sx: 2.4 + hash2(i, 8.1) * 4.8, sy: 1.5 + hash2(i, 9.2) * 3.0, sz: 2.2 + hash2(i, 2.3) * 4.4,
+      });
+    }
+  }
+  // Extra protruding granite outcrops & ledges along the Hammershus sea cliffs
+  for (let i = 0; i < 170; i++) {
+    const ang = hash2(i, 301.1) * Math.PI * 2;
+    const rad = 33 + hash2(i, 309.7) * 33;
+    const x = Math.cos(ang) * rad;
+    const z = Math.sin(ang) * rad;
+    const y = getTerrainHeight(x, z);
+    if (y > 5 && y < 68) {
+      rockList.push({
+        x, y: y - 0.6, z,
+        sx: 1.7 + hash2(i, 311.3) * 3.5,
+        sy: 1.2 + hash2(i, 313.9) * 2.6,
+        sz: 1.6 + hash2(i, 317.1) * 3.2,
       });
     }
   }
@@ -1024,12 +1149,25 @@ function buildSeaStacksAndHammerhavn(scene, world) {
     new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.5 })
   );
   fFunnel.position.set(0, 6.6, 2.8);
+  const wakeC = document.createElement('canvas');
+  wakeC.width = 64; wakeC.height = 256;
+  const wctx = wakeC.getContext('2d');
+  const wg = wctx.createLinearGradient(0, 0, 0, 256);
+  wg.addColorStop(0, 'rgba(230,245,255,0.72)');
+  wg.addColorStop(0.35, 'rgba(230,245,255,0.34)');
+  wg.addColorStop(1, 'rgba(230,245,255,0.0)');
+  wctx.fillStyle = wg;
+  wctx.beginPath();
+  wctx.moveTo(22, 0); wctx.lineTo(42, 0); wctx.lineTo(64, 256); wctx.lineTo(0, 256);
+  wctx.closePath(); wctx.fill();
+  const wakeTex = new THREE.CanvasTexture(wakeC);
+  wakeTex.colorSpace = THREE.SRGBColorSpace;
   const wakeMat = new THREE.MeshBasicMaterial({
-    color: 0xe0f2fe, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false,
+    map: wakeTex, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false,
   });
-  const wake = new THREE.Mesh(new THREE.PlaneGeometry(11, 42), wakeMat);
+  const wake = new THREE.Mesh(new THREE.PlaneGeometry(13, 46), wakeMat);
   wake.rotation.x = -Math.PI / 2;
-  wake.position.set(0, 0.25, -28);
+  wake.position.set(0, 0.25, -30);
   ferry.add(fHull, fDeck, fBridge, fWindows, fFunnel, wake);
   scene.add(ferry);
   world.ferry = ferry;
@@ -1145,89 +1283,308 @@ function buildSeaStacksAndHammerhavn(scene, world) {
 // Wind-Sculpted Nordic Pines & Heather (InstancedMesh)
 // ============================================================================
 function createFoliageBoughGeo() {
-  const geo = new THREE.IcosahedronGeometry(2.5, 2);
+  const geo = new THREE.IcosahedronGeometry(2.5, 3);
   const pos = geo.attributes.position;
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
-    const n = 1 + 0.26 * Math.sin(x * 1.9 + y * 2.3) * Math.cos(z * 2.1);
+    const n = 1
+      + 0.24 * Math.sin(x * 1.9 + y * 2.3) * Math.cos(z * 2.1)
+      + 0.10 * Math.sin(x * 4.7 - z * 3.9 + y * 2.2);
     pos.setXYZ(i, x * n * 1.25, y * n * 0.62, z * n * 1.25);
   }
   geo.computeVertexNormals();
   return geo;
 }
 
-function buildForestAndFlora(scene) {
+function makeFoliageMaterialMottled(baseColor, envInt = 0.35, timeUniform = null) {
+  const mat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    roughness: 0.9,
+    metalness: 0.0,
+    envMapIntensity: envInt,
+  });
+  mat.onBeforeCompile = (shader) => {
+    if (timeUniform) shader.uniforms.uWindTime = timeUniform;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `#include <common>
+        uniform float uWindTime;
+        varying vec3 vFolWP;`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        float folSway = max(0.0, position.y + 1.6) * 0.028;
+        transformed.x += sin(uWindTime * 1.35 + float(gl_InstanceID) * 1.37) * folSway;
+        transformed.z += cos(uWindTime * 1.12 + float(gl_InstanceID) * 0.79) * folSway * 0.75;`)
+      .replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
+        vFolWP = (modelMatrix * vec4(transformed, 1.0)).xyz;`);
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>
+        varying vec3 vFolWP;
+        float folHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        float folNoise(vec2 p) {
+          vec2 i = floor(p), f = fract(p);
+          vec2 u = f * f * (3.0 - 2.0 * f);
+          return mix(mix(folHash(i), folHash(i + vec2(1.0, 0.0)), u.x),
+                     mix(folHash(i + vec2(0.0, 1.0)), folHash(i + vec2(1.0, 1.0)), u.x), u.y);
+        }`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        float folM = folNoise(vFolWP.xz * 0.6 + vFolWP.y * 0.45) * 0.6
+                   + folNoise(vFolWP.xz * 1.9 - vFolWP.y * 1.1) * 0.4;
+        diffuseColor.rgb *= 0.65 + 0.7 * folM;`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+        float folRough = folNoise(vFolWP.xz * 1.15 + vFolWP.y * 0.9);
+        roughnessFactor = clamp(0.82 + folRough * 0.18, 0.0, 1.0);`);
+  };
+  mat.customProgramCacheKey = () => 'foliage-mottle-wind';
+  return mat;
+}
+
+function createSpruceTierGeo() {
+  const geo = new THREE.ConeGeometry(1, 1, 11, 3);
+  geo.translate(0, 0.5, 0);
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+    const r = Math.hypot(x, z);
+    if (r > 0.02) {
+      const ang = Math.atan2(z, x);
+      const jag = 1 + 0.17 * Math.sin(ang * 5 + y * 7.5) + 0.09 * Math.sin(ang * 9 + y * 13);
+      pos.setX(i, Math.cos(ang) * r * jag);
+      pos.setZ(i, Math.sin(ang) * r * jag);
+    }
+    pos.setY(i, y + 0.035 * Math.sin(x * 9 + z * 7));
+  }
+  geo.computeVertexNormals();
+  return geo;
+}
+
+function buildGrassTufts(scene, timeUniform) {
+  // Alpha-tested crossed grass tufts for lush close-up heath detail around Hammershus
+  const c = document.createElement('canvas');
+  c.width = 64; c.height = 64;
+  const ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, 64, 64);
+  const blades = 11;
+  for (let i = 0; i < blades; i++) {
+    const bx = 6 + (i / (blades - 1)) * 52 + Math.sin(i * 7.3) * 3;
+    const h = 34 + ((i * 17) % 24);
+    const lean = ((i % 5) - 2) * 4.5;
+    const w = 2.2 + (i % 3) * 0.7;
+    const grad = ctx.createLinearGradient(bx, 64, bx + lean, 64 - h);
+    grad.addColorStop(0, 'rgba(52, 74, 32, 1)');
+    grad.addColorStop(0.65, 'rgba(104, 130, 58, 1)');
+    grad.addColorStop(1, 'rgba(160, 164, 88, 1)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.moveTo(bx - w, 64);
+    ctx.quadraticCurveTo(bx - w * 0.5 + lean * 0.4, 64 - h * 0.55, bx + lean, 64 - h);
+    ctx.quadraticCurveTo(bx + w * 0.5 + lean * 0.4, 64 - h * 0.5, bx + w, 64);
+    ctx.closePath();
+    ctx.fill();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+
+  const positions = new Float32Array([
+    -0.75, 0, 0,  0.75, 0, 0,  0.75, 1, 0,  -0.75, 1, 0,
+    0, 0, -0.75,  0, 0, 0.75,  0, 1, 0.75,  0, 1, -0.75,
+  ]);
+  const uvs = new Float32Array([0,0, 1,0, 1,1, 0,1,  0,0, 1,0, 1,1, 0,1]);
+  const indices = [0,1,2, 0,2,3, 4,5,6, 4,6,7];
+  const gGeo = new THREE.BufferGeometry();
+  gGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  gGeo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+  gGeo.setIndex(indices);
+  gGeo.computeVertexNormals();
+
+  const gMat = new THREE.MeshStandardMaterial({
+    map: tex,
+    alphaTest: 0.42,
+    side: THREE.DoubleSide,
+    roughness: 1.0,
+    metalness: 0.0,
+    envMapIntensity: 0.45,
+  });
+  gMat.onBeforeCompile = (shader) => {
+    if (timeUniform) shader.uniforms.uWindTime = timeUniform;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `#include <common>
+        uniform float uWindTime;`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        float gSway = position.y * 0.075;
+        transformed.x += sin(uWindTime * 1.85 + float(gl_InstanceID) * 0.83) * gSway;
+        transformed.z += cos(uWindTime * 1.5 + float(gl_InstanceID) * 0.57) * gSway * 0.7;`);
+  };
+  gMat.customProgramCacheKey = () => 'grass-wind';
+
+  const spots = [];
+  for (let i = 0; i < 4800; i++) {
+    const x = -45 + hash2(i, 201.7) * 200;
+    const z = -85 + hash2(i, 207.1) * 190;
+    const y = getTerrainHeight(x, z);
+    if (y < 26 || y > 73) continue;
+    if (Math.hypot(x, z) < 35) continue;
+    const pathDist = Math.abs(z - 5.5 - Math.sin((x - 64) * 0.05) * 6);
+    if (x > 58 && x < 180 && pathDist < 5.5) continue;
+    const hx = getTerrainHeight(x + 2, z) - y;
+    const hz = getTerrainHeight(x, z + 2) - y;
+    if (Math.hypot(hx, hz) > 1.6) continue;
+    spots.push({ x, y, z, s: 0.8 + hash2(i, 211.3) * 1.2, rot: hash2(i, 219.9) * Math.PI });
+  }
+  const tufts = new THREE.InstancedMesh(gGeo, gMat, spots.length);
+  const dummy = new THREE.Object3D();
+  const col = new THREE.Color();
+  const palette = [0x748f44, 0x849a50, 0x95a05a, 0x67813a, 0xa89855, 0x7d9343, 0x8a7a9a];
+  spots.forEach((sp, i) => {
+    dummy.position.set(sp.x, sp.y - 0.06, sp.z);
+    dummy.rotation.set(0, sp.rot, 0);
+    dummy.scale.set(sp.s, sp.s * (0.85 + hash2(i, 223.1) * 0.5), sp.s);
+    dummy.updateMatrix();
+    tufts.setMatrixAt(i, dummy.matrix);
+    col.setHex(palette[i % palette.length]);
+    col.offsetHSL(0, 0, (hash2(i, 229.7) - 0.5) * 0.08);
+    tufts.setColorAt(i, col);
+  });
+  tufts.instanceMatrix.needsUpdate = true;
+  if (tufts.instanceColor) tufts.instanceColor.needsUpdate = true;
+  tufts.receiveShadow = true;
+  tufts.castShadow = false;
+  scene.add(tufts);
+}
+
+function buildForestAndFlora(scene, timeUniform) {
   const trunkGeo = new THREE.CylinderGeometry(0.28, 0.56, 5.2, 7);
   const boughGeo = createFoliageBoughGeo();
+  const spruceGeo = createSpruceTierGeo();
   const trunkMat = new THREE.MeshStandardMaterial({ color: 0x4a3325, roughness: 0.94 });
-  const pineDark = new THREE.MeshStandardMaterial({ color: 0x1c3a1f, roughness: 0.88, envMapIntensity: 0.35 });
-  const pineMid = new THREE.MeshStandardMaterial({ color: 0x2a4f25, roughness: 0.86, envMapIntensity: 0.4 });
-  const goldLeaf = new THREE.MeshStandardMaterial({ color: 0x4f682b, roughness: 0.86, envMapIntensity: 0.45 });
+  const foliageMat = makeFoliageMaterialMottled(0xffffff, 0.32, timeUniform);
 
-  const trees = [];
-  for (let i = 0; i < 270; i++) {
-    const x = 68 + hash2(i, 13.3) * 305;
-    const z = -112 + hash2(i, 31.7) * 375;
+  const broadleaf = [];
+  const conifers = [];
+  for (let i = 0; i < 640; i++) {
+    const x = 60 + hash2(i, 13.3) * 325;
+    const z = -130 + hash2(i, 31.7) * 410;
     const y = getTerrainHeight(x, z);
-    const onPath = x > 64 && x < 175 && Math.abs(z - 5.5 - Math.sin((x - 64) * 0.05) * 6) < 6;
-    if (y > 16 && y < 78 && !onPath && Math.hypot(x - 70, z - 5) > 15) {
-      trees.push({ x, y, z, s: 0.72 + hash2(i, 73.1) * 0.92 });
+    const onPath = x > 64 && x < 175 && Math.abs(z - 5.5 - Math.sin((x - 64) * 0.05) * 6) < 7;
+    if (y > 15 && y < 80 && !onPath && Math.hypot(x - 70, z - 5) > 15 && Math.hypot(x, z) > 41) {
+      const entry = { x, y, z, s: 0.65 + hash2(i, 73.1) * 1.05, seed: i };
+      if (hash2(i, 407.3) < 0.56) conifers.push(entry);
+      else broadleaf.push(entry);
     }
   }
 
-  const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, trees.length);
-  const layer1 = new THREE.InstancedMesh(boughGeo, pineDark, trees.length);
-  const layer2 = new THREE.InstancedMesh(boughGeo, pineMid, trees.length);
-  const layer3 = new THREE.InstancedMesh(boughGeo, goldLeaf, trees.length);
   const dummy = new THREE.Object3D();
-  trees.forEach((p, idx) => {
-    const tilt = (hash2(idx, 5.1) - 0.5) * 0.16;
+  const col = new THREE.Color();
+
+  // --- Conifers / Bornholm spruce & pine: 3 jagged stacked tiers ---
+  const cTrunks = new THREE.InstancedMesh(trunkGeo, trunkMat, conifers.length);
+  const cTiers = [0, 1, 2].map(() => new THREE.InstancedMesh(spruceGeo, foliageMat, conifers.length));
+  const pinePalette = [0x1f3921, 0x244125, 0x294828, 0x1c331e, 0x2d4a29, 0x223c20];
+  conifers.forEach((p, idx) => {
+    const tilt = (hash2(idx, 5.1) - 0.5) * 0.10;
+    dummy.rotation.set(tilt, idx * 2.1, -tilt);
+    dummy.scale.set(p.s * 0.9, p.s * 1.05, p.s * 0.9);
+    dummy.position.set(p.x, p.y + 2.2 * p.s, p.z);
+    dummy.updateMatrix();
+    cTrunks.setMatrixAt(idx, dummy.matrix);
+
+    const tiers = [
+      [2.85, 4.6, 2.0],
+      [2.15, 4.1, 4.35],
+      [1.45, 3.6, 6.55],
+    ];
+    const baseCol = pinePalette[idx % pinePalette.length];
+    for (let t = 0; t < 3; t++) {
+      const [rad, hgt, oy] = tiers[t];
+      dummy.rotation.set(tilt * (1 + t * 0.4), idx * 2.1 + t * 0.8, -tilt);
+      dummy.scale.set(p.s * rad, p.s * hgt, p.s * rad);
+      dummy.position.set(p.x, p.y + oy * p.s, p.z);
+      dummy.updateMatrix();
+      cTiers[t].setMatrixAt(idx, dummy.matrix);
+      col.setHex(baseCol);
+      col.offsetHSL((hash2(idx, 17.1 + t) - 0.5) * 0.02, 0, (hash2(idx, 19.3 + t) - 0.5) * 0.055 + (t - 1) * 0.012);
+      cTiers[t].setColorAt(idx, col);
+    }
+  });
+  cTrunks.castShadow = true;
+  cTrunks.receiveShadow = true;
+  scene.add(cTrunks);
+  cTiers.forEach((ly) => {
+    ly.castShadow = true;
+    ly.receiveShadow = true;
+    if (ly.instanceColor) ly.instanceColor.needsUpdate = true;
+    scene.add(ly);
+  });
+
+  // --- Broadleaf coastal trees: 4 irregular canopy clusters ---
+  const bTrunks = new THREE.InstancedMesh(trunkGeo, trunkMat, broadleaf.length);
+  const layers = Array.from({ length: 4 }, () => new THREE.InstancedMesh(boughGeo, foliageMat, broadleaf.length));
+  const leafPalette = [0x2b4322, 0x334c25, 0x3c5427, 0x465a2a, 0x56592c, 0x263d20, 0x3f4f24];
+  broadleaf.forEach((p, idx) => {
+    const tilt = (hash2(idx, 5.1) - 0.5) * 0.14;
     dummy.rotation.set(tilt, idx * 2.1, -tilt);
     dummy.scale.setScalar(p.s);
     dummy.position.set(p.x, p.y + 2.2 * p.s, p.z);
     dummy.updateMatrix();
-    trunks.setMatrixAt(idx, dummy.matrix);
-    dummy.scale.set(p.s * 1.25, p.s * 0.95, p.s * 1.25);
-    dummy.position.set(p.x - 0.5 * p.s, p.y + 4.4 * p.s, p.z + 0.4 * p.s);
-    dummy.updateMatrix();
-    layer1.setMatrixAt(idx, dummy.matrix);
-    dummy.scale.set(p.s * 0.98, p.s * 0.9, p.s * 0.98);
-    dummy.position.set(p.x + 0.6 * p.s, p.y + 6.0 * p.s, p.z - 0.4 * p.s);
-    dummy.updateMatrix();
-    layer2.setMatrixAt(idx, dummy.matrix);
-    dummy.scale.set(p.s * 0.66, p.s * 0.8, p.s * 0.66);
-    dummy.position.set(p.x, p.y + 7.5 * p.s, p.z);
-    dummy.updateMatrix();
-    layer3.setMatrixAt(idx, dummy.matrix);
-  });
-  trunks.castShadow = true;
-  layer1.castShadow = true;
-  layer2.castShadow = true;
-  layer3.castShadow = true;
-  layer1.receiveShadow = true;
-  layer2.receiveShadow = true;
-  scene.add(trunks, layer1, layer2, layer3);
+    bTrunks.setMatrixAt(idx, dummy.matrix);
 
+    const offs = [
+      [-0.55, 4.5, 0.35, 1.24, 0.92, 1.24],
+      [0.55, 5.9, -0.35, 0.98, 0.86, 0.98],
+      [-0.25, 7.25, -0.15, 0.70, 0.78, 0.70],
+      [0.18, 8.15, 0.12, 0.46, 0.66, 0.46],
+    ];
+    const baseCol = leafPalette[idx % leafPalette.length];
+    for (let l = 0; l < 4; l++) {
+      const [ox, oy, oz, sx, sy, sz] = offs[l];
+      dummy.rotation.set(tilt + (l % 2 ? 0.08 : -0.04), idx * 2.1 + l * 1.3, -tilt);
+      dummy.scale.set(p.s * sx, p.s * sy, p.s * sz);
+      dummy.position.set(p.x + ox * p.s, p.y + oy * p.s, p.z + oz * p.s);
+      dummy.updateMatrix();
+      layers[l].setMatrixAt(idx, dummy.matrix);
+      col.setHex(baseCol);
+      col.offsetHSL((hash2(idx, 7.7 + l) - 0.5) * 0.025, 0, (hash2(idx, 9.1 + l) - 0.5) * 0.08 + l * 0.015);
+      layers[l].setColorAt(idx, col);
+    }
+  });
+  bTrunks.castShadow = true;
+  bTrunks.receiveShadow = true;
+  scene.add(bTrunks);
+  layers.forEach((ly) => {
+    ly.castShadow = true;
+    ly.receiveShadow = true;
+    if (ly.instanceColor) ly.instanceColor.needsUpdate = true;
+    scene.add(ly);
+  });
+
+  // --- Heather / low shrubs around the plateau rim ---
   const shrubList = [];
-  for (let i = 0; i < 110; i++) {
+  for (let i = 0; i < 170; i++) {
     const ang = hash2(i, 91.2) * Math.PI * 2;
-    const rad = 31 + hash2(i, 44.3) * 14;
+    const rad = 36 + hash2(i, 44.3) * 20;
     const x = Math.cos(ang) * rad;
     const z = Math.sin(ang) * rad;
     const y = getTerrainHeight(x, z);
-    if (y > 54) shrubList.push({ x, y, z, s: 0.32 + hash2(i, 17.6) * 0.42 });
+    if (y > 52) shrubList.push({ x, y, z, s: 0.28 + hash2(i, 17.6) * 0.44 });
   }
-  const shrubs = new THREE.InstancedMesh(boughGeo, goldLeaf, shrubList.length);
+  const shrubs = new THREE.InstancedMesh(boughGeo, foliageMat, shrubList.length);
   shrubList.forEach((sh, idx) => {
-    dummy.position.set(sh.x, sh.y + 0.35 * sh.s, sh.z);
-    dummy.scale.set(sh.s * 1.1, sh.s * 0.6, sh.s * 1.1);
+    dummy.position.set(sh.x, sh.y + 0.32 * sh.s, sh.z);
+    dummy.scale.set(sh.s * 1.15, sh.s * 0.58, sh.s * 1.15);
     dummy.rotation.set(0, idx * 1.4, 0);
     dummy.updateMatrix();
     shrubs.setMatrixAt(idx, dummy.matrix);
+    col.setHex(idx % 4 === 0 ? 0x5c5a34 : (idx % 5 === 0 ? 0x4b3f5c : 0x314423));
+    col.offsetHSL(0, 0, (hash2(idx, 51.3) - 0.5) * 0.06);
+    shrubs.setColorAt(idx, col);
   });
+  if (shrubs.instanceColor) shrubs.instanceColor.needsUpdate = true;
   shrubs.castShadow = true;
+  shrubs.receiveShadow = true;
   scene.add(shrubs);
+
+  buildGrassTufts(scene, timeUniform);
 }
+
 
 function buildRainSystem(scene, world) {
   const count = 1100;

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createMasonryPBR } from './pbr.js';
+import { createMasonryPBR, getPBRSet, applyWorldTriplanar } from './pbr.js?v=40';
 
 // ============================================================================
 // LEVEL 2: FOLKEMØDET — ALLINGE HARBOUR, BORNHOLM
@@ -73,11 +73,14 @@ export function createFolkemodet(scene) {
   }
   terrainGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   terrainGeo.computeVertexNormals();
-  const terrainMesh = new THREE.Mesh(
-    terrainGeo,
-    new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0.04 })
-  );
+  const terrainMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1.0, metalness: 0.0, envMapIntensity: 0.8 });
+  const grassSet = getPBRSet('grass') || getPBRSet('terrain');
+  if (grassSet) {
+    applyWorldTriplanar(terrainMat, grassSet, { scale: 0.028, bump: 1.15, roughMul: 0.95, mottle: 0.28, moss: 0.12 });
+  }
+  const terrainMesh = new THREE.Mesh(terrainGeo, terrainMat);
   terrainMesh.receiveShadow = true;
+  terrainMesh.castShadow = true;
   root.add(terrainMesh);
 
   // Materials
