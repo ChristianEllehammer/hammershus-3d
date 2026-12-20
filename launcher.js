@@ -1,54 +1,32 @@
 import { filterScores, syncLeaderboard, levelLabel, escapeHtml } from './v5/leaderboard.js?v=19';
 import { loadPilotProfile, getRankInfo, getLadderTierSpec, UPGRADE_DEFS } from './v5/progression.js?v=21';
 
-const ASSET_VER = '22';
+const ASSET_VER = '23';
 
 const V6_ENGINES = [
   {
-    id: 'v6-ultra',
-    era: '⚡ WEBGPU ULTRA',
+    id: 'v6',
+    era: '⚡ FLAGSHIP V6',
     isNew: true,
     featured: true,
-    title: 'v6 ULTRA (WebGPU)',
-    desc: 'Babylon.js WebGPU showcase: 4-cascade shadows, volumetric god rays, Gerstner Baltic Sea + shoreline & ferry wake foam, wet runway mirror reflections, GPU particles, SSAO2 & Mach motion blur.',
-    mechanic: 'WebGPU · ULTRA/MOBILE · 60 FPS',
-    href: './v6-ultra/',
-    thumb: './thumbs/v6-ultra.jpg',
-  },
-  {
-    id: 'v6-babylon',
-    era: 'BABYLON.JS',
-    isNew: true,
-    featured: true,
-    title: 'v6 Babylon.js',
-    desc: 'Full zero-build Babylon.js 7.39 WebGPU/WebGL2 port with ACES tone mapping, 2048px cascaded shadows, sun god rays, TrailMesh vortices & Shift+I Inspector.',
-    mechanic: 'Babylon 7 · ACES · Inspector',
-    href: './v6-babylon/',
-    thumb: './thumbs/v6-babylon.jpg',
-  },
-  {
-    id: 'v6-playcanvas',
-    era: 'PLAYCANVAS',
-    isNew: true,
-    featured: true,
-    title: 'v6 PlayCanvas',
-    desc: 'Code-first PlayCanvas Engine 2.5 port with clustered dynamic lighting, PMREM env atlas, hardware-instanced debris & silky 60 FPS mobile flight.',
-    mechanic: 'PlayCanvas 2.5 · Clustered Lights',
-    href: './v6-playcanvas/',
-    thumb: './thumbs/v6-playcanvas.jpg',
+    title: 'v6 FLAGSHIP (Three.js)',
+    desc: 'Real HDRI skies, 1K PBR textures, triplanar cliff mapping, volumetric cloud deck, real-time water reflections & GTAO — locked 60 FPS on desktop & mobile. Your XP, Hangar upgrades & global highscores carry over from V5.',
+    mechanic: 'Three.js · ULTRA/MOBILE · 60 FPS',
+    href: './v6/',
+    thumb: './thumbs/v6.jpg',
   },
 ];
 
 const CAMPAIGN = [
   {
-    id: 'v5',
+    id: 'v6',
     era: 'LEVEL 1',
     isNew: true,
     featured: true,
     title: 'Hammershus',
-    desc: 'The 74m castle ruin, Bornholmslinjen ferry, ceramics studio, and active AA flak.',
+    desc: 'The 74m castle ruin, Bornholmslinjen ferry, ceramics studio, and active AA flak — now with real HDRI skies & 1K PBR textures.',
     mechanic: 'Castle · Ferry · AA Flak',
-    href: './v5/',
+    href: './v6/',
     clip: './clips/v5.mp4',
     thumb: './thumbs/v5.jpg',
   },
@@ -60,7 +38,7 @@ const CAMPAIGN = [
     title: 'Folkemødet',
     desc: 'Allinge Harbour in June: Domen, main stage, 20 tents, docked ships, and sky balloons.',
     mechanic: 'Domen · Ships · Balloons',
-    href: './v5/?map=folkemodet',
+    href: './v6/?map=folkemodet',
     clip: './clips/folkemodet.mp4',
     thumb: './thumbs/folkemodet.jpg',
   },
@@ -72,7 +50,7 @@ const CAMPAIGN = [
     title: 'Krøllebølle',
     desc: 'A 65m Bornholm troll hurling granite boulders. Aim for his curly tail for 2× damage.',
     mechanic: 'Boss Fight · 2× Crit',
-    href: './v5/?map=boss',
+    href: './v6/?map=boss',
     clip: './clips/boss.mp4',
     thumb: './thumbs/boss.jpg',
   },
@@ -112,6 +90,7 @@ const BONUS_MODES = [
 ];
 
 const EVOLUTION = [
+  { id: 'v5', era: 'V5.9', title: 'V5 Next-Gen Cinematic', desc: '3D Fighter Cockpit, Lidl preflight, AA Flak + flares, 10 Pilot Ranks & 6 Hangar Upgrades.', mechanic: 'Cockpit · Preflight · Leaderboard', href: './v5/', clip: './clips/v5.mp4', thumb: './thumbs/v5.jpg' },
   { id: 'v4', era: 'V4', title: 'Ultimate Sandbox', desc: 'Mach 1 vapor cone, harbor village, and GTA eject.', mechanic: 'Mach 1 · Eject', href: './v4/', clip: './clips/v4.mp4', thumb: './thumbs/v4.jpg' },
   { id: 'v3', era: 'V3', title: 'HDR & PBR', desc: 'Normal maps, UnrealBloom, and sky reflections.', mechanic: 'PBR · Bloom', href: './v3/', clip: './clips/v3.mp4', thumb: './thumbs/v3.jpg' },
   { id: 'v2', era: 'V2', title: '100× Upgrade', desc: 'GLSL waves, 3 aircraft, cockpit cam, and weather.', mechanic: '3 Planes', href: './v2/', clip: './clips/v2.mp4', thumb: './thumbs/v2.jpg' },
@@ -121,13 +100,13 @@ const EVOLUTION = [
 const CHANGELOG = [
   {
     ver: 'v6.0',
-    tag: 'LATEST · 3 NEXT-GEN ENGINES',
+    tag: 'LATEST · FLAGSHIP V6',
     latest: true,
-    title: 'v6 ULTRA (WebGPU), Babylon.js & PlayCanvas Ports',
+    title: 'v6 FLAGSHIP — Real HDRI Skies, 1K PBR & Locked 60 FPS',
     items: [
-      'New v6 ULTRA (WebGPU): adaptive ULTRA/MOBILE Babylon.js WebGPU showcase with 4-cascade shadows, volumetric sun god rays, Gerstner wave Baltic Sea with shoreline & Færgen foam wake, wet Runway 09 mirror reflections, GPU particles, SSAO2, and Mach motion blur.',
-      'New v6 Babylon.js & v6 PlayCanvas: complete zero-build ESM engine ports featuring all 3 aircraft, 3D Fighter Cockpit w/ Lidl freshener, all 3 Bornholm maps, Lidl runway preflight, predictive AA Flak, and 60 FPS mobile support.',
-      '100% shared progression: your Pilot XP, 10 Bornholm Ranks, Coins, Hangar Upgrades, Ladder Tiers, Rebirths, and Global Cloud Highscores sync seamlessly across V5 and all three V6 engines.',
+      'New v6 FLAGSHIP (Three.js ES modules): the proven v5.9 architecture upgraded with real Poly Haven CC0 HDRI skies, 1K PBR texture sets, world-space triplanar cliff mapping, a volumetric 3D cloud deck, real-time planar water reflections on the Baltic Sea & wet Runway 09, and GTAO contact shadows.',
+      'Butter-smooth 60 FPS frame pacing with an automatic ULTRA/MOBILE performance governor, fixed 1/120s physics timestep, critically damped chase camera, zero per-frame GC allocations, and shader pre-compilation on boot.',
+      '100% shared progression with V5: Pilot XP, 10 Bornholm Ranks, Coins, 6 Hangar Upgrades, Ladder Tiers 1–50, Rebirths, and the hammershus-3d-scores Firestore leaderboard — all intact across all 3 Bornholm maps.',
     ],
   },
   {
