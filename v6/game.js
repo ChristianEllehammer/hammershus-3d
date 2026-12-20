@@ -1857,13 +1857,21 @@ let activeStyle, styleHUD;
 // Async init with loading overlay
 // ============================================================================
 async function init() {
+  const stepEl = document.createElement('div');
+  stepEl.id = 'v6-init-step';
+  stepEl.style.cssText = 'position:fixed;bottom:10px;left:10px;background:rgba(0,0,0,0.85);color:#0f0;padding:8px 12px;font-family:monospace;font-size:11px;z-index:99999;pointer-events:none;border-radius:6px;border:1px solid #0f0;';
+  document.body.appendChild(stepEl);
+  const step = (s) => { stepEl.textContent = '▸ ' + s; console.log('[v6] ' + s); };
+
   showLoading(0, 'Initialisering af Bornholm…');
   try {
     // 1. Preload all real PBR textures (HDRI + 1K maps)
+    step('1 preloadPBR');
     showLoading(10, 'Indlæser 1K PBR teksturer…');
     await preloadPBR();
 
     // 2. Build world (loads HDRI → PMREM environment)
+    step('2 createWorld');
     showLoading(40, 'Indlæser HDRI himmel & miljø…');
     world = await createWorld(scene, renderer, {
       cliff: getPBRSet('granite'),
@@ -1871,6 +1879,7 @@ async function init() {
     });
 
     // 3. Maps & extras
+    step('3 maps');
     showLoading(55, 'Bygger Hammershus, Folkemødet & Krøllebølle…');
     hammershusMap = createHammershus(scene);
     folkemodetMap = createFolkemodet(scene);
@@ -1878,11 +1887,14 @@ async function init() {
     extras = createBornholmExtras(scene);
 
     // 4. Runway + aircraft
+    step('4 runway+aircraft');
     showLoading(70, 'Klargør landingsbane & fly…');
     runway = createRunwayPreFlight(scene);
     runwayReflector = runway.root.userData.wetReflector || null;
     aircraft = createAircraftManager(scene);
+    step('4a before SoundEngine');
     sound = new SoundEngine();
+    step('5 sound done');
 
     smokeFireTex = createSmokeFireTexture();
     blastLight = new THREE.PointLight(0xff7b29, 0, 310, 1.35);
@@ -1938,6 +1950,7 @@ async function init() {
     document.getElementById('start-overlay')?.classList.remove('hidden');
     animate(); // start the render loop once everything is ready
   } catch (e) {
+    if (stepEl) { stepEl.textContent = 'FAILED: ' + (e.message || String(e)); stepEl.style.color = '#f00'; stepEl.style.borderColor = '#f00'; }
     console.error('[v6] Init failed:', e);
     hideLoading();
     showStuntToast('Opstart fejlede — genindlæs siden.');
