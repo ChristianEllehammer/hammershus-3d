@@ -168,7 +168,8 @@ const S = {
 // ============================================================================
 const canvas = document.getElementById('scene');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
-const maxDPR = Math.min(window.devicePixelRatio || 1, 2);
+// Retina at 2x through the full post stack is 4x the pixels; 1.5x looks nearly identical.
+const maxDPR = Math.min(window.devicePixelRatio || 1, 1.5);
 renderer.setPixelRatio(maxDPR);
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
@@ -309,22 +310,34 @@ function governorSetMode(m) {
   document.getElementById('gov-mode')?.textContent && (document.getElementById('gov-mode').textContent = m);
   governorApplyLevel(GOV.level);
 }
+// Quality levels, cheapest cut first:
+// 0 full · 1 runway mirror off · 2 render scale 1.25 + low bloom · 3 no GTAO · 4 shadow 1024 + scale 1.0
+const GOV_MAX = 4;
+function governorPixelRatio() {
+  if (GOV.level >= 4) return 1;
+  if (GOV.level >= 2) return Math.min(maxDPR, 1.25);
+  return maxDPR;
+}
 function governorApplyLevel(level) {
-  GOV.level = Math.max(0, Math.min(3, level));
+  GOV.level = Math.max(0, Math.min(GOV_MAX, level));
   const m = GOV.activeMode;
   const desktop = m === 'ULTRA';
-  // Reflector planar mirrors (sea + wet runway)
-  const reflectors = [];
-  world.sea && world.sea.reflector && reflectors.push(world.sea.reflector);
-  runwayReflector && reflectors.push(runwayReflector);
-  reflectors.forEach((r) => { if (r) r.visible = desktop && GOV.level < 1; });
+  if (world.sea && world.sea.reflector) world.sea.reflector.visible = desktop && GOV.level < 1;
   // GTAO
-  if (gtaoPass) gtaoPass.enabled = desktop && GOV.level < 2;
+  if (gtaoPass) gtaoPass.enabled = desktop && GOV.level < 3;
   // Shadow map size
-  const shadowSize = (GOV.level >= 3) ? 1024 : 2048;
-  if (world.sunLight && world.sunLight.shadow) {
+  const shadowSize = (GOV.level >= 4 || m === 'MOBILE') ? 1024 : 2048;
+  if (world.sunLight && world.sunLight.shadow && world.sunLight.shadow.mapSize.x !== shadowSize) {
     world.sunLight.shadow.mapSize.set(shadowSize, shadowSize);
+    world.sunLight.shadow.map?.dispose();
+    world.sunLight.shadow.map = null;
     world.sunLight.shadow.needsUpdate = true;
+  }
+  const pr = (m === 'MOBILE') ? Math.min(maxDPR, 1.25) : governorPixelRatio();
+  if (renderer.getPixelRatio() !== pr) {
+    renderer.setPixelRatio(pr);
+    composer.setPixelRatio(pr);
+    handleViewportResize();
   }
   // Bloom resolution lower on mobile
   const bRes = (m === 'MOBILE' || GOV.level >= 2) ? 0.35 : 0.5;
@@ -334,21 +347,26 @@ function governorApplyLevel(level) {
   );
 }
 function governorTick(dt) {
+  // The runway mirror re-renders the whole scene every frame: only worth it on the ground.
+  if (runwayReflector) {
+    runwayReflector.visible = GOV.activeMode === 'ULTRA' && GOV.level < 1 && STATE.mode !== 'flying' && STATE.mode !== 'crashed';
+  }
   GOV.frames++;
   GOV.t += dt;
   if (GOV.t >= 0.5) {
     GOV.fps = GOV.frames / GOV.t;
     GOV.samples.push(GOV.fps);
-    if (GOV.samples.length > 60) GOV.samples.shift();
+    if (GOV.samples.length > 6) GOV.samples.shift(); // ~3 s window: react quickly
     GOV.frames = 0; GOV.t = 0;
     const avg = GOV.samples.reduce((a, b) => a + b, 0) / GOV.samples.length;
     const now = Date.now();
-    if (avg < 52) {
+    if (avg < 50 && GOV.samples.length >= 4) {
       if (!GOV.lowSince) GOV.lowSince = now;
-      else if (now - GOV.lowSince > 2000 && GOV.level < 3) {
+      else if (now - GOV.lowSince > 1500 && GOV.level < GOV_MAX) {
         GOV.lowSince = null;
+        GOV.samples.length = 0;
         governorApplyLevel(GOV.level + 1);
-        console.info('[governor] quality scaled to sustain 60 FPS');
+        console.info('[governor] quality level', GOV.level, 'to sustain 60 FPS');
       }
     } else {
       GOV.lowSince = null;
@@ -2090,7 +2108,8 @@ function handleViewportResize() {
   camera.updateProjectionMatrix();
   renderer.setSize(w, h);
   composer.setSize(w, h);
-  bloomPass.resolution.set(Math.max(256, Math.floor(w * 0.5)), Math.max(256, Math.floor(h * 0.5)));
+  const bRes = (GOV.activeMode === 'MOBILE' || GOV.level >= 2) ? 0.35 : 0.5;
+  bloomPass.resolution.set(Math.max(256, Math.floor(w * bRes)), Math.max(256, Math.floor(h * bRes)));
   cinematicPass.uniforms.uResolution.value.set(w, h);
 }
 window.addEventListener('resize', handleViewportResize);
