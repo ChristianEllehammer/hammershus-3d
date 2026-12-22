@@ -141,7 +141,8 @@ const CHANGELOG = [
       'New world-space PBR terrain shader: 1K coastal grass/rock, granite cliff, and gravel path sets with triplanar normals/roughness, macro colour variation, wet shoreline and rock outcrops; terrain mesh raised to 300×300 and cliff ribs sculpted in.',
       'Castle and sea stacks now use real medieval-block masonry and coastal granite PBR textures via triplanar mapping, plus keep battlements, darker weathered granite tinting and moss.',
       'Fixed real-time planar Baltic Sea reflections (Reflector now actually loads) with wave-distorted mirror sampling, HDRI Fresnel fallback, fragile glitter fix and shoreline whitewater foam.',
-      '3072px shadow maps that follow the action across all three maps, working GTAO contact shadows, SMAA anti-aliasing, retuned bloom/exposure/contrast, richer instanced forest, 4,200 grass tufts, and refined ferry wake.',
+      '2048px shadow maps that follow the action across all three maps, retuned ACES exposure/bloom/contrast, speed-boost radial blur, and a forgiving auto quality governor that recovers after load spikes.',
+      'AAA detail pass: 2K WebP PBR textures, mixed spruce/pine + broadleaf forest with wind sway, 4,800 animated grass tufts, granite cliff outcrops, gothic window recesses, creeping ivy on the keep, warm-key/cool-fill lighting and soft shockwave rings.',
     ],
   },
   {

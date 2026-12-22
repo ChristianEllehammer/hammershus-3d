@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { getPBRSet, applyWorldTriplanar } from './pbr.js?v=40';
+import { getPBRSet, applyWorldTriplanar } from './pbr.js?v=46';
 
 // ============================================================================
 // LEVEL 3 · SECRET BOSS: GIGANTISK KRØLLEBØLLE (BORNHOLMS TROLD)

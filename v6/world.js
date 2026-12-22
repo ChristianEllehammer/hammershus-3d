@@ -4,7 +4,7 @@ import { Reflector } from 'three/addons/objects/Reflector.js';
 import {
   loadPBRSet, preloadPBR, getPBRSet, PBR_ROOT, HDR_ROOT, applyWorldTriplanar,
   createGraniteCliffTexture, createSunFlareTexture, createGodRayTexture, createCloudSpriteTexture,
-} from './pbr.js?v=40';
+} from './pbr.js?v=46';
 
 // ============================================================================
 // Deterministic Northern Bornholm Topography
@@ -335,16 +335,10 @@ function buildTriplanarTerrain(scene, textures = {}) {
          vec3 cliffY = texture2D(uCliffMap, vTriWorldPos.xz * 0.030).rgb;
          vec3 cliffZ = texture2D(uCliffMap, vTriWorldPos.xy * 0.030).rgb;
          vec3 cliffCol = cliffX * triW.x + cliffY * triW.y + cliffZ * triW.z;
-         vec3 cliffDetail = texture2D(uCliffMap, vTriWorldPos.zy * 0.105).rgb * triW.x
-                          + texture2D(uCliffMap, vTriWorldPos.xz * 0.105).rgb * triW.y
-                          + texture2D(uCliffMap, vTriWorldPos.xy * 0.105).rgb * triW.z;
-         cliffCol = mix(cliffCol, cliffDetail, 0.30);
          vec3 gBase = texture2D(uGroundMap, vTriWorldPos.xz * 0.018).rgb;
          vec3 gMid = texture2D(uGroundMap, vTriWorldPos.xz * 0.067).rgb;
-         vec3 groundCol = mix(gBase, gMid, 0.34);
-         vec3 pathCol = texture2D(uPathMap, vTriWorldPos.xz * 0.055).rgb;
-         vec3 pathDetail = texture2D(uPathMap, vTriWorldPos.xz * 0.16).rgb;
-         pathCol = mix(pathCol, pathDetail, 0.35);`
+         vec3 groundCol = mix(gBase, gMid, 0.32);
+         vec3 pathCol = texture2D(uPathMap, vTriWorldPos.xz * 0.055).rgb;`
       : `
          vec3 cliffCol = vec3(0.62, 0.56, 0.48);
          vec3 groundCol = vec3(0.30, 0.42, 0.20);
@@ -635,8 +629,8 @@ function createBalticSea(scene, world) {
     reflector = new Reflector(geo, {
       shader: shaderDef,
       clipBias: 0.003,
-      textureWidth: 1024,
-      textureHeight: 1024,
+      textureWidth: 640,
+      textureHeight: 640,
       color: 0xffffff,
       multisample: 4,
     });
@@ -649,8 +643,12 @@ function createBalticSea(scene, world) {
     activeUniforms.uEnvMap.value = null;
     activeUniforms.uHasEnv.value = 0.0;
     const origOBR = reflector.onBeforeRender.bind(reflector);
+    let reflFrame = 0;
     reflector.onBeforeRender = function (r, s, c) {
       if (!reflectionEnabled) return;
+      reflFrame++;
+      // Render the planar mirror at ~30 Hz (every other frame) to keep 60 FPS
+      if (reflFrame > 1 && (reflFrame & 1)) return;
       origOBR(r, s, c);
     };
   } catch (e) {
@@ -758,10 +756,10 @@ export async function createWorld(scene, renderer, textures = null) {
   const sunLight = new THREE.DirectionalLight(0xffd299, 3.4);
   sunLight.position.copy(WEATHER_PRESETS.golden.sunPos);
   sunLight.castShadow = true;
-  sunLight.shadow.mapSize.set(3072, 3072);
+  sunLight.shadow.mapSize.set(2048, 2048);
   sunLight.shadow.camera.near = 20;
   sunLight.shadow.camera.far = 1100;
-  const dShadow = 145;
+  const dShadow = 122;
   sunLight.shadow.camera.left = -dShadow;
   sunLight.shadow.camera.right = dShadow;
   sunLight.shadow.camera.top = dShadow;
@@ -1007,7 +1005,8 @@ function buildSeaStacksAndHammerhavn(scene, world) {
   });
   if (granite) {
     applyWorldTriplanar(rockMat, granite, {
-      scale: 0.055, bump: 1.45, roughMul: 0.95, mottle: 0.26, wetY: 0.5, moss: 0.12,
+      scale: 0.055, bump: 1.35, roughMul: 0.95, mottle: 0.3, wetY: 0.5, moss: 0.18,
+      tint: new THREE.Color(0xb3ada2),
     });
   } else {
     const tex = createGraniteCliffTexture();
@@ -1055,19 +1054,19 @@ function buildSeaStacksAndHammerhavn(scene, world) {
       });
     }
   }
-  // Extra protruding granite outcrops & ledges along the Hammershus sea cliffs
-  for (let i = 0; i < 170; i++) {
+  // A few embedded granite outcrops along the cliff band (subtle silhouette break-up)
+  for (let i = 0; i < 46; i++) {
     const ang = hash2(i, 301.1) * Math.PI * 2;
-    const rad = 33 + hash2(i, 309.7) * 33;
+    const rad = 37 + hash2(i, 309.7) * 26;
     const x = Math.cos(ang) * rad;
     const z = Math.sin(ang) * rad;
     const y = getTerrainHeight(x, z);
-    if (y > 5 && y < 68) {
+    if (y > 8 && y < 62) {
       rockList.push({
-        x, y: y - 0.6, z,
-        sx: 1.7 + hash2(i, 311.3) * 3.5,
-        sy: 1.2 + hash2(i, 313.9) * 2.6,
-        sz: 1.6 + hash2(i, 317.1) * 3.2,
+        x, y: y - 1.1, z,
+        sx: 1.3 + hash2(i, 311.3) * 2.1,
+        sy: 1.0 + hash2(i, 313.9) * 1.7,
+        sz: 1.3 + hash2(i, 317.1) * 2.0,
       });
     }
   }
@@ -1283,7 +1282,7 @@ function buildSeaStacksAndHammerhavn(scene, world) {
 // Wind-Sculpted Nordic Pines & Heather (InstancedMesh)
 // ============================================================================
 function createFoliageBoughGeo() {
-  const geo = new THREE.IcosahedronGeometry(2.5, 3);
+  const geo = new THREE.IcosahedronGeometry(2.5, 2);
   const pos = geo.attributes.position;
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
