@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createMasonryPBR, getPBRSet, applyWorldTriplanar } from './pbr.js?v=40';
+import { createMasonryPBR, getPBRSet, applyWorldTriplanar } from './pbr.js?v=46';
 
 // ============================================================================
 // LEVEL 2: FOLKEMØDET — ALLINGE HARBOUR, BORNHOLM

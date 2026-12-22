@@ -4,25 +4,23 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
-import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
-import { SoundEngine } from './audio.js?v=40';
-import { createWorld, getTerrainHeight } from './world.js?v=40';
+import { SoundEngine } from './audio.js?v=46';
+import { createWorld, getTerrainHeight } from './world.js?v=46';
 import { createHammershus } from './castle.js';
-import { createFolkemodet, getFolkemodetTerrainHeight } from './folkemodet.js?v=40';
-import { createKrollebolleBoss, getBossTerrainHeight } from './krollebolle.js?v=40';
-import { createBornholmExtras } from './extras.js?v=40';
-import { createRunwayPreFlight } from './runway.js?v=40';
-import { saveScore, syncLeaderboard, filterScores, getSavedPlayerName, levelLabel, computeGrade, escapeHtml } from './leaderboard.js?v=40';
+import { createFolkemodet, getFolkemodetTerrainHeight } from './folkemodet.js?v=46';
+import { createKrollebolleBoss, getBossTerrainHeight } from './krollebolle.js?v=46';
+import { createBornholmExtras } from './extras.js?v=46';
+import { createRunwayPreFlight } from './runway.js?v=46';
+import { saveScore, syncLeaderboard, filterScores, getSavedPlayerName, levelLabel, computeGrade, escapeHtml } from './leaderboard.js?v=46';
 import {
   UPGRADE_DEFS, loadPilotProfile, setSelectedTier, getLadderTierSpec,
   getRankInfo, getRebirthBonuses, getRebirthStatus, performRebirth,
   getUpgradeMultipliers, canAffordAnyUpgrade, buyUpgrade, awardMissionProgress,
-} from './progression.js?v=40';
-import { createAircraftManager } from './aircraft.js?v=40';
-import { createSmokeFireTexture } from './pbr.js?v=40';
-import { preloadPBR, getPBRSet } from './pbr.js?v=40';
-import { getActiveStyleId, applyStyleToWorld, initStyleHUD, GAME_STYLES } from './styles.js?v=40';
+} from './progression.js?v=46';
+import { createAircraftManager } from './aircraft.js?v=46';
+import { createSmokeFireTexture } from './pbr.js?v=46';
+import { preloadPBR, getPBRSet } from './pbr.js?v=46';
+import { getActiveStyleId, applyStyleToWorld, initStyleHUD, GAME_STYLES } from './styles.js?v=46';
 
 // ============================================================================
 // Localization (DA / EN) — identical to v5
@@ -185,21 +183,6 @@ const composer = new EffectComposer(renderer);
 composer.setPixelRatio(maxDPR);
 composer.addPass(new RenderPass(scene, camera));
 
-// Ground-Truth Ambient Occlusion (Desktop ULTRA only; governor may switch it off)
-let gtaoPass = null;
-const WANT_GTAO = true;
-gtaoPass = new GTAOPass(
-  scene, camera,
-  Math.max(1, Math.floor(window.innerWidth * maxDPR)),
-  Math.max(1, Math.floor(window.innerHeight * maxDPR)),
-  undefined,
-  { radius: 4.5, distanceExponent: 1.2, thickness: 2.4, scale: 1.15, samples: 16, distanceFallOff: 1.0 },
-  { lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 4, radiusExponent: 1, rings: 2, samples: 16 }
-);
-gtaoPass.enabled = false; // enabled by governor based on mode
-gtaoPass.blendIntensity = 0.9;
-composer.addPass(gtaoPass);
-
 const bloomPass = new UnrealBloomPass(
   new THREE.Vector2(Math.max(256, Math.floor(window.innerWidth * 0.5)), Math.max(256, Math.floor(window.innerHeight * 0.5))),
   0.24, 0.5, 1.45
@@ -312,11 +295,7 @@ const CinematicShader = {
 const cinematicPass = new ShaderPass(CinematicShader);
 composer.addPass(cinematicPass);
 composer.addPass(new OutputPass());
-const smaaPass = new SMAAPass(
-  Math.max(1, Math.floor(window.innerWidth * maxDPR)),
-  Math.max(1, Math.floor(window.innerHeight * maxDPR))
-);
-composer.addPass(smaaPass);
+
 
 // ============================================================================
 // Automatic FPS Governor (ULTRA vs MOBILE + live fallback)
@@ -325,9 +304,10 @@ const isTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
 const isMobileViewport = window.innerWidth <= 768;
 const GOV = {
   mode: (isTouch || isMobileViewport) ? 'MOBILE' : 'ULTRA',
-  level: 0, // 0=full, 1=no reflector, 2=no gtao, 3=shadow 1024
+  level: 0, // 0=full, 1=no sea reflector, 2=lower render scale + bloom, 3=shadow 1536, 4=shadow 1024 + scale 1.0
   frames: 0, t: 0, fps: 60, samples: [],
-  lowSince: null,
+  lowSince: null, highSince: null,
+  warmup: 3.5, // ignore startup/streaming hitches right after boot
   manualOverride: null, // 'ULTRA' | 'MOBILE' | null
   get activeMode() { return this.manualOverride || this.mode; },
 };
@@ -337,7 +317,7 @@ function governorSetMode(m) {
   governorApplyLevel(GOV.level);
 }
 // Quality levels, cheapest cut first:
-// 0 full · 1 runway mirror off · 2 render scale 1.25 + low bloom · 3 no GTAO · 4 shadow 1024 + scale 1.0
+// 0 full · 1 sea mirror off · 2 render scale 1.25 + low bloom · 3 shadow 1536 · 4 shadow 1024 + scale 1.0
 const GOV_MAX = 4;
 function governorPixelRatio() {
   if (GOV.level >= 4) return 1;
@@ -353,10 +333,8 @@ function governorApplyLevel(level) {
     if (typeof world.sea.setReflectionEnabled === 'function') world.sea.setReflectionEnabled(useRefl);
     else if (world.sea.reflector) world.sea.reflector.visible = useRefl;
   }
-  // GTAO (enabled on desktop ULTRA until level 3 fallback)
-  if (gtaoPass) gtaoPass.enabled = desktop && GOV.level < 3;
-  // Shadow map size: crisp 3072 on ULTRA, stepped down by the governor
-  const shadowSize = (GOV.level >= 4 || m === 'MOBILE') ? 1024 : (GOV.level >= 3 ? 2048 : 3072);
+  // Shadow map size: crisp 2048 on ULTRA, stepped down by the governor
+  const shadowSize = (GOV.level >= 4 || m === 'MOBILE') ? 1024 : (GOV.level >= 3 ? 1536 : 2048);
   if (world.sunLight && world.sunLight.shadow && world.sunLight.shadow.mapSize.x !== shadowSize) {
     world.sunLight.shadow.mapSize.set(shadowSize, shadowSize);
     world.sunLight.shadow.map?.dispose();
@@ -383,24 +361,43 @@ function governorTick(dt) {
   }
   GOV.frames++;
   GOV.t += dt;
-  if (GOV.t >= 0.5) {
-    GOV.fps = GOV.frames / GOV.t;
-    GOV.samples.push(GOV.fps);
-    if (GOV.samples.length > 6) GOV.samples.shift(); // ~3 s window: react quickly
-    GOV.frames = 0; GOV.t = 0;
-    const avg = GOV.samples.reduce((a, b) => a + b, 0) / GOV.samples.length;
-    const now = Date.now();
-    if (avg < 50 && GOV.samples.length >= 4) {
-      if (!GOV.lowSince) GOV.lowSince = now;
-      else if (now - GOV.lowSince > 1500 && GOV.level < GOV_MAX) {
-        GOV.lowSince = null;
-        GOV.samples.length = 0;
-        governorApplyLevel(GOV.level + 1);
-        console.info('[governor] quality level', GOV.level, 'to sustain 60 FPS');
-      }
-    } else {
+  if (GOV.t < 0.5) return;
+  const sampleDt = GOV.t;
+  GOV.fps = GOV.frames / GOV.t;
+  GOV.frames = 0;
+  GOV.t = 0;
+  if (GOV.warmup > 0) {
+    GOV.warmup -= sampleDt;
+    return;
+  }
+  GOV.samples.push(GOV.fps);
+  if (GOV.samples.length > 8) GOV.samples.shift(); // ~4 s rolling window
+  const avg = GOV.samples.reduce((a, b) => a + b, 0) / GOV.samples.length;
+  const now = Date.now();
+  // Sustained sub-45 FPS for ~3.5s steps quality down (ignore brief dips).
+  if (avg < 44 && GOV.samples.length >= 6) {
+    GOV.highSince = null;
+    if (!GOV.lowSince) GOV.lowSince = now;
+    else if (now - GOV.lowSince > 2500 && GOV.level < GOV_MAX) {
       GOV.lowSince = null;
+      GOV.samples.length = 0;
+      governorApplyLevel(GOV.level + 1);
+      console.info('[governor] quality level', GOV.level, 'to sustain 60 FPS');
     }
+  } else {
+    GOV.lowSince = null;
+  }
+  // Recover one quality step after ~10s of smooth 58+ FPS.
+  if (avg > 58 && GOV.level > 0 && GOV.samples.length >= 8) {
+    if (!GOV.highSince) GOV.highSince = now;
+    else if (now - GOV.highSince > 9000) {
+      GOV.highSince = null;
+      GOV.samples.length = 0;
+      governorApplyLevel(GOV.level - 1);
+      console.info('[governor] restored quality level', GOV.level);
+    }
+  } else {
+    GOV.highSince = null;
   }
 }
 
@@ -701,7 +698,24 @@ const shockwaves = [];
 const activeFires = [];
 const puffGeo = new THREE.DodecahedronGeometry(1, 1);
 const sparkGeo = new THREE.BoxGeometry(0.55, 0.55, 0.55);
-const ringGeo = new THREE.RingGeometry(0.72, 1.0, 40);
+const ringGeo = new THREE.PlaneGeometry(2, 2);
+let shockwaveTex = null;
+function createShockwaveTexture() {
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 256;
+  const ctx = c.getContext('2d');
+  const g = ctx.createRadialGradient(128, 128, 88, 128, 128, 124);
+  g.addColorStop(0.0, 'rgba(255, 255, 255, 0)');
+  g.addColorStop(0.55, 'rgba(255, 244, 224, 0.06)');
+  g.addColorStop(0.80, 'rgba(255, 236, 205, 0.55)');
+  g.addColorStop(0.93, 'rgba(255, 248, 235, 0.9)');
+  g.addColorStop(1.0, 'rgba(255, 255, 255, 0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 256, 256);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
 const missileGeo = new THREE.CylinderGeometry(0.14, 0.16, 2.2, 8);
 missileGeo.rotateX(Math.PI / 2);
 const missileMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, metalness: 0.6, roughness: 0.3 });
@@ -884,21 +898,16 @@ function spawnExplosion(origin, impactSpeed, blastMult = 1.0, isWater = false, i
   if (isWater) { spawnWaterSplash(origin, isMissile ? 26 : 72, isMissile ? 0.95 : 1.35); return; }
   blastLight.position.copy(origin).add(new THREE.Vector3(0, 8, 0));
   blastLight.intensity = Math.max(blastLight.intensity, 240 * power);
-  const ringMat = new THREE.MeshBasicMaterial({ color: 0xffd79a, side: THREE.DoubleSide, transparent: true, opacity: 0.95 });
+  const ringMat = new THREE.MeshBasicMaterial({
+    map: shockwaveTex, color: 0xffe0b4, side: THREE.DoubleSide, transparent: true,
+    opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false,
+  });
   const ring = new THREE.Mesh(ringGeo, ringMat);
   ring.position.copy(origin);
   ring.rotation.x = -Math.PI / 2;
-  ring.scale.setScalar(2);
+  ring.scale.setScalar(3);
   scene.add(ring);
-  shockwaves.push({ mesh: ring, age: 0, maxAge: isMissile ? 0.55 : 0.85, maxScale: 78 * power });
-  if (!isMissile) {
-    const ring2 = new THREE.Mesh(ringGeo, ringMat.clone());
-    ring2.position.copy(origin);
-    ring2.lookAt(camera.position);
-    ring2.scale.setScalar(2);
-    scene.add(ring2);
-    shockwaves.push({ mesh: ring2, age: 0, maxAge: 0.65, maxScale: 58 * power });
-  }
+  shockwaves.push({ mesh: ring, age: 0, maxAge: isMissile ? 0.34 : 0.6, maxScale: 34 * power });
   const MAX_FX_PARTICLES = 150;
   while (fxParticles.length > MAX_FX_PARTICLES - 30) {
     const old = fxParticles.shift();
@@ -908,7 +917,7 @@ function spawnExplosion(origin, impactSpeed, blastMult = 1.0, isWater = false, i
   const fireCount = Math.round((isMissile ? 8 : isSecondary ? 12 : 20) * Math.min(1.3, power));
   const smokeCount = Math.round((isMissile ? 8 : isSecondary ? 12 : 22) * Math.min(1.3, power));
   for (let i = 0; i < coreCount; i++) {
-    const mat = new THREE.SpriteMaterial({ map: smokeFireTex, color: new THREE.Color(1.85, 1.25, 0.55), transparent: true, opacity: 0.82, blending: THREE.AdditiveBlending, depthWrite: false });
+    const mat = new THREE.SpriteMaterial({ map: smokeFireTex, color: new THREE.Color(1.5, 0.85, 0.32), transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false });
     const m = new THREE.Sprite(mat);
     m.position.copy(origin).add(new THREE.Vector3((Math.random() - 0.5) * 4 * power, (Math.random() - 0.2) * 3.5 * power, (Math.random() - 0.5) * 4 * power));
     const s = (8 + Math.random() * 6) * Math.sqrt(power);
@@ -1857,8 +1866,8 @@ function updateFX(dt, rawDt) {
     s.age += dt;
     const p = s.age / s.maxAge;
     if (p >= 1) { scene.remove(s.mesh); s.mesh.material.dispose(); shockwaves.splice(i, 1); continue; }
-    s.mesh.scale.setScalar(2 + Math.pow(p, 0.52) * s.maxScale);
-    s.mesh.material.opacity = (1 - p) * 0.9;
+    s.mesh.scale.setScalar(3 + Math.pow(p, 0.5) * s.maxScale);
+    s.mesh.material.opacity = (1 - p) * (1 - p) * 0.5;
   }
   for (let i = fxParticles.length - 1; i >= 0; i--) {
     const p = fxParticles[i];
@@ -1937,6 +1946,7 @@ async function init() {
     sound = new SoundEngine();
 
     smokeFireTex = createSmokeFireTexture();
+    shockwaveTex = createShockwaveTexture();
     blastLight = new THREE.PointLight(0xff7b29, 0, 310, 1.35);
     scene.add(blastLight);
 

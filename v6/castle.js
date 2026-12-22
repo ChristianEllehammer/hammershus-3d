@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { getTerrainHeight } from './world.js';
-import { getPBRSet, createMasonryPBR, applyWorldTriplanar } from './pbr.js?v=40';
+import { getPBRSet, createMasonryPBR, applyWorldTriplanar } from './pbr.js?v=46';
 
 // Build real arched masonry segment geometry (ExtrudeGeometry with semi-circular vault cut-out!)
 function createStoneArchGeometry(width, height, depth, archRadius) {
