@@ -1,0 +1,9 @@
+{
+  "name": "Hammershus 3D",
+  "summary": { "en": "A small flying game over northern Bornholm and the castle ruin Hammershus. Runs in the browser.", "da": "Et lille flyvespil over Nordbornholm og borgruinen Hammershus. Kører i browseren." },
+  "stage": "live",
+  "highlight": { "en": "Version 6 comes in four editions, each built with a different 3D engine.", "da": "Version 6 findes i fire udgaver, hver bygget med sin egen 3D-motor." },
+  "updated": "2026-12-22",
+  "url": "https://christianellehammer.github.io/hammershus-3d/",
+  "code": "https://github.com/ChristianEllehammer/hammershus-3d"
+}
